@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <iterator>
 #include <optional>
 
 #include "ReadingSpeed.h"
@@ -224,6 +225,15 @@ CompletionSlot readCompletionSlot(const std::string& path, const uint8_t version
 }
 
 }  // namespace
+
+bool BookReadingStats::peekOpened(const std::string& cachePath) {
+  if (Storage.exists((cachePath + "/progress.bin").c_str()) || Storage.exists((cachePath + "/progress.bin.bak").c_str()))
+    return true;
+  // Finished by hand, brought by a sync, or its cache was cleared (which keeps the stats). A folder that cannot be
+  // listed counts as opened.
+  const auto files = StatsStorage::bookFiles(cachePath);
+  return std::any_of(std::begin(files.slots), std::end(files.slots), [](const uint8_t slots) { return slots != 0; });
+}
 
 bool BookReadingStats::peekCompleted(const std::string& cachePath, bool* unsure) {
   bool failed = false;

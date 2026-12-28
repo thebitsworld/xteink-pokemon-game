@@ -76,7 +76,7 @@ const EN = {
   'restore.doneXteink': 'Backup restored. The reader restarts into whatever it ran when the backup was made.',
   'update.needsFull': "This unit is not on this firmware's partition table yet, so Update cannot be used. Choose Full install.",
   // flasher: connection problems
-  'port.none': 'No reader was chosen. If your reader is not in the list, see "The reader does not show up" below.',
+  'port.none': 'No reader was chosen. If your reader is not in the list, see "Troubleshooting" below.',
   'hint.locked': ' This reader is USB-locked: follow the guide for locked readers.',
   'hint.timeout': ' Wake the reader, try another USB cable or port, and close any other program using the port.',
   // fonts page
@@ -151,7 +151,7 @@ const VI = {
   'restore.sizeXteink': 'Bản sao lưu có dung lượng {size}; máy đọc này có {flash} flash.',
   'restore.doneXteink': 'Đã khôi phục bản sao lưu. Máy đọc khởi động lại vào đúng firmware nó chạy lúc sao lưu.',
   'update.needsFull': 'Máy này chưa dùng bảng phân vùng của firmware này nên không thể chọn Cập nhật. Hãy chọn Cài từ đầu.',
-  'port.none': 'Bạn chưa chọn máy đọc nào. Nếu máy không có trong danh sách, xem mục "Máy đọc không hiện ra" bên dưới.',
+  'port.none': 'Bạn chưa chọn máy đọc nào. Nếu máy không có trong danh sách, xem mục "Khắc phục sự cố" bên dưới.',
   'hint.locked': ' Máy đọc này bị khoá USB: hãy làm theo hướng dẫn cho máy bị khoá.',
   'hint.timeout': ' Hãy đánh thức máy đọc, thử cáp hoặc cổng USB khác, và đóng các chương trình khác đang dùng cổng.',
   'fonts.download': 'Tải ZIP',

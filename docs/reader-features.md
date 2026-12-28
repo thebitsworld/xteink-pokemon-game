@@ -492,7 +492,7 @@ up. **Save to notes** on the answer adds it to the book's clippings. See
 On the Plus, **Read aloud** on the same tab reads the book aloud offline
 through the speaker, Bluetooth headphones or USB-C earbuds, with voices from the
 card's `/voices/` folder ([xteink-pokemon-voices.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-voices.zip), unzipped to the
-card's root). While it speaks, pressing Power to sleep turns only the screen
+card's root, or **Settings > Apps & features > Download voices (Wi-Fi)** once they are published there). While it speaks, pressing Power to sleep turns only the screen
 off and the reading goes on; Power again returns to the page.
 
 ## Reader Controls And Shortcuts

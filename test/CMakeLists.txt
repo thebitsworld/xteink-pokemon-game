@@ -293,6 +293,7 @@ add_test(NAME SharedBuiltinFontTables
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_shared_builtin_font_tables.py)
 add_subdirectory(gif_support)
 add_subdirectory(clipping_sync)
+add_subdirectory(auto_sync)
 add_subdirectory(progress_slots)
 add_subdirectory(desk)
 add_subdirectory(ai_core)
@@ -326,6 +327,7 @@ add_subdirectory(xtc_parser)
 add_subdirectory(mobi)
 add_subdirectory(comic)
 add_subdirectory(comic_convert)
+add_subdirectory(content_packs)
 
 add_test(NAME EegoPanelIdleRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_eego_panel_idle.py)

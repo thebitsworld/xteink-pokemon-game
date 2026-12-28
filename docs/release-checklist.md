@@ -68,7 +68,8 @@ PlatformIO Core 6.2.0 (the S31 platform needs it exactly). When it succeeds the 
 `metalio-plus-partitions.bin`; a stable release adds `xteink-pokemon-metalio-plus-firmware-latest.bin` and
 `firmware-metalio-plus.bin` (the name the Plus's own Wi-Fi update looks for). The bootloader and table are what
 the web flasher's Full install writes with the app (`site/flash.html`); after the release, the Site workflow copies
-all three next to the site. A failed Plus build does not stop the release: it goes out without the Plus files
+all three next to the site. The same workflow writes the release's notes and every file's SHA-256 into the flasher's
+manifest, which is where the page's "What is new" and checksums come from. A failed Plus build does not stop the release: it goes out without the Plus files
 and the job log says so, so check the release's asset list before announcing a Plus update.
 
 Every release also carries `xteink-pokemon-languages.zip` (with its `.sha256`) and

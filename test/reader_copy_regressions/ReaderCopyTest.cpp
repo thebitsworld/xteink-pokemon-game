@@ -162,6 +162,7 @@ struct AppState {
 struct Reader {
   std::unique_ptr<Epub> epub = std::make_unique<Epub>();
   int currentSpineIndex = 0, nextPageNumber = 0, cachedSpineIndex = -1;
+  int openedSpine = -1, openedPage = -1;
   float pendingSpineProgress = -1;
   uint16_t pendingParagraphIndex = UINT16_MAX, pendingClippingIndex = UINT16_MAX;
   bool pendingPercentJump = false, pendingRelayoutReposition = false;

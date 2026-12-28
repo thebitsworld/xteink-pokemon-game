@@ -93,6 +93,15 @@ class KOReaderSyncClient {
   static constexpr uint32_t MIN_MAX_ALLOC_HEAP_FOR_TLS = 20000;
 #endif
 
+  // Limits of the requests of this client and of StatsUploadClient. A sync the reader starts by itself (src/sync/AutoSync)
+  // sets a shorter timeout and a way to stop; every other sync keeps these defaults.
+  struct Limits {
+    uint32_t timeoutMs = 15000;
+    bool (*cancelled)() = nullptr;
+  };
+  static Limits limits;
+  static bool cancelled() { return limits.cancelled && limits.cancelled(); }
+
   enum Error {
     OK = 0,
     NO_CREDENTIALS,

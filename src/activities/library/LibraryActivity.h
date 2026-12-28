@@ -8,10 +8,12 @@
 #include <memory>
 #include <string>
 
+#include "library/LibraryStateScan.h"
 #include "LibraryInputBuffer.h"
 #include "RecentBadgeWork.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
+#include "PendingOverlayResume.h"
 #include "activities/home/FinishedBookCache.h"
 #include "components/OptionPopup.h"
 #include "components/SwipeDeleteRow.h"
@@ -104,6 +106,14 @@ class LibraryActivity final : public Activity {
   bool scanFailed = false;
   StrId scanFailureText = StrId::STR_LIBRARY_SCAN_FAILED;
   bool filterFailed = false;
+  // Finished books hidden: which ones they are comes from tab_screens::libraryStates(). loop() looks up what is not
+  // known yet, with the note on screen, and then builds the list.
+  library_scan::LibraryStateScan states;
+  bool checkingBooks = false;
+  uint32_t lastCheckPaint = 0;
+  PendingOverlayResume resumeAfterCheck;
+  bool resumeWaiting = false;
+  void restoreViewport(const PendingOverlayResume& resume);
   bool pendingCacheDeletedFeedback = false;
   unsigned long cacheDeletedFeedbackShowTime = 0;
   std::string query;

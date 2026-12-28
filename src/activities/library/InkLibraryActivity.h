@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "library/LibraryStateScan.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/InkTheme.h"
@@ -33,7 +34,7 @@ class InkLibraryActivity final : public Activity {
   bool simulatorScanning() const { return scanning; }
   // The index is open, the grid sized, any filter worked out and the current page loaded.
   bool simulatorSettled() const {
-    return !scanning && indexReady && layoutDone && filterScanRow < 0 && loadedPageStart == pageStart &&
+    return !scanning && indexReady && layoutDone && !checking && loadedPageStart == pageStart &&
            loadedFilter == filter;
   }
   int simulatorAllCount() const { return allCount; }
@@ -91,11 +92,11 @@ class InkLibraryActivity final : public Activity {
   int allCount = 0;
   std::vector<RecentBook> reading;  // recents still in progress, newest first
 
-  // Unread / Finished, and All when Library settings hide a file type or finished books: index rows (title order)
-  // worked out in slices, kept for the visit.
-  std::vector<uint16_t> filterRows;
-  Filter filterRowsFor = Filter::Reading;  // Reading (never scanned) = none computed
-  int filterScanRow = -1;              // next row to classify; -1 = idle
+  // Unread / Finished, and All when Library settings hide a file type or finished books: answered from the read state
+  // of every book, which one pass finds for all of them and tab_screens::libraryStates() keeps between visits.
+  library_scan::LibraryStateScan states;
+  bool checking = false;  // books still to look up before the filter's list can be shown
+  int filterCount = 0;
   unsigned long lastFilterPaint = 0;
 
   int pageStart = 0;
@@ -142,7 +143,9 @@ class InkLibraryActivity final : public Activity {
   static bool scannedFilter(Filter f) {
     return f == Filter::Unread || f == Filter::Finished || (f == Filter::All && allRestricted());
   }
+  static tab_screens::LibraryBookStates::Wanted wanted(Filter f);
   void ensureFilterRows();
+  void filterReady();
   Layout layout() const;
   bool openIndex();
   void closeIndex();

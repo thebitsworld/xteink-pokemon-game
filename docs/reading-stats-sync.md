@@ -5,8 +5,8 @@ nav_order: 7
 
 # Reading Stats Sync
 
-Inkdex can share reading progress, reading stats, and clippings through a
-sync server. You can also share all-time reading totals directly between two
+Inkdex can share reading progress, reading stats, clippings, and bookmarks
+through a sync server. You can also share all-time reading totals directly between two
 nearby Inkdex readers, without an account.
 
 ## Server Sync Settings
@@ -15,8 +15,10 @@ nearby Inkdex readers, without an account.
 2. Enter your **Username** and **Password**. Choose **Sign Up** if you need an
    account, or **Authenticate** to check an existing one.
 3. Use the same server, account, and **Document Matching** choice on each reader.
-4. Under **What to Sync**, turn on **Reading Stats** and **Clippings** if wanted.
-   Both are off until you enable them.
+4. Under **What to Sync**, turn on **Reading Stats**, **Clippings** and
+   **Bookmarks** if wanted. All are off until you enable them.
+5. Under **Automatic Sync**, choose whether the reader syncs by itself. Both
+   settings are off until you enable them; see [Automatic Sync](#automatic-sync).
 
 The default is CrossPoint Sync (`https://sync.crosspointreader.com`). You can
 change **Sync Server URL** to use another server. For setup choices, see the
@@ -34,7 +36,7 @@ and filename are shared with the server.
 
 | Action | Where to find it | What it shares |
 | --- | --- | --- |
-| **Sync Book** | Reader Menu, frontlight panel where available, or a book's menu in Library / Folders | That book's progress, plus enabled stats and clippings |
+| **Sync Book** | Reader Menu, frontlight panel where available, or a book's menu in Library / Folders | That book's progress, plus enabled stats, clippings and bookmarks |
 | **Sync Folder** | Touch and hold a folder in Library > More > Folders, or highlight it and hold Confirm | Books in that folder and its subfolders |
 | **Sync Books** | Library > More > File Transfer > Sync Server | Books across the SD card |
 | **Sync Reading Stats** | File Transfer > Sync Server, or the upload control on Reading Stats > This Device | Overall totals and saved book stats |
@@ -47,9 +49,34 @@ EPUB books can share progress, stats, and clippings. XTC books share stats only.
 TXT and Markdown books are skipped. Turning tracking off keeps saved history
 but stops new stats from being recorded.
 
-These actions run when you start them. They do not turn on automatic syncing
-when you close a book or put the reader to sleep. A separately installed plugin
-may have its own background behavior; see [Plugins](./sd-plugins.md).
+These actions run when you start them. A separately installed plugin may have
+its own background behavior; see [Plugins](./sd-plugins.md).
+
+## Automatic Sync
+
+Both settings are in **Settings > Connections > Sync Server > Automatic Sync**.
+Turning one on first says what is sent and to which server. They need an
+account, a saved Wi-Fi network, **Wi-Fi** on, and 20% battery.
+
+- **On Open and Close** (X4 Pro, X4 Classic, Metalio E-Ink4 Plus):
+  a moment after the page appears, the reader asks the server for the book's
+  position; a moment after the book closes, it sends the position if it changed.
+  This runs behind the page or Home and gives up after 25 seconds. The X3 and X4
+  do not have the memory for it.
+- **Sync On Sleep** (every reader): once the sleep screen is shown, the book you
+  were reading, or closed since the last sleep, is synced as **Sync Book** would:
+  position, and the stats, clippings and bookmarks that are on. The radio stays
+  off when nothing changed. It takes about 30 seconds at most; press **Power** to stop
+  it. The reader then goes to sleep as usual.
+
+If the network or the server does not answer, nothing changes and the book is
+sent the next time.
+
+An automatic sync never moves your page. When only the server has a newer
+position, you are asked **Continue from 45% (Phone)?** When the book was read
+both here and elsewhere since the last sync, the question shows both positions,
+and neither replaces the other until you choose. After **Stay here** you are not
+asked about that position again.
 
 ## Sync Books
 
@@ -107,6 +134,22 @@ Use a trusted sync service and an HTTPS address. Plain HTTP does not protect
 your login or reading data in transit. Inkdex does not verify the server's
 identity, so avoid syncing on untrusted networks.
 
+## Bookmarks
+
+With **Bookmarks** on, **Sync Book** and **Sync On Sleep** keep an EPUB's
+bookmarks in step between your readers. Folder and whole-card syncs leave them
+out. Each bookmark is sent with its place and the first words of its page.
+
+- Bookmarks from another reader appear the next time you open the book.
+- A bookmark you delete here is deleted on the server and then on your other
+  readers. A bookmark file that was lost or damaged deletes nothing.
+- The first sync of a book with many bookmarks sends up to 48 of them; the rest
+  follow with the next syncs. Up to 128 per book are kept in step.
+- Bookmarks added by KOReader's own CrossPoint plugin are not taken over.
+
+This needs a CrossPoint Sync server with bookmark support. An older server shows
+**Not supported** for bookmarks, is sent none, and syncs the rest as before.
+
 ## Catch Up a Folder
 
 1. In **Library > More > Folders**, touch and hold a folder, or highlight it and hold
@@ -125,15 +168,13 @@ smaller folder if that happens.
 Press **Back** to stop, including from a conflict question. Work already
 completed stays applied.
 
-## Clippings Upload
+## Clippings
 
-With **Clippings** on, book and folder syncs send saved clippings. Use **Sync
-Clippings** to upload clippings without changing reading positions.
+With **Clippings** on, book and folder syncs exchange saved clippings. Use **Sync
+Clippings** to do it without changing reading positions.
 
-Clippings are upload-only. Inkdex does not download clippings from the server
-or remove a server clipping when you delete its local copy. Existing server
-notes and colors are kept, and clippings deleted on the server are not restored
-by a retry.
+New clippings and deletions go both ways when the server can send clippings back.
+An older server only receives them.
 
 Older clippings may have no known creation date. They are uploaded without an
 invented date. Identical quotes with no date in the same book may appear as one

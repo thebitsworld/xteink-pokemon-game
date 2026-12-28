@@ -48,6 +48,15 @@ uint32_t randomWord() {
 }
 }  // namespace
 
+bool clockUtc(uint64_t& out) {
+  ReadingStatsDateTime now;
+  if (!getCurrentLocalDailyReadingDateTime(now) || SETTINGS.clockUtcOffsetQ > 104) return false;
+  const uint64_t utc = localSeconds(now) - int64_t(int(SETTINGS.clockUtcOffsetQ) - 48) * 900;
+  if (utc < 1735689600 || utc > 4102444800) return false;  // 2025 to 2100
+  out = utc;
+  return true;
+}
+
 bool save(const Record& record) {
   if (!valid(record)) return false;
   const std::string directory = StatsStorage::localPath(DIRECTORY, true);
@@ -159,14 +168,11 @@ bool uploadPending(const Upload upload, void* context) {
       ok = false;
       continue;
     }
-    ReadingStatsDateTime now;
-    if (getCurrentLocalDailyReadingDateTime(now) && SETTINGS.clockUtcOffsetQ <= 104) {
-      const uint64_t utcNow = localSeconds(now) - int64_t(int(SETTINGS.clockUtcOffsetQ) - 48) * 900;
-      if (record.endedAt > utcNow + 300) {
-        LOG_ERR("SessionStats", "Retaining future-dated session after clock correction");
-        ok = false;
-        continue;
-      }
+    uint64_t utcNow = 0;
+    if (clockUtc(utcNow) && record.endedAt > utcNow + 300) {
+      LOG_ERR("SessionStats", "Retaining future-dated session after clock correction");
+      ok = false;
+      continue;
     }
     if (!upload(context, record)) {
       ok = false;

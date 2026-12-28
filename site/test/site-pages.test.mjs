@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { buildManifest } from '../tools/build-manifest.mjs';
-import { fetchReleaseFile, releaseFilesFor, sha256Hex } from '../js/releases.js';
+import { fetchReleaseFile, parseNotes, releaseFileRows, releaseFilesFor, sha256Hex } from '../js/releases.js';
 import { DEVICES, checkAppImage, plusFullInstallPlan, plusUpdatePlan, securityProblems, xteinkPlan } from '../js/flash-core.js';
 import { SITE_ROOT, STRINGS, localizeMessage, pickLang, translator } from '../js/i18n.js';
 
@@ -112,6 +112,26 @@ test('Metalio backup is optional but skipping it needs an explicit acknowledgeme
   assert.match(vi, /chip Bluetooth/);
 });
 
+test('the flasher page explains how to get a missing or busy port back', () => {
+  const en = read('en', 'flash.html');
+  assert.match(en, /Close the Serial Monitor/);
+  assert.match(en, /press and release <b>Reset<\/b>/);
+  const vi = read('vi', 'flash.html');
+  assert.match(vi, /Đóng Serial Monitor/);
+  assert.match(vi, /bấm rồi thả nút <b>Reset<\/b>/);
+});
+
+test('release notes become plain blocks, never markup', () => {
+  const blocks = parseNotes('### Fixed\n\n- **Quick turns** (X3): every\n  press counts, see [guide](https://x.y)\n- `b` <img src=x>\n\nBye');
+  assert.deepEqual(blocks, [
+    { type: 'heading', spans: [{ text: 'Fixed', bold: false }] },
+    { type: 'item', spans: [{ text: 'Quick turns', bold: true }, { text: ' (X3): every press counts, see guide', bold: false }] },
+    { type: 'item', spans: [{ text: 'b <img src=x>', bold: false }] },
+    { type: 'text', spans: [{ text: 'Bye', bold: false }] },
+  ]);
+  assert.deepEqual(parseNotes(undefined), []);
+});
+
 test('the scripts find the site root from their own place, so en/ pages fetch the same files', () => {
   assert.equal(SITE_ROOT, siteDir.href);
   for (const name of ['flasher.js', 'fonts.js']) {
@@ -171,11 +191,15 @@ test('build-manifest copies release files and records their checksums', async ()
   writeFileSync(join(assets, 'firmware-x4-pro.bin'), 'pro');
   writeFileSync(join(assets, 'firmware-metalio-plus.bin'), 'plus');
   writeFileSync(join(assets, 'metalio-plus-bootloader.bin'), 'boot');
-  const manifest = buildManifest(assets, out, 'v2.3.0', '2026-12-04T00:00:00Z');
+  const manifest = buildManifest(assets, out, 'v2.3.0', '2026-12-04T00:00:00Z', '\n- One\n');
   assert.equal(manifest.version, '2.3.0');
   assert.deepEqual(Object.keys(manifest.devices).sort(), ['metalio-plus', 'x4-pro']);
   assert.equal(manifest.devices['metalio-plus'].partitions, undefined);
   assert.equal(manifest.devices['x4-pro'].app.sha256, await sha256Hex(new TextEncoder().encode('pro')));
+  assert.equal(manifest.notes, '- One');
+  assert.deepEqual(JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')), manifest);
+  assert.deepEqual(releaseFileRows(manifest, 'metalio-plus').map((row) => row.path), ['firmware-metalio-plus.bin', 'metalio-plus-bootloader.bin']);
+  assert.deepEqual(releaseFileRows(manifest, 'x3-x4'), []);
   assert.ok(releaseFilesFor(manifest, 'x4-pro'));
   assert.equal(releaseFilesFor(manifest, 'x3-x4'), null);
 

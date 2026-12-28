@@ -14,14 +14,36 @@
 - **Hold the book on Today**, or hold Confirm on it, to open its menu.
 - **Words per minute** for EPUB books: an item for the status bar and a figure in the book's stats.
 - **No Hyphenation in Headings** (Settings > Reader > Page Layout, off by default).
+- **Download dictionaries over Wi-Fi** (Settings > Reader > Download dictionaries): Vietnamese - Vietnamese and English -
+  Vietnamese, from Wiktionary.
+- **Download read-aloud voices over Wi-Fi** (Metalio Plus, Settings > Apps & features > Download voices).
+- **Automatic Sync** (Settings > Connections > Sync Server, off by default): On Open and Close exchanges a book's place in
+  the background (X4 Pro, X4 Classic and Metalio Plus); Sync On Sleep sends it before the reader sleeps (every reader).
+- **Bookmarks sync** with Sync Book and Sync On Sleep, on servers that support it (off by default).
+- **To-do & Habits** (App Store): a task list with days, and a habit tracker. Desk shows the open tasks.
+- **Word Review** (App Store): asks the words you looked up again, at growing intervals (FSRS-6).
+- **Agenda page for Desk**: your tasks and calendar events, from `.ics` files in `/calendars` or a private https calendar
+  address.
+- **Lua apps**: `smudge.get_date()` has `valid`, false when the clock is not set.
 
 ### Changed
 
 - **Long chapters open sooner and pages turn with less work** on the X4 Pro, X4 Classic and Metalio Plus: the first page
   no longer waits for the whole chapter to be unpacked, and the next page is prepared while you read.
+- **The web settings page** has tabs: Interface, Sleep screen, Reading, Controls and More.
+- **When a book was read both here and on another device** since the last sync, the reader says so and asks which place to
+  keep.
+- **The web flasher page** has a troubleshooting section, release notes and SHA-256 checksums.
 
 ### Fixed
 
+- **The web settings page no longer shows saved KOReader custom headers**, which often hold an access key.
+- **Library filters no longer go through every book again** each time you change them: the first visit to Unread or
+  Finished looks at the books once, after that only books that changed are looked at. On X3 and X4 with more than 1,024
+  books this lasts until you leave the Library.
+- **Unread in the Library** keeps books you never opened; before, a book left it as soon as its cover was made.
+- **The Library list with Hide Finished Books on** opens at once and shows how many books it has looked at; before, it
+  could stand still for as long as that took.
 - **Sync with Nearby Reader** brings the reading stats and your place in the book over again (missing since 2.2.0).
   A book's reading time, pages and sessions stay each reader's own, so a stats server does not count them twice. A
   receiver with 2.19.1 or older gets everything but the book position, and the sender says so.
@@ -57,6 +79,13 @@
 - Every chapter is laid out again once after this update, so the first opening of a book takes longer.
 - Highlights made before this version in chapters with described pictures are moved to their right place only where their
   saved text is found; otherwise they stay as they were.
+
+## [2.19.2] - 2026-12-28
+
+### Fixed
+
+- **Opening Settings no longer restarts the reader when memory is short**, for example while the Library is still
+  scanning the card. The settings list asked for a second large block of memory because one entry too few was counted.
 
 ## [2.19.1] - 2026-12-22
 

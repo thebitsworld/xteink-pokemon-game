@@ -18,6 +18,7 @@
 #include <esp_rom_sys.h>
 
 #include "WifiControl.h"
+#include "sync/AutoSync.h"
 #include "network/WifiPowerSaveGuard.h"
 #include "WifiCredentialStore.h"
 
@@ -354,6 +355,7 @@ void AiWebSocket::Close() {
 
 std::string AiWifiBegin(bool* started) {
     *started = false;
+    autosync::stop();
     if (WiFi.status() == WL_CONNECTED) return {};
     if (!wifictl::allowed()) return AiText("Wi-Fi is off: turn it on in Settings > System",
                                            "Wi-Fi đang tắt: bật trong Cài đặt > Hệ thống");

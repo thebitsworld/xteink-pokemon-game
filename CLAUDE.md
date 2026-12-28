@@ -5,12 +5,14 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-28, v2.19.1 released; main is ahead of it)
+## Where things stand (2026-12-28, v2.19.2 released; main is ahead of it)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
   [docs/development/handoff-history.md](docs/development/handoff-history.md) - read the part about an area before
   working on it again.
+- **v2.19.2 (2026-12-28):** 2.19.1 plus the Settings memory fix only (PLAN 221), tagged on `hotfix/2.19.2`, not on main;
+  the branch is merged in `integration/batch-5`. On no unit yet. 2.19.1 or older in the sync notes means 2.19.2 too.
 - **On main since v2.19.1 (2026-12-28, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
   206, 208, 209, 211, and batch 2, PLAN 188, 207, 210, rest of 208 (section cache 163 / 0xB3), and batch 3, PLAN 214, 168, 169,
   170, 66, 216, 218. Later batches: PLAN
@@ -21,13 +23,17 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   X3's `esp_wifi_init` wrap; the S3 one is in `src/WifiBufferLimits.cpp`, the Plus one in `src/platform/PlusNvsGuard.cpp`.
 - A `pio run` of one env can wipe another env's `.pio/build` in the same tree: copy a simulator's `program` out first.
 - **Handoff, 2026-12-28 (work now runs on the Linux laptop vutq-lap):**
-  - Batches 1-3 are merged in main. **Batch 4 (213, 215, 171, 173, 130, 134) is done on `integration/batch-4`**
-    (`.worktrees/system`), waiting for the owner's yes to go into main. Checked at 98161a43c: 3183 host tests without a
-    failure (13 skipped), 14 simulator routes, four firmwares built (`~/.cache/xteink-firmware/98161a43c`). On no real reader.
-  - Next: batch 5 (PLAN "Việc đã chọn"), at once when batch 4 is in main (owner, 2026-12-28), then 212.
+  - Batches 1-4 are merged in main (batch 4 on 2026-12-28) and pushed (fd69abe5c). Checked at 98161a43c: 3183 host tests
+    without a failure (13 skipped), 14 simulator routes, four firmwares built (`~/.cache/xteink-firmware/98161a43c`).
+    On no real reader.
+  - v2.19.2 (2026-12-28, X3 crash entering Settings) came from `hotfix/2.19.2`; that branch is in `integration/batch-5`.
+  - **Batch 5 (125, 172, 124, 126, 127, 59, 60, 122, with 220) is done on `integration/batch-5`** (`.worktrees/system`),
+    waiting for the owner's yes to go into main. Checked at ea7eaf704: 3244 host tests without a failure, 14 simulator
+    routes (X4 Pro `--clipping-selection` fails now and then, PLAN 219), firmwares in `~/.cache/xteink-firmware/ea7eaf704`. On no real reader. Pushing main then publishes the App
+    Store catalog (two new apps) and the flasher site.
+  - Dictionaries and voices are published: release `content-1` of thebitsworld/xteink-pokemon-fonts (owner's yes).
+  - Next: 212, last of the owner's list. 222 is fixed on the same branch; 123 and 61 were dropped (owner, 2026-12-28).
   - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
-  - The owner asked for main to be pushed on 2026-12-28; the laptop had no GitHub sign-in and no `gh`. Check with
-    `git fetch` and `git rev-list --count origin/main..main` whether it has gone out. The owner signs in themself.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
     nor that worktree. The other worktrees' branches are merged.
   - Tools: `scripts/dev/linux_check_all.sh` (host tests, simulators, smoke routes), `linux_build_units.sh [plus] [x3] [x4pro]

@@ -217,13 +217,18 @@ StatsUploadClient::Result ReadingSyncUpload::globalStats(StatsUploadClient& clie
   const bool sessionsComplete = ReadingSessionJournal::uploadPending(
       [](void* opaque, const ReadingSessionJournal::Record& record) {
         auto& ctx = *static_cast<UploadContext*>(opaque);
+        // The server moves the sessions of a clock that runs ahead back by the difference (CrossPoint PR #4768).
+        char deviceTime[40] = "";
+        uint64_t clock = 0;
+        if (ReadingSessionJournal::clockUtc(clock))
+          snprintf(deviceTime, sizeof(deviceTime), ",\"device_time\":%llu", static_cast<unsigned long long>(clock));
         const int n =
             snprintf(ctx.payload, ctx.capacity,
                      "{\"device_id\":\"%s\",\"items\":[{\"session_id\":\"%s\",\"document\":\"%s\","
-                     "\"started_at\":%llu,\"ended_at\":%llu,\"seconds\":%lu,\"utc_offset_minutes\":%d}]}",
+                     "\"started_at\":%llu,\"ended_at\":%llu,\"seconds\":%lu,\"utc_offset_minutes\":%d}]%s}",
                      ctx.deviceId, record.id, record.document, static_cast<unsigned long long>(record.startedAt),
                      static_cast<unsigned long long>(record.endedAt), static_cast<unsigned long>(record.seconds),
-                     int(record.utcOffsetMinutes));
+                     int(record.utcOffsetMinutes), deviceTime);
         if (n < 0 || size_t(n) >= ctx.capacity) {
           StatsUploadClient::lastHttpCode = 0;
           ctx.result = Result::InvalidResponse;

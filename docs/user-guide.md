@@ -492,6 +492,7 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **Extra Paragraph Spacing**: ON (default) adds vertical space between paragraphs. OFF removes it and shows the book's first-line indentation when it has one.
   - **Force Paragraph Indents**: Indents every paragraph, whatever the book's own formatting; see [Reader Features](./reader-features.md#force-paragraph-indents).
 
+- **Download dictionaries (Wi-Fi)**: Downloads a dictionary onto the SD card, or deletes a downloaded one. See the [Dictionary guide](./dictionary.md#downloading-a-dictionary-on-the-reader).
 - **Save Looked-up Words** (off by default): Every word the dictionary knew is added to `/Vocabulary.txt` on the card, one JSON line each with its short definition, the time, the book, author, chapter and page, for flashcards or an Anki import.
 
 - **Publisher Page Numbers**: Show page numbers supplied by the EPUB when the book includes them. This reserves 5 pixels of left margin for the numbers, which is only noticeable when your left/right margin is 5. If a page has no publisher page number, your margins may look uneven.
@@ -591,6 +592,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **AI** (Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini, ChatGPT or an **OpenAI-compatible service** such as Groq, OpenRouter or Cerebras; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant. On the Plus, **Answered by** can also be **Xiaozhi (free)**, and **Answer voice** picks who reads answers aloud: **On the reader** (the read-aloud voices in `/voices/`, no request to the AI service), **AI service**, or **Automatic** (the reader's voices when they are on the card).
 
+- **Download voices (Wi-Fi)** (Metalio E-INK4 Plus): Downloads read-aloud voices onto the SD card, one pack at a time, or deletes one. The screen says so when no voice has been published.
 - **Read aloud settings** (Metalio E-INK4 Plus): Voice, speed, size and highlight for reading a book aloud; the same page as in the Reader Menu.
 
 - **Plugins**: Turn plugins on or off; installed plugins open from **Apps > Plugins**.
@@ -662,7 +664,9 @@ through services that need a separate approval flow are not supported here.
 
 #### 3.6.8 Web Settings (Wi-Fi + OPDS)
 
-While in **File Transfer** mode, the web settings page includes management cards for both **Wi-Fi Networks** and **OPDS Servers**.
+The web settings page has five tabs: **Interface** (display, tab bar, light), **Sleep screen**, **Reading** (fonts, layout, status bars), **Controls** and **More** (everything else, with Wi-Fi networks and OPDS servers). They are named in the reader's language. **Save Settings** saves the changes of all tabs.
+
+While in **File Transfer** mode, the **More** tab includes management cards for both **Wi-Fi Networks** and **OPDS Servers**.
 
 1. On device: open **File Transfer** and connect through **Join a Network** or **Create Hotspot**.
 2. Open the web address shown on the reader and select **Settings**.
@@ -687,8 +691,10 @@ Use the same server and account on every device you want to sync.
 - **KOSync** for `sync.koreader.rocks` or another standard KOReader sync server.
 - **Other** only if your service's setup instructions ask for it.
 
-Reading stats and clippings also need a compatible CrossPoint Sync server and
-must be turned on separately. See [Reading Stats Sync](./reading-stats-sync.md).
+Reading stats, clippings and bookmarks also need a compatible CrossPoint Sync
+server and must be turned on separately. The reader can also sync a book by
+itself when it opens and closes, or before sleep (**Automatic Sync**, off by
+default). See [Reading Stats Sync](./reading-stats-sync.md).
 
 ##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)
 
@@ -719,7 +725,7 @@ Use an HTTPS address and a password you do not reuse for other accounts.
 
 If your service requires **Custom Header 1/2**, copy the complete values from
 its setup instructions. These settings can usually be left empty. Clear a row
-to remove it; saved values are hidden.
+to remove it on the reader; saved values are hidden, on the web page too.
 
 ##### Syncing While Reading
 

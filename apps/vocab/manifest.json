@@ -1,0 +1,8 @@
+{
+  "id": "vocab",
+  "name": "Word Review",
+  "version": "1.0.0",
+  "author": "xteink-pokemon-game",
+  "description": "Flashcards of the words you looked up while reading, asked again just before you would forget them (FSRS-6)",
+  "entry": "main.lua"
+}

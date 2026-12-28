@@ -137,6 +137,9 @@ class KOReaderSyncActivity final : public Activity {
   bool extrasAttempted = false;
   bool exitingBatch = false;
   ReadingSyncUpload::ExtrasResult extrasResult;
+  StatsUploadClient::Result bookmarksResult = StatsUploadClient::Result::Skipped;
+  int bookmarksHttpCode = 0;
+  float serverPercentage = 0;  // where the server stands once progressSucceeded
   ReadingSyncUpload::GlobalStatsStep globalStatsFailedStep = ReadingSyncUpload::GlobalStatsStep::None;
   int globalStatsHttpCode = 0;
   StatsUploadClient::Result globalStatsResult = StatsUploadClient::Result::Skipped;
@@ -170,6 +173,9 @@ class KOReaderSyncActivity final : public Activity {
   // server's (KOReaderSyncClient::setProgress).
   void performUpload(bool explicitChoice = false);
   bool uploadExtras();
+  // Bookmarks go with Sync Book only: a folder run would map every book's.
+  bool syncsBookmarks() const;
+  bool extrasSucceeded() const;
   // Per-data result rows; `withProgress` adds a Progress row (failure screen).
   void drawExtrasResults(Rect textArea, int y, bool withProgress = false) const;
   bool consumeInitialConfirmRelease();

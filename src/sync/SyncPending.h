@@ -39,6 +39,9 @@ bool renamePath(const std::string& from, const std::string& to);
 // In-app delete.
 bool removePath(const std::string& path);
 
+// The book's dirty mask; 0 when it has none or the list is missing or unreadable.
+uint8_t bitsFor(const std::string& path);
+
 // Entries whose path `keep` accepts (all when null); 0 when the list is
 // missing or unreadable. Read-only, for sizing a progress bar.
 uint32_t count(bool (*keep)(const std::string& path, void* context) = nullptr, void* context = nullptr);

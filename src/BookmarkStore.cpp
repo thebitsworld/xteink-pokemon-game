@@ -408,10 +408,12 @@ BookmarkStore::AddResult BookmarkStore::addBookmark(uint16_t spineIndex, float p
     }
   }
   for (size_t i = 0; i < bookmarks.size();) {
-    if (matchesPage(bookmarks[i]))
+    if (matchesPage(bookmarks[i])) {
+      notifyRemoved(&bookmarks[i], 1);
       bookmarks.erase(bookmarks.begin() + i);
-    else
+    } else {
       ++i;
+    }
   }
 
   Bookmark bm{};
@@ -440,6 +442,7 @@ void BookmarkStore::removeBookmarkForPage(uint16_t spineIndex, float pageProgres
   });
   if (it == bookmarks.end()) return;
 
+  notifyRemoved(it, 1);
   bookmarks.erase(it);
   dirty = true;
   saveToFile();
@@ -449,6 +452,7 @@ void BookmarkStore::removeBookmarkForPage(uint16_t spineIndex, float pageProgres
 bool BookmarkStore::removeBookmarkAt(size_t index) {
   if (!writable || index >= bookmarks.size()) return false;
 
+  notifyRemoved(&bookmarks[index], 1);
   bookmarks.erase(bookmarks.begin() + index);
   dirty = true;
   saveToFile();
@@ -487,12 +491,48 @@ void BookmarkStore::clearAll() {
       if (!bookmarkSiblingPath(storeFilePath, suffix, target) || !deleteBookmarkStorePath(target, "cleared")) return;
     }
   }
+  notifyRemoved(bookmarks.data(), bookmarks.size());
   bookmarks.clear();
   dirty = false;
   notifyChange();
 }
 
 void (*BookmarkStore::changeHook)(const BookmarkStore&) = nullptr;
+
+void (*BookmarkStore::removeHook)(const BookmarkStore&, const Bookmark*, size_t) = nullptr;
+
+void BookmarkStore::notifyRemoved(const Bookmark* removed, const size_t count) const {
+  if (this == &instance && removeHook && count) removeHook(*this, removed, count);
+}
+
+bool BookmarkStore::applySynced(const std::vector<Bookmark>& remove, const std::vector<Bookmark>& add) {
+  if (!writable) return false;
+  for (const auto& gone : remove) {
+    for (size_t i = 0; i < bookmarks.size();) {
+      if (bookmarksMatchIdentity(bookmarks[i], gone)) {
+        bookmarks.erase(bookmarks.begin() + i);
+        dirty = true;
+      } else {
+        ++i;
+      }
+    }
+  }
+  for (const auto& bookmark : add) {
+    if (std::any_of(bookmarks.begin(), bookmarks.end(),
+                    [&](const Bookmark& existing) { return bookmarksMatchIdentity(existing, bookmark); }))
+      continue;
+    if (bookmarks.size() >= MAX_BOOKMARKS ||
+        (bookmarks.size() == bookmarks.capacity() &&
+         !bookmarks.reserve(std::min<size_t>(MAX_BOOKMARKS, bookmarks.size() + add.size()))) ||
+        !bookmarks.push_back(bookmark)) {
+      LOG_ERR("BKS", "No room for a synced bookmark");
+      return false;  // nothing is written: the file keeps what it had
+    }
+    dirty = true;
+  }
+  saveToFile();
+  return !dirty;
+}
 
 void BookmarkStore::notifyChange() const {
   if (this == &instance && changeHook) changeHook(*this);

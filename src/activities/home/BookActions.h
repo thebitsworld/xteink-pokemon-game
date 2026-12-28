@@ -44,9 +44,9 @@ bool isBookCompleted(const std::string& fullPath);
 // Read-only, log-quiet variant for list rows: never migrates cache folders or
 // stats files, and skips books that have no cache folder.
 bool isBookCompletedForList(const std::string& fullPath);
-// For list filters: never opened (no book cache yet), opened, or marked finished. One or two SD reads, no parsing.
+// For list filters: never opened, opened (a saved position or stats), or marked finished. A few SD reads.
 enum class ListReadState : uint8_t { Unread, Opened, Finished };
-ListReadState readStateForList(const std::string& fullPath);
+ListReadState readStateForList(const std::string& fullPath, bool* unsure = nullptr);
 bool isBookStatsTrackingEnabled(const std::string& fullPath);
 bool toggleBookStatsTracking(const std::string& fullPath, bool& enabled);
 bool toggleBookCompleted(const std::string& fullPath, const std::string& displayName, bool& completed);

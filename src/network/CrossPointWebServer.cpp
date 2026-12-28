@@ -154,6 +154,19 @@ uint8_t enumDisplayIndexForWeb(const SettingInfo& setting, uint8_t rawValue) {
   return 0;
 }
 
+// The settings page's tab for this row (PLAN 126); null: the last tab, with everything about the device itself.
+const char* webSettingTab(const SettingInfo& setting) {
+  if (setting.nameId == StrId::STR_SLEEP_SCREEN || setting.nameId == StrId::STR_SLEEP_COVER_MODE ||
+      setting.nameId == StrId::STR_SLEEP_COVER_FILTER || setting.nameId == StrId::STR_QUICK_RESUME_TIMEOUT ||
+      setting.nameId == StrId::STR_WORD_OF_THE_DAY || settingKeyIs(setting, "sleepTimeoutMinutes")) {
+    return "sleep";
+  }
+  if (setting.category == StrId::STR_CAT_DISPLAY) return "interface";
+  if (setting.category == StrId::STR_CAT_READER) return "reading";
+  if (setting.category == StrId::STR_CAT_CONTROLS) return "controls";
+  return nullptr;
+}
+
 bool isWebSettingAvailable(const SettingInfo& setting) {
   if (isTiltPageTurnSetting(setting) && !QuickActions::supportsTiltPageTurn()) return false;
   // Set on the reader, whose picker shows clock times, not minutes since midnight.
@@ -2093,6 +2106,7 @@ void CrossPointWebServer::handleGetSettings() const {
       doc["name"] = I18N.get(s.nameId);
     }
     doc["category"] = I18N.get(s.category);
+    if (const char* tab = webSettingTab(s)) doc["tab"] = tab;
 
     switch (s.type) {
       case SettingType::TOGGLE: {
@@ -2176,8 +2190,13 @@ void CrossPointWebServer::handleGetSettings() const {
         // Passwords are write-only in the web UI. Returning the KOReader
         // value can expose credentials and, for legacy invalid data, emit
         // binary bytes that make the whole JSON response unparsable.
-        if (strcmp(s.key, "koPassword") == 0) {
+        // The custom headers often carry an access token, and the calendar address (deskCalendarUrl) is a secret too.
+        if (strcmp(s.key, "koPassword") == 0 || strncmp(s.key, "koCustomHeader", 14) == 0 || s.obfuscated) {
           doc["value"] = "";
+          doc["secret"] = true;
+          doc["saved"] = s.stringGetter ? !s.stringGetter().empty()
+                                        : s.stringMaxLen > 0 &&
+                                              *(reinterpret_cast<const char*>(&SETTINGS) + s.stringOffset) != '\0';
         } else if (s.stringGetter) {
           doc["value"] = s.stringGetter();
         } else if (s.stringMaxLen > 0) {

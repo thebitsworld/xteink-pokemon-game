@@ -156,11 +156,13 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/home/BookActions.h"
 #include "comic/ComicConversion.h"
 #include "library/LibraryScan.h"
+#include "sync/AutoSync.h"
 #include "util/CoverWorker.h"
 #include "activities/reader/KOReaderSyncActivity.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/ReadingStatsUtils.h"
 #include "activities/reader/StatsBackup.h"
+#include "activities/settings/ContentDownloadActivity.h"
 #include "activities/settings/FontDownloadActivity.h"
 #include "activities/settings/KOReaderAuthActivity.h"
 #include "activities/settings/KOReaderSettingsActivity.h"
@@ -201,7 +203,7 @@ static bool backgroundHoldsClock() {
   const bool comics = comic_convert::holdsFullClock();
   const bool scan = library_scan::running();
   const bool covers = cover_worker::holdsFullClock();
-  return comics || scan || covers;
+  return comics || scan || covers || autosync::running();
 }
 
 // The Library's background scan runs under the tabs and the Library's own screens.
@@ -1397,6 +1399,7 @@ void enterDeepSleep(bool fromTimeout) {
   comic_convert::suspendForSleep();  // the page in progress stops and lets go of the card
   library_scan::suspendForSleep();   // a background Library scan stops (it starts over after the wake)
   cover_worker::suspendForSleep();   // so does a cover in progress
+  autosync::stop();                  // and a sync that a book started
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 #if CROSSINK_DESK && CROSSINK_REMINDERS
@@ -1451,6 +1454,8 @@ void enterDeepSleep(bool fromTimeout) {
       Storage.remove(SLEEP_FRAME_FILE);
     }
   }
+
+  autosync::syncBeforeSleep();  // Sync On Sleep, off by default; at most 30 s, Power stops it
 
   if (halClock.isAvailable() && SETTINGS.shouldTrackReadingStats() && SETTINGS.autoBackupStats != 0) {
     ReadingStatsDateTime now;
@@ -2277,6 +2282,17 @@ void setup() {
         }
         break;
       }
+      case NetworkBootTarget::DOWNLOAD_CONTENT: {
+        auto content = makeUniqueNoThrow<ContentDownloadActivity>(
+            renderer, mappedInputManager, snapshotPayload == 1 ? content::Kind::Voice : content::Kind::Dictionary);
+        if (content) {
+          activityManager.replaceActivity(std::move(content));
+          launched = true;
+        } else {
+          LOG_ERR("MAIN", "OOM: content downloads after minimal boot");
+        }
+        break;
+      }
       case NetworkBootTarget::MANAGE_FONTS: {
         auto fontsActivity = makeUniqueNoThrow<FontDownloadActivity>(renderer, mappedInputManager);
         if (fontsActivity) {
@@ -2990,6 +3006,8 @@ void loop() {
   comic_convert::tick(userInputReceived, false);
   library_scan::tick(libraryScanScreen(), false, userInputReceived);
   cover_worker::tick(libraryScanScreen(), false, userInputReceived);
+  autosync::tick((libraryScanScreen() || activityManager.isCurrentActivityNamed("EpubReader")) &&
+                 millis() - lastActivityTime >= 1500);
 #ifdef SIMULATOR
   const bool chargingForConversion = comic_convert::keepsAwake(gpio.isUsbConnected());
 #else
@@ -3095,7 +3113,8 @@ void loop() {
 
   // Background delivery must not hold up text entry or wait for a screen
   // refresh after input was sampled: a stale touch-down can become a false hold.
-  if (!activityManager.isReaderActivity() && !activityManager.hasActivityNamed("KeyboardEntry")) {
+  if (!activityManager.isReaderActivity() && !activityManager.hasActivityNamed("KeyboardEntry") &&
+      !autosync::running()) {
     RenderLock lock(RenderLock::Mode::Try);
     if (lock.ownsLock()) pluginevents::pollOnline();
   }

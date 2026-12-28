@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 
+#include "LibraryBookStates.h"
 #include "TabScreensEpoch.h"
 
 namespace tab_screens {
@@ -163,7 +164,10 @@ inline BookFactsTable<BOOK_FACTS>& bookFacts() {
   return table;
 }
 
-inline void bookChanged(const std::string_view cachePath) { bookFacts().bookChanged(cachePath); }
+inline void bookChanged(const std::string_view cachePath) {
+  bookFacts().bookChanged(cachePath);
+  libraryStates().bookChanged(cachePath);
+}
 
 // What ActivityManager reports.
 inline void screenEntered(const char* name) {

@@ -1,0 +1,12 @@
+﻿# shopping goes in Notes
+[ ] 2026-12-28 Pay the rent
+[x] 2026-12-27 Buy milk
+[X] Old thing
+
+Call the bank
+- [ ] 2027-01-01 From a Markdown list
+[ ] 2026-02-30 Not a day
+[ ] 2026-12-31
+[ ]
+  [ ]   2027-02-28   Mua bánh chưng  
+2026-12-01 09:00 Dentist

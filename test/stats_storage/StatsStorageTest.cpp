@@ -458,6 +458,25 @@ TEST_F(StatsStorageTest, CompletionSkipsAbsentStatsAndFindsOlderFilesOnTheirOwni
   EXPECT_TRUE(Storage.exists(LEGACY_BOOK));
 }
 
+// PLAN 222: a cover drawn in the Library makes the cache folder of a book nobody opened.
+TEST_F(StatsStorageTest, ACoverAloneDoesNotOpenABook) {
+  const std::string cache = CACHE;
+  EXPECT_FALSE(BookReadingStats::peekOpened(CACHE));
+  writeBytes(cache + "/cover_at.bin", {1});
+  EXPECT_FALSE(BookReadingStats::peekOpened(CACHE));
+  for (const char* name : {"/progress.bin.bak", "/progress.bin"}) {  // a save cut short may leave only one
+    writeBytes(cache + name, {1});
+    EXPECT_TRUE(BookReadingStats::peekOpened(CACHE)) << name;
+    ASSERT_TRUE(Storage.remove((cache + name).c_str()));
+    EXPECT_FALSE(BookReadingStats::peekOpened(CACHE)) << name;
+  }
+  faults.failScan = true;
+  EXPECT_TRUE(BookReadingStats::peekOpened(CACHE));  // cannot tell: not offered as new
+  faults = {};
+  legacyBook(3600);  // the cache was cleared: the stats stay
+  EXPECT_TRUE(BookReadingStats::peekOpened(CACHE));
+}
+
 TEST_F(StatsStorageTest, CurrentCompletionUsesNewestSlotWithoutWalkingImageFiles) {
   for (int i = 0; i < 40; ++i) writeBytes(std::string(CACHE) + "/image_" + std::to_string(i), {0});
   BookReadingStats book;

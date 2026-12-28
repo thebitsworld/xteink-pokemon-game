@@ -1,4 +1,5 @@
 #include "library/LibraryScan.h"
+#include "sync/AutoSync.h"
 #include "util/CoverWorker.h"
 #include "ActivityManager.h"
 
@@ -776,6 +777,7 @@ void ActivityManager::processPendingActivities() {
       // On the X3 / X4 a background Library scan gives its RAM back before a book (or anything heavy) opens.
       library_scan::beforeScreen(pendingActivity->name.c_str());
       cover_worker::beforeScreen(pendingActivity->name.c_str());  // a cover in progress lets go of the card
+      autosync::beforeScreen(pendingActivity->name.c_str());      // a sync in the background lets go of Wi-Fi
       RenderLock lock;
 
       if (pendingAction == PendingAction::Replace) {

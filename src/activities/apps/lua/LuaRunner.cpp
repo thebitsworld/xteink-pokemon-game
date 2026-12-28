@@ -1853,6 +1853,9 @@ int LuaRunner::l_getDate(lua_State* L) {
   lua_setfield(L, -2, "wday");
   lua_pushinteger(L, offsetMinutes);
   lua_setfield(L, -2, "offset_minutes");
+  // False without a clock (the X4) or before it was ever set: the date above is only a placeholder then.
+  lua_pushboolean(L, valid);
+  lua_setfield(L, -2, "valid");
   return 1;
 }
 

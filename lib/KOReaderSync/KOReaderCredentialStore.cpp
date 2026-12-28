@@ -36,6 +36,9 @@ void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
   doc["sendMetadata"] = sendMetadata;
   doc["syncStats"] = syncStats;
   doc["syncClippings"] = syncClippings;
+  doc["syncBookmarks"] = syncBookmarks;
+  doc["syncOnOpenClose"] = syncOnOpenClose;
+  doc["syncOnSleep"] = syncOnSleep;
   if (serverSupport != SyncServerSupport::UNKNOWN && !serverSupportUrl.empty()) {
     doc["serverSupport"] = static_cast<uint8_t>(serverSupport);
     doc["serverSupportUrl"] = serverSupportUrl;
@@ -103,6 +106,9 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   setSendMetadata(doc["sendMetadata"] | usesCrossPointSyncServer());
   setSyncStats(doc["syncStats"] | false);
   setSyncClippings(doc["syncClippings"] | false);
+  setSyncBookmarks(doc["syncBookmarks"] | false);
+  setSyncOnOpenClose(doc["syncOnOpenClose"] | false);
+  setSyncOnSleep(doc["syncOnSleep"] | false);
   const uint8_t support = doc["serverSupport"] | (uint8_t)0;
   serverSupportUrl = doc["serverSupportUrl"] | "";
   serverSupport = support <= static_cast<uint8_t>(SyncServerSupport::UNSUPPORTED)
@@ -222,6 +228,26 @@ void KOReaderCredentialStore::setSyncStats(const bool enabled) {
 void KOReaderCredentialStore::setSyncClippings(const bool enabled) {
   ensureLoaded();
   syncClippings = enabled;
+}
+
+bool KOReaderCredentialStore::getSyncBookmarks() const {
+  ensureLoaded();
+  return syncBookmarks && getServerSupport() != SyncServerSupport::UNSUPPORTED;
+}
+
+void KOReaderCredentialStore::setSyncBookmarks(const bool enabled) {
+  ensureLoaded();
+  syncBookmarks = enabled;
+}
+
+void KOReaderCredentialStore::setSyncOnOpenClose(const bool enabled) {
+  ensureLoaded();
+  syncOnOpenClose = enabled;
+}
+
+void KOReaderCredentialStore::setSyncOnSleep(const bool enabled) {
+  ensureLoaded();
+  syncOnSleep = enabled;
 }
 
 void KOReaderCredentialStore::setMatchMethod(DocumentMatchMethod method) {

@@ -16,9 +16,8 @@
 #include <mbedtls/sha256.h>
 #endif
 
-bool clippingSyncIdentity(const uint32_t timestamp, const std::string& text, char (&id)[17]) {
-  char decimal[11];
-  const int length = snprintf(decimal, sizeof(decimal), "%lu", static_cast<unsigned long>(timestamp));
+namespace {
+bool hashIdentity(const char* decimal, const int length, const std::string& text, char (&id)[17]) {
   uint8_t digest[32];
   // The simulator's mbedtls header is a non-cryptographic stub. Use its host's
   // real SHA256, as its MD5Builder already does for progress authentication.
@@ -43,13 +42,22 @@ bool clippingSyncIdentity(const uint32_t timestamp, const std::string& text, cha
                   mbedtls_sha256_finish(&context, digest) == 0;
   mbedtls_sha256_free(&context);
   if (!ok) {
-    LOG_ERR("ClippingsSync", "Cannot hash clipping");
+    LOG_ERR("ClippingsSync", "Cannot hash an id");
     return false;
   }
 #endif
   for (size_t i = 0; i < 8; ++i) snprintf(id + i * 2, 3, "%02x", digest[i]);
   return true;
 }
+}  // namespace
+
+bool clippingSyncIdentity(const uint32_t timestamp, const std::string& text, char (&id)[17]) {
+  char decimal[11];
+  const int length = snprintf(decimal, sizeof(decimal), "%lu", static_cast<unsigned long>(timestamp));
+  return hashIdentity(decimal, length, text, id);
+}
+
+bool bookmarkSyncIdentity(const std::string& text, char (&id)[17]) { return hashIdentity("", 0, text, id); }
 
 std::string newClippingSyncId() {
   uint32_t words[4];

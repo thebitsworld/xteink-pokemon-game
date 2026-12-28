@@ -355,7 +355,8 @@ bool isBookCompleted(const std::string& fullPath) {
   return !cachePath.empty() && BookReadingStats::load(cachePath).isCompleted;
 }
 
-ListReadState readStateForList(const std::string& fullPath) {
+ListReadState readStateForList(const std::string& fullPath, bool* unsure) {
+  if (unsure) *unsure = false;
   std::string cachePath;
   if (FsHelpers::hasEpubExtension(fullPath)) {
     cachePath = Epub::cachePathForFilePath(fullPath, "/.crosspoint");
@@ -369,7 +370,8 @@ ListReadState readStateForList(const std::string& fullPath) {
   } else {
     return ListReadState::Unread;
   }
-  return BookReadingStats::peekCompleted(cachePath) ? ListReadState::Finished : ListReadState::Opened;
+  if (!BookReadingStats::peekOpened(cachePath)) return ListReadState::Unread;  // only its cover was made
+  return BookReadingStats::peekCompleted(cachePath, unsure) ? ListReadState::Finished : ListReadState::Opened;
 }
 
 namespace {

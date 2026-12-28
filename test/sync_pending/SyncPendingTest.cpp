@@ -44,6 +44,14 @@ TEST_F(SyncPendingTest, MarksOnlyRecordableBitsAndMergesThem) {
                                 {"/b.epub", SyncPending::PROGRESS_BIT}}));
 }
 
+TEST_F(SyncPendingTest, BitsOfOneBook) {
+  EXPECT_EQ(SyncPending::bitsFor("/a.epub"), 0);
+  ASSERT_TRUE(SyncPending::mark("/a.epub", SyncPending::PROGRESS_BIT));
+  ASSERT_TRUE(SyncPending::mark("/b.epub", SyncPending::STATS_BIT));
+  EXPECT_EQ(SyncPending::bitsFor("/b.epub"), SyncPending::STATS_BIT);
+  EXPECT_EQ(SyncPending::bitsFor("/c.epub"), 0);
+}
+
 TEST_F(SyncPendingTest, NothingIsQueuedWithoutAnAccount) {
   KOREADER_STORE.credentials = false;
   ASSERT_TRUE(SyncPending::mark("/a.epub", SyncPending::PROGRESS_BIT | SyncPending::STATS_BIT));

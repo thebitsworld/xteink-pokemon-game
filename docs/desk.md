@@ -36,6 +36,8 @@ Open it from the **Desk** tile on the **Apps** tab, or from the weather card on 
   **Flip cards**, **Segment digits** or **Calendar sheet** (the day as a large number beside the time).
 - **Month calendar**: the month with lunar dates under each day, today's lunar date and the
   good hours of the day. The front buttons change the month; **Today** goes back.
+- **Agenda**: today's events and open tasks, then the days ahead. It appears once there is
+  something to show; see [Agenda](#agenda-tasks-and-calendars).
 - **PC**: CPU and RAM gauges, disks (the fullest first, and "+N drives" for the ones the page
   has no room for), network rate, uptime, and the Claude card (5-hour session and weekly
   limits, their reset times, and when the PC last reported them).
@@ -53,7 +55,7 @@ Each page except Main can be hidden in the settings.
 | Button | What it does |
 | --- | --- |
 | Side keys, or the two right front buttons | Previous / next page |
-| Select | Refresh (Main, PC), start or pause (Pomodoro), next photo |
+| Select | Refresh (Main, Agenda, PC), start or pause (Pomodoro), next photo |
 | Hold Select | Desk settings (also in Settings → Apps & features → Desk Settings) |
 | Back | Back to Main, then out of Desk |
 
@@ -70,6 +72,53 @@ in °C or °F (**Temperature unit**), and **Air quality** adds the AQI.
 On USB power the forecast refreshes every 10 minutes; on battery, as set in **Weather on
 battery** (every 30 minutes, hour or 2 hours). A failed update is tried again up to three
 times at once; failures in a row wait 15, then 30, then 60 minutes.
+
+## Agenda: tasks and calendars
+
+The Agenda page puts together, for today and the next 13 days:
+
+- the open tasks of the **To-do & Habits** app (App Store): late ones and today's under *Today*,
+  the others under their day, tasks without a day at the end. Tick them in the app;
+- the events of up to five `.ics` calendar files in the folder `/calendars` on the SD card
+  (export them from Google Calendar, Outlook or Apple Calendar; up to 4 MB each);
+- the events of one calendar on the web, by its address (below).
+
+The line under the date on the Main page then shows today's next event, or how many tasks are due
+today; a reminder still goes first, and a day with neither keeps the lunar line. Without a list or
+a calendar Desk looks as before. **Agenda (Tasks, Calendar)** in the settings turns it all off.
+
+### A calendar by its address
+
+Set **Calendar Address** in Desk's settings; the web manager's Settings page is the easy way, since
+these addresses are long (up to 319 characters). In Google Calendar it is *Settings > (your
+calendar) > Secret address in iCal format*; in Outlook, *Settings > Shared calendars > Publish a
+calendar > ICS*. `webcal://` is taken as `https://`; plain `http://` is refused.
+
+Whoever has such an address can read the calendar, so Desk treats it like a password: the settings
+show only the server's name, the web page never sends it back, it is kept scrambled on the card
+and never written to a log. Editing it on the reader starts from an empty line; **OK** on an empty
+line removes the address. The reader sends nothing but the request for that address, to that server,
+with the server's certificate checked.
+
+Desk loads the calendar only while Wi-Fi is on for the weather anyway: at most every hour on USB
+power and every 6 hours on battery, or when you press **Refresh**. It gives up after 30 seconds, and
+the last events it got stay. The X3 needs enough free memory for a secure connection; when it has
+too little it skips that turn.
+
+### What a calendar file may hold
+
+Read: timed and all-day events, also over several days; times in UTC, with a time zone (from the
+file's own `VTIMEZONE`, summer time included) or without one (taken as the reader's time); daily,
+weekly, monthly and yearly repeats with `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY` (also *2nd Tuesday*,
+*last Friday*), `BYMONTHDAY`, `BYMONTH` and `BYSETPOS`; cancelled days (`EXDATE`) and single meetings
+moved or cancelled.
+
+Not read: extra dates (`RDATE`), hourly repeats and rules by hour, week number or day of the year
+(such an event shows once, at its start), "this and all following" changes (only that one meeting
+changes), and alarms: Desk shows events but does not ring for them. A time zone the file does not
+describe is taken as the reader's own. Times follow the reader's UTC offset (Settings > Clock); the
+reader does not change it for summer time by itself. The 40 soonest events of the files and the 40
+soonest of the address are kept.
 
 ## Battery saver (X3, X4 Pro, X4 Classic and Metalio Plus)
 
