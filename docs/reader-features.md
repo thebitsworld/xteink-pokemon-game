@@ -32,7 +32,8 @@ controls.
 Layout choices such as font size and margins can be saved for just that book,
 and they win over your global defaults. Status bar settings are always global.
 See [Global settings and individual books](./user-guide.md#362-reader) to
-restore a book to your global defaults.
+restore a book to your global defaults, or make a book's choices the defaults
+with **Set as Default Reader Settings** in its Reader Menu's **Settings** tab.
 
 An EPUB with a cover opens on a page showing the cover the first time, and
 **Back** from the first page shows it again. It does not count towards your

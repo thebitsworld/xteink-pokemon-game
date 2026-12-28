@@ -1086,6 +1086,12 @@ is off.
 reader defaults without deleting progress, bookmarks, clippings, or stats.
 **Delete Book Cache** rebuilds cached book data and keeps those reader choices.
 
+**Set as Default Reader Settings** is there when the open EPUB has reader
+settings of its own. It makes them (the orientation too) your defaults, and the
+book follows the defaults from then on. Other books keep what they have of their
+own. Render Mode, Auto Page Turn, Dictionary Font and the book's Long-press Text
+stay with the book.
+
 TXT and XTC books have their own menus and a smaller set of options; the
 five-tab layout above is for EPUBs. For stats tracking, use **Track Reading
 Stats** in the EPUB **Settings** tab or the XTC Reader Menu. For format-specific
