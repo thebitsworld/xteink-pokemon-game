@@ -55,9 +55,11 @@ let allSettings = [];
     }
 
     if (setting.type === 'string') {
-      const inputType = setting.name.toLowerCase().includes('password') ? 'password' : 'text';
+      // Secrets come back empty; what is saved stays unless something is typed.
+      const inputType = setting.secret ? 'password' : 'text';
       const val = setting.value || '';
       return '<input type="' + inputType + '" id="' + id + '" value="' + escapeHtml(val) + '"' +
+        (setting.secret ? ' autocomplete="off" placeholder="' + (setting.saved ? '(unchanged)' : '') + '"' : '') +
         ' oninput="handleSettingChanged(\'' + setting.key + '\')">';
     }
 
@@ -203,6 +205,33 @@ let allSettings = [];
     markChanged();
   }
 
+  // Tabs only show and hide cards: Save sends the changes of all of them.
+  const TAB_ORDER = ['interface', 'sleep', 'reading', 'controls', 'more'];
+  const TAB_NAMES = { interface: 'Interface', sleep: 'Sleep screen', reading: 'Reading', controls: 'Controls', more: 'More' };
+
+  function settingTab(setting) {
+    return TAB_ORDER.includes(setting.tab) ? setting.tab : 'more';
+  }
+
+  // Named in the reader's language where the settings bring a name.
+  function renderTabs(cards) {
+    document.getElementById('settings-tabs').innerHTML = TAB_ORDER.map(function(tab) {
+      const card = tab === 'more' ? null : cards.find(function(c) { return c.tab === tab; });
+      return '<button type="button" role="tab" data-tab-button="' + tab + '" onclick="showTab(\'' + tab + '\')">' +
+        escapeHtml(card ? card.title : TAB_NAMES[tab]) + '</button>';
+    }).join('');
+    showTab(location.hash.slice(1), true);
+  }
+
+  function showTab(tab, first) {
+    if (!TAB_ORDER.includes(tab)) tab = TAB_ORDER[0];
+    document.querySelectorAll('[data-tab]').forEach(function(el) { el.hidden = el.dataset.tab !== tab; });
+    document.querySelectorAll('[data-tab-button]').forEach(function(el) {
+      el.setAttribute('aria-selected', el.dataset.tabButton === tab ? 'true' : 'false');
+    });
+    if (!first) history.replaceState(null, '', '#' + tab);
+  }
+
   async function loadSettings() {
     try {
       const response = await fetch('/api/settings');
@@ -217,19 +246,26 @@ let allSettings = [];
         originalValues[s.key] = s.value;
       });
 
-      // Group by category
-      const groups = {};
+      // One card per category in its tab; the sleep screen's rows come from two categories and share one card.
+      const sleepRow = allSettings.find(function(s) { return s.key === 'sleepScreen'; });
+      const cards = [];
       allSettings.forEach(function(s) {
-        if (!groups[s.category]) groups[s.category] = [];
-        groups[s.category].push(s);
+        const tab = settingTab(s);
+        const title = tab === 'sleep' && sleepRow ? sleepRow.name : s.category;
+        let card = cards.find(function(c) { return c.tab === tab && c.title === title; });
+        if (!card) {
+          card = { tab: tab, title: title, rows: [] };
+          cards.push(card);
+        }
+        card.rows.push(s);
       });
 
       const container = document.getElementById('settings-container');
       let html = '';
 
-      for (const category in groups) {
-        html += '<div class="card"><h2>' + escapeHtml(category) + '</h2>';
-        groups[category].forEach(function(s) {
+      cards.forEach(function(card) {
+        html += '<div class="card" data-tab="' + card.tab + '"><h2>' + escapeHtml(card.title) + '</h2>';
+        card.rows.forEach(function(s) {
           if (s.key === 'opdsDownloadFolder') return;
           html += '<div class="setting-row" id="row-setting-' + s.key + '">' +
             '<span class="setting-name">' + escapeHtml(s.name) + '</span>' +
@@ -237,9 +273,10 @@ let allSettings = [];
             '</div>';
         });
         html += '</div>';
-      }
+      });
 
       container.innerHTML = html;
+      renderTabs(cards);
       updateSettingsVisibility();
       const folderControl = document.getElementById('setting-opdsDownloadFolder');
       if (folderControl) {
