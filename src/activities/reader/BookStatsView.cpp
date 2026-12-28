@@ -106,7 +106,8 @@ int statsHeaderHeight(const ThemeMetrics& metrics, const StatsLayout& layout, co
   // xteink-pokemon: drawStatsHeader() draws CompactHeader's full height on button readers too; the smaller layout
   // height put the first card under the title (X3 "This Device").
   (void)layout;
-  (void)mappedInput;
+  // Touch readers draw the back button's header, which is taller: its rule ran through the first card's title.
+  if (mappedInput && mappedInput->hasTouchHardware()) return TouchHeaderBackButton::height(metrics, *mappedInput);
   return CompactHeader::height(metrics);
 }
 
