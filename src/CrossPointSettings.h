@@ -858,6 +858,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t quickActionsTrigger = 0;
   // xteink-pokemon: the swipe-down panel's hidden tiles, one bit per QuickTileKind (touch readers).
   uint8_t quickPanelHidden = 0;
+  // xteink-pokemon: hyphenation leaves headings (h1-h6) alone.
+  uint8_t wholeHeadings = 0;
   // xteink-pokemon: untried ways of driving the panel, one bit each (src/util/PanelTrials.h); hidden, all off.
   uint8_t panelTrials = 0;
   // Tilt-based page turning on devices with a supported IMU (X3 and Sticky).

@@ -2956,3 +2956,4 @@ STR_VQ_TRANSFER_PENDING_NEWER: "A Vạn Quyển game received earlier is waiting
 STR_VQ_SAVE_NOT_RECEIVED: "Vạn Quyển is switched off here, so its save is not received."
 STR_NEARBY_SYNC_START_COPY_GAMES: "Sync (keep the saves here too)"
 STR_NEARBY_SYNC_START_MOVE_GAMES: "Sync and move the game saves"
+STR_WHOLE_HEADINGS: "No Hyphenation in Headings"

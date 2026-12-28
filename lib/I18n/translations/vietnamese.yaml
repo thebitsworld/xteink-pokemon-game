@@ -2995,3 +2995,4 @@ STR_VQ_TRANSFER_PENDING_NEWER: "Máy này đang giữ một game Vạn Quyển n
 STR_VQ_SAVE_NOT_RECEIVED: "Vạn Quyển đang tắt trên máy này nên không nhận save của nó."
 STR_NEARBY_SYNC_START_COPY_GAMES: "Đồng bộ (giữ save ở máy này)"
 STR_NEARBY_SYNC_START_MOVE_GAMES: "Đồng bộ và chuyển save game"
+STR_WHOLE_HEADINGS: "Không ngắt từ trong tiêu đề"

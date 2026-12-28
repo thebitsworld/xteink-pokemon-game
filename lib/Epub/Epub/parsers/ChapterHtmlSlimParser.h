@@ -107,6 +107,8 @@ class ChapterHtmlSlimParser {
   uint16_t viewportWidth;
   uint16_t viewportHeight;
   bool hyphenationEnabled;
+  bool wholeHeadings = false;  // no hyphenation inside h1-h6
+  bool blockHyphenationEnabled() const { return hyphenationEnabled && !(wholeHeadings && headingDepth >= 0); }
   bool focusReadingEnabled;
   bool guideReadingEnabled;
   uint8_t wordSpacing;
@@ -469,6 +471,7 @@ class ChapterHtmlSlimParser {
   static constexpr size_t BODY_FONT_PROBE_BYTES = 66 * 1024;  // what scanBodyFont() may read, and a little more
   static uint32_t publisherBodyFontFamily(const std::string& path, const CssParser& css);
   void setRuled(bool enabled) { ruled = enabled; }
+  void setWholeHeadings(bool enabled) { wholeHeadings = enabled; }
   void setPublisherFonts(PublisherFonts mode) { publisherFonts = mode; }
   void setDeferAdvancePrewarm(bool defer) { deferAdvancePrewarm_ = defer; }
 #if CROSSINK_STAGED_CHAPTERS
