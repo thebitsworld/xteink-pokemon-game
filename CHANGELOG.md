@@ -41,6 +41,7 @@
 - **Library filters no longer go through every book again** each time you change them: the first visit to Unread or
   Finished looks at the books once, after that only books that changed are looked at. On X3 and X4 with more than 1,024
   books this lasts until you leave the Library.
+- **Unread in the Library** keeps books you never opened; before, a book left it as soon as its cover was made.
 - **The Library list with Hide Finished Books on** opens at once and shows how many books it has looked at; before, it
   could stand still for as long as that took.
 - **Sync with Nearby Reader** brings the reading stats and your place in the book over again (missing since 2.2.0).
