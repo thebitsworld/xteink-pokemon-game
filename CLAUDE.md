@@ -28,8 +28,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     On no real reader.
   - v2.19.2 (2026-12-28, X3 crash entering Settings) came from `hotfix/2.19.2`; that branch is in `integration/batch-5`.
   - **Batch 5 (125, 172, 124, 126, 127, 59, 60, 122, with 220) is done on `integration/batch-5`** (`.worktrees/system`),
-    waiting for the owner's yes to go into main. Checked at 78354e364: 3243 host tests without a failure, 14 simulator
-    routes, firmwares in `~/.cache/xteink-firmware/78354e364`. On no real reader. Pushing main then publishes the App
+    waiting for the owner's yes to go into main. Checked at ea7eaf704: 3244 host tests without a failure, 14 simulator
+    routes (X4 Pro `--clipping-selection` fails now and then, PLAN 219), firmwares in `~/.cache/xteink-firmware/ea7eaf704`. On no real reader. Pushing main then publishes the App
     Store catalog (two new apps) and the flasher site.
   - Dictionaries and voices are published: release `content-1` of thebitsworld/xteink-pokemon-fonts (owner's yes).
   - Next: 212, last of the owner's list. 222 is fixed on the same branch; 123 and 61 were dropped (owner, 2026-12-28).

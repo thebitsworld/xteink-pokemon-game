@@ -155,7 +155,9 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 219. [nhỏ] **Vài lượt smoke test không đạt** (thấy lúc làm đợt 4, 2026-12-28; bản đem so sánh cũng vậy, chưa rõ nguyên nhân):
      `--status-bar-feature` (X3, X4 Pro), X4 Pro `--home-swipe`, `--context-menu-sync-return library`,
      `--file-browser-sync-return`, `--filename-font-dir`; X3 `--page-ahead` (chạy xong nhưng không thấy kết quả);
-     X4 Pro `--clipping-selection` lúc đạt lúc không ("Saved highlight was not drawn"). Chưa biết lỗi ở test hay ở máy.
+     X4 Pro `--clipping-selection` lúc đạt lúc không ("Saved highlight was not drawn"; 2026-12-28: 4 trong 12 lần). Rất có thể
+     do bài test: `verifySavedHighlightSpacing` thêm đoạn trích giả trước khi lấy `RenderLock`, tác vụ vẽ kịp vẽ trang thật thì
+     gắn nó vào chữ của trang đó. Thử: thêm nó khi đã giữ khoá. Các lượt khác: chưa biết lỗi ở test hay ở máy.
 
 220. **(máy)** [vừa] **Thư viện đếm lại mọi sách mỗi lần đổi bộ lọc** (người dùng X4 Pro báo 2026-12-24,
      [issue 8](https://github.com/thebitsworld/xteink-pokemon-game/issues/8), 253 sách). Sửa 2026-12-28 trên
