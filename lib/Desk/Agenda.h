@@ -20,7 +20,7 @@ namespace desk {
 constexpr int kAgendaDays = 14;           // how far ahead calendars are read
 constexpr size_t kMaxAgendaEvents = 40;   // of the files, and again of the address
 constexpr size_t kMaxAgendaTasks = 40;    // open ones, the soonest first
-constexpr size_t kMaxTodoBytes = 8192;    // as the app's limit
+constexpr size_t kMaxTodoBytes = 8192;    // twice what the app keeps: the file may be written by hand
 constexpr size_t kMaxCalendarUrl = 320;
 
 struct AgendaTask {
