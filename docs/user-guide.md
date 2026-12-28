@@ -687,8 +687,10 @@ Use the same server and account on every device you want to sync.
 - **KOSync** for `sync.koreader.rocks` or another standard KOReader sync server.
 - **Other** only if your service's setup instructions ask for it.
 
-Reading stats and clippings also need a compatible CrossPoint Sync server and
-must be turned on separately. See [Reading Stats Sync](./reading-stats-sync.md).
+Reading stats, clippings and bookmarks also need a compatible CrossPoint Sync
+server and must be turned on separately. The reader can also sync a book by
+itself when it opens and closes, or before sleep (**Automatic Sync**, off by
+default). See [Reading Stats Sync](./reading-stats-sync.md).
 
 ##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)
 
