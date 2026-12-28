@@ -32,6 +32,12 @@
 #endif
 #include <Xtc.h>
 
+#if CROSSINK_RENDER_STACK_PSRAM && !defined(SIMULATOR)
+#include <BoardConfig.h>
+#include <esp_heap_caps.h>
+#include <freertos/idf_additions.h>
+#endif
+
 #include <algorithm>
 
 #include "CrossPointSettings.h"
@@ -67,6 +73,9 @@
 #include "reader/BookStatsActivity.h"
 #include "reader/BookStatsTracking.h"
 #include "reader/EpubReaderActivity.h"
+#if CROSSINK_TTS
+#include "reader/ReadAloudPower.h"
+#endif
 #include "reader/GlobalReadingStats.h"
 #include "reader/ReaderActivity.h"
 #include "settings/OpdsServerListActivity.h"
@@ -494,12 +503,27 @@ void ActivityManager::begin(const uint32_t renderTaskStackBytes) {
 #else
   constexpr BaseType_t renderTaskCore = 0;
 #endif
-  xTaskCreatePinnedToCore(&renderTaskTrampoline, "ActivityManagerRender", renderTaskStackBytes,
-                          this,               // Parameters
-                          1,                  // Priority
-                          &renderTaskHandle,  // Task handle
-                          renderTaskCore  // Keep long renders/cover decodes off CPU 0's idle watchdog when available
-  );
+#if CROSSINK_RENDER_STACK_PSRAM && !defined(SIMULATOR)
+#if !FREEINK_DEVICE_X4PRO
+#error "CROSSINK_RENDER_STACK_PSRAM is for the X4 Pro only (on the Metalio Plus the render task reads flash)"
+#endif
+  // PLAN 66 D, a test build only: a task with its stack in PSRAM must not read or write flash itself (NVS,
+  // esp_partition, mapping): spi_flash asserts on its stack and the reader restarts.
+  if (xTaskCreatePinnedToCoreWithCaps(&renderTaskTrampoline, "ActivityManagerRender", renderTaskStackBytes, this, 1,
+                                      &renderTaskHandle, renderTaskCore,
+                                      MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+    renderTaskHandle = nullptr;
+    LOG_ERR("ACT", "No PSRAM for the render stack: internal RAM");
+  }
+#endif
+  if (!renderTaskHandle) {
+    xTaskCreatePinnedToCore(&renderTaskTrampoline, "ActivityManagerRender", renderTaskStackBytes,
+                            this,               // Parameters
+                            1,                  // Priority
+                            &renderTaskHandle,  // Task handle
+                            renderTaskCore  // Keep long renders/cover decodes off CPU 0's idle watchdog when available
+    );
+  }
   assert(renderTaskHandle != nullptr && "Failed to create render task");
   LOG_DBG("ACT", "Render task started with %lu-byte stack", static_cast<unsigned long>(renderTaskStackBytes));
 }
@@ -834,7 +858,14 @@ void ActivityManager::processPendingActivities() {
     }
   }
 
-  if (APP_STATE.hasPendingAlert.load(std::memory_order_acquire) && pendingAction == PendingAction::None) {
+#if CROSSINK_TTS
+  // Read aloud with the screen off: an alert waits until the screen is on again.
+  const bool alertsWait = readaloud::screenOff();
+#else
+  constexpr bool alertsWait = false;
+#endif
+  if (!alertsWait && APP_STATE.hasPendingAlert.load(std::memory_order_acquire) &&
+      pendingAction == PendingAction::None) {
     APP_STATE.hasPendingAlert.store(false, std::memory_order_relaxed);
     pushActivity(std::make_unique<AlertActivity>(renderer, mappedInput));
   }
@@ -1546,6 +1577,21 @@ bool ActivityManager::handleHomeReaderShortcut() {
   popActivity();
   return true;
 }
+
+#if CROSSINK_TTS
+bool ActivityManager::returnToBook(const Activity* reader) {
+  if (pendingAction != PendingAction::None || pendingHomeReaderTarget || !currentActivity) return false;
+  const auto target = std::find_if(stackActivities.begin(), stackActivities.end(),
+                                   [reader](const auto& activity) { return activity.get() == reader; });
+  if (target == stackActivities.end()) return false;
+  pendingHomeReaderTarget = target->get();
+  ActivityResult result;
+  result.isCancelled = true;
+  currentActivity->setResult(std::move(result));
+  popActivity();
+  return true;
+}
+#endif
 
 bool ActivityManager::continueHomeReaderUnwind() {
   if (!pendingHomeReaderTarget) return false;

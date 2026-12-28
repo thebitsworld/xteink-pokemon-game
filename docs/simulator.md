@@ -72,6 +72,10 @@ Home key, warm/cool frontlight, RTC, no USB Drive. The window opens in portrait 
 to fit a shorter screen; clicks still land on panel pixels. App flags follow `pokemon-metalio-plus` (Ink UI and its
 large fonts, Pokémon, Lua apps; no Game Boy).
 
+Read aloud and audiobooks run without sound: each sentence takes a time that follows its length
+(`CROSSINK_SIM_TTS_CHAR_MS`, milliseconds a byte, default 60), so page moves, chapter changes and the screen-off mode
+can be checked. No voice files are needed.
+
 | Key | Metalio Plus key |
 | --- | --- |
 | Up / Down | Volume + / − |

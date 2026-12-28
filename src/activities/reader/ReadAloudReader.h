@@ -79,6 +79,11 @@ class ReadAloudReader {
 
   // The reading position: the sentence being spoken, or the next one queued. False without a session.
   bool readingPosition(uint16_t& spine, int& page) const;
+  // Everything on the `pageCount` pages built so far of chapter `spine` is queued or spoken: the next words are on a page
+  // that is not there yet.
+  bool waitsForPage(int spine, int pageCount) const {
+    return active_ && cursorSpine_ == spine && pageCount > 0 && waitPageCount_ == pageCount;
+  }
   // The view moves to the reading position and following starts again. The caller shows it.
   void resumeFollowing(int spine, int page);
 
@@ -145,6 +150,7 @@ class ReadAloudReader {
   uint8_t failedLoads_ = 0;   // consecutive failed loads of one page
   bool feedWaiting_ = false;  // the last feed had to wait; retried after FEED_RETRY_MS
   unsigned long feedWaitMs_ = 0;
+  int waitPageCount_ = 0;  // the built pages the last feed used up in an unfinished chapter; 0 = it did not
   int loggedWaitSpine_ = -1;
 
   Meta ring_[META_RING];

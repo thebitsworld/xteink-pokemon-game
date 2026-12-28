@@ -17,6 +17,7 @@
 #include "Epub/css/CssParser.h"
 #include "Page.h"
 #include "SectionPageIndexSerialization.h"
+#include "StagedChapter.h"
 #include "hyphenation/Hyphenator.h"
 #include "parsers/ChapterHtmlSlimParser.h"
 
@@ -196,6 +197,9 @@ Section::Section(Epub& epub, const int spineIndex, GfxRenderer& renderer, const 
   recoverSectionCacheBackup(filePath);
 }
 
+Section::BuildContext::BuildContext() = default;
+Section::BuildContext::~BuildContext() = default;
+
 // Suspend any in-progress build so every section.reset() / navigation / sleep path
 // persists the pages already laid out as a partial .bin instead of discarding them
 // (no-op once a build has completed or never started).
@@ -294,6 +298,12 @@ uint32_t Section::publisherBodyFontFamily() {
     css->clear();
     return 0;
   }
+#if CROSSINK_STAGED_CHAPTERS
+  // The probe reads the chapter's first part, as it would the whole file.
+  if (auto* chapter = build_ ? build_->stagedChapter.get() : nullptr) {
+    chapter->extend(std::min(chapter->total(), ChapterHtmlSlimParser::BODY_FONT_PROBE_BYTES));
+  }
+#endif
   const std::string path = build_ ? build_->parsePath : htmlCachePath();
   const auto family = ChapterHtmlSlimParser::publisherBodyFontFamily(path, *css);
   css->releaseCacheFile();
@@ -1060,7 +1070,21 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
       Storage.remove(tmpHtmlPath.c_str());
     }
   };
+#if CROSSINK_STAGED_CHAPTERS
+  std::unique_ptr<StagedChapter> staged;
+  if (buildOptions.stageChapter && !reusedHtml && !partial_ && !buildOptions.isPreview()) {
+    Storage.mkdir(htmlDir.c_str());
+    if (Storage.exists(tmpHtmlPath.c_str())) Storage.remove(tmpHtmlPath.c_str());
+    staged = makeUniqueNoThrow<StagedChapter>(tmpHtmlPath);
+    if (staged && (!epub->beginStagedChapter(localPath, staged->zip) || !staged->start())) {
+      staged.reset();
+      cleanupTempHtml();
+    }
+  }
+  if (!reusedHtml && !staged) {
+#else
   if (!reusedHtml) {
+#endif
     Storage.mkdir(htmlDir.c_str());
 
     bool streamed = false;
@@ -1127,6 +1151,9 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   ctx->tmpHtmlPath = tmpHtmlPath;
   ctx->tmpSectionPath = tmpSectionPath;
   ctx->parsePath = htmlCached ? htmlPath : tmpHtmlPath;
+#if CROSSINK_STAGED_CHAPTERS
+  ctx->stagedChapter = std::move(staged);
+#endif
 
   const size_t lastSlash = localPath.find_last_of('/');
   ctx->contentBase = (lastSlash != std::string::npos) ? localPath.substr(0, lastSlash + 1) : "";
@@ -1219,6 +1246,15 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   build_->parser->setRuled(spec.ruled);
   build_->parser->setPublisherFonts(spec.publisherFonts);
   build_->parser->setDeferAdvancePrewarm(buildOptions.deferAdvancePrewarm);
+#if CROSSINK_STAGED_CHAPTERS
+  if (auto* chapter = build_->stagedChapter.get()) {
+    build_->parser->setStagedInput(
+        chapter->total(),
+        [](void* context, const size_t wanted) { return static_cast<StagedChapter*>(context)->extend(wanted); },
+        chapter);
+    build_->parser->setDeferAdvancePrewarm(true);  // it reads the whole chapter: after the first page too
+  }
+#endif
   if (!build_->parser->beginParse()) {
     LOG_ERR("SCT", "Failed to begin incremental section parse");
     lastLayoutAbortedForLowMemory_ = build_->parser->wasLowMemoryAbortTriggered();
@@ -1233,7 +1269,37 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   return true;
 }
 
-bool Section::prewarmSomeMore() { return build_ && build_->parser && build_->parser->prewarmSectionAdvanceStep(); }
+bool Section::canStageChapter(const size_t bytes) {
+#if !CROSSINK_STAGED_CHAPTERS
+  (void)bytes;
+  return false;
+#elif defined(SIMULATOR)
+  return bytes >= StagedChapter::MIN_CHAPTER_SIZE;
+#else
+  return bytes >= StagedChapter::MIN_CHAPTER_SIZE && psramHeapAvailable();
+#endif
+}
+
+bool Section::stagedRestPending() const {
+#if CROSSINK_STAGED_CHAPTERS
+  const auto* chapter = build_ ? build_->stagedChapter.get() : nullptr;
+  return chapter && !chapter->complete() && !chapter->failed();
+#else
+  return false;
+#endif
+}
+
+bool Section::prewarmSomeMore() {
+  if (!build_ || !build_->parser) return false;
+#if CROSSINK_STAGED_CHAPTERS
+  // The rest of the chapter comes first: until it is here nothing can be kept, and the prewarm reads all of it.
+  if (auto* chapter = build_->stagedChapter.get(); chapter && !chapter->complete()) {
+    build_->parser->releaseInputFile();
+    return chapter->advance();  // a failure ends the build at the next layout step
+  }
+#endif
+  return build_->parser->prewarmSectionAdvanceStep();
+}
 
 bool Section::buildSomeMore(const int maxPages) {
   const LayoutHookScope layoutHook;
@@ -1540,6 +1606,16 @@ bool Section::finalizeBuild() {
     abandonBuild();
     return false;
   }
+#if CROSSINK_STAGED_CHAPTERS
+  // The layout may end before the file does (data after </html>): the kept copy must be the whole chapter.
+  if (auto* chapter = build_->stagedChapter.get()) {
+    if (!chapter->extend(chapter->total())) {
+      abandonBuild();
+      return false;
+    }
+    keepStagedHtml();
+  }
+#endif
 
   const bool committed = commitBuildFile(SECTION_FILE_VERSION, 0, 0);
   if (auto* cache = renderer.getFontCacheManager()) cache->releaseSdLayoutKerning();
@@ -1563,13 +1639,33 @@ bool Section::finalizeBuild() {
   return true;
 }
 
+#if CROSSINK_STAGED_CHAPTERS
+void Section::keepStagedHtml() {
+  if (Storage.rename(build_->tmpHtmlPath.c_str(), build_->htmlPath.c_str())) {
+    build_->reusedHtml = true;
+  } else {
+    LOG_DBG("SCT", "Failed to promote staged HTML cache");
+  }
+}
+#endif
+
 void Section::suspendBuild() {
   if (!build_) return;
   if (auto* cache = renderer.getFontCacheManager()) cache->releaseSdLayoutKerning();
 
   // Only worth persisting if this build produced pages a pre-existing partial doesn't
   // already cover; otherwise keep the older (bigger) partial and just drop the tmp.
-  const bool worthKeeping = builtPageCount_ > 0 && (!partial_ || builtPageCount_ > partialPageCount_);
+  bool worthKeeping = builtPageCount_ > 0 && (!partial_ || builtPageCount_ > partialPageCount_);
+#if CROSSINK_STAGED_CHAPTERS
+  // Pages of a chapter not unpacked to its end are not kept: its rest may turn out broken. The reader unpacks it
+  // right after the first pages; only a layout stopped for low memory, whose pages stay on screen, waits for it here.
+  if (auto* chapter = build_->stagedChapter.get()) {
+    build_->parser->releaseInputFile();
+    if (worthKeeping && lastLayoutAbortedForLowMemory_) chapter->extend(chapter->total());
+    worthKeeping = worthKeeping && chapter->complete();
+    if (chapter->complete()) keepStagedHtml();
+  }
+#endif
 
   bool committed = false;
   if (worthKeeping) {
@@ -1613,6 +1709,10 @@ void Section::abandonBuild() {
   if (build_->parser) {
     build_->parser->abortParse();
   }
+  // The next try reads the whole chapter first, so a broken one ends in the error page, not in its first page again.
+#if CROSSINK_STAGED_CHAPTERS
+  if (build_->stagedChapter) epub->refuseStagedChapters();
+#endif
   if (build_->cssParser) {
     build_->cssParser->clear();
   }

@@ -35,6 +35,7 @@
 #include "sync/SyncParked.h"
 #include "sync/SyncState.h"
 #include "util/InputReleaseGuard.h"
+#include "util/PanelTrials.h"
 
 namespace {
 // The one touch action (Sync / Back) at the foot of the screen, its bottom 24 px above the safe area's.
@@ -87,6 +88,7 @@ void StatsUploadActivity::releaseBatchBuffers() {
 
 void StatsUploadActivity::onExit() {
   closeTransfer();
+  panel_trials::changedAreaOnly(false);
   Activity::onExit();
 #ifndef SIMULATOR
   // Started from File Transfer in the minimal network boot: every way out
@@ -1828,5 +1830,6 @@ void StatsUploadActivity::render(RenderLock&&) {
       mappedInput.withBackArrow(running ? tr(STR_EXIT) : tr(STR_BACK)), state == State::Done ? "" : action,
       listFailures && failureScroll > 0 ? tr(STR_DIR_UP) : "", listFailures && failuresBelow ? tr(STR_DIR_DOWN) : "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  panel_trials::changedAreaOnly(true);
   renderer.displayBuffer();
 }

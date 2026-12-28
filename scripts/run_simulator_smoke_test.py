@@ -311,6 +311,39 @@ def build_smoke_environment(
     return env
 
 
+def write_long_chapter_book(target: Path) -> None:
+    """A book of one 150 KB chapter of plain paragraphs, over the copied fixture."""
+    words = ("the quiet river carried small boats past willow trees while children watched from bridges and old men "
+             "told stories of winters long ago when snow covered every roof in valley").split()
+    body = []
+    size = position = 0
+    while size < 150_000:
+        length = 25 + position % 53
+        text = [words[(position * 7 + i * i) % len(words)] for i in range(length)]
+        text[3] = f"<i>{text[3]}</i>"
+        text[7] = f"<b>{text[7]}</b>"
+        body.append(f"<p>{' '.join(text)}.</p>")
+        size += len(body[-1])
+        position += length
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as book:
+        book.writestr("mimetype", "application/epub+zip", zipfile.ZIP_STORED)
+        book.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" '
+                      'xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile '
+                      'full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+        book.writestr("c.opf", '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+                      'unique-identifier="i"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                      '<dc:identifier id="i">long-chapter</dc:identifier><dc:title>Long Chapter</dc:title>'
+                      '<dc:language>en</dc:language></metadata><manifest>'
+                      '<item id="n" href="n.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+                      '<item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest>'
+                      '<spine><itemref idref="c"/></spine></package>')
+        book.writestr("n.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml" '
+                      'xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>'
+                      '<li><a href="c.xhtml">Chapter</a></li></ol></nav></body></html>')
+        book.writestr("c.xhtml", '<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml">'
+                      f"<head><title>c</title></head><body>{''.join(body)}</body></html>")
+
+
 def run_smoke(args: argparse.Namespace) -> int:
     book = Path(args.book).resolve()
     if not book.exists():
@@ -564,6 +597,9 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_OPDS_CATALOG"] = "1"
         if args.support_export:
             env["CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT"] = "1"
+        if args.page_ahead:
+            env["CROSSINK_SIMULATOR_SMOKE_PAGE_AHEAD"] = "1"
+            write_long_chapter_book(temp_root / "fs_" / simulator_book_path.lstrip("/"))
         if args.bookmarks:
             env["CROSSINK_SIMULATOR_SMOKE_BOOKMARKS"] = "1"
         if args.clipping_metadata:
@@ -637,6 +673,10 @@ def run_smoke(args: argparse.Namespace) -> int:
 
     if args.text_darkness and "Simulator smoke test passed: text darkness" not in proc.stdout:
         print("Simulator did not complete text darkness checks", file=sys.stderr)
+        return 2
+
+    if args.page_ahead and "Simulator smoke test passed: page ahead" not in proc.stdout:
+        print("Simulator did not complete the page ahead checks", file=sys.stderr)
         return 2
 
     if args.bookmarks and "Simulator smoke test passed: bookmarks" not in proc.stdout:
@@ -790,6 +830,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--frontlight-captures", help="Directory for frontlight layout framebuffer captures (PGM)")
     parser.add_argument("--opds-catalog", action="store_true", help="Check OPDS catalog release and download return flows")
     parser.add_argument("--support-export", action="store_true", help="Check support export privacy, scopes, cancellation and failure preservation")
+    parser.add_argument("--page-ahead", action="store_true", help="Check turns to a page drawn ahead: the same planes and pages, dropped by changes, stopped by keys, idle afterwards (X4 Pro)")
     parser.add_argument("--bookmarks", action="store_true", help="Check long bookmark lists from Home and the reader, scrolling, deletion and jumps; captures via --about-captures")
     parser.add_argument("--clipping-metadata", action="store_true", help="Check finished-book metadata migration, blank saved-book recovery and filename fallback; captures via --about-captures")
     parser.add_argument("--about", action="store_true", help="Check About navigation, paging and read-only snapshots across scales/orientations")

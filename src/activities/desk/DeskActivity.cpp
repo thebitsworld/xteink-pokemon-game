@@ -52,6 +52,7 @@
 #endif
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/PanelTrials.h"
 #include "util/PowerWakeLog.h"
 
 namespace {
@@ -471,17 +472,23 @@ void DeskActivity::switchPage(const Page to) {
 }
 
 void DeskActivity::onExit() {
+  panel_trials::changedAreaOnly(false);
   // A job still running is told to give up and left to finish on its own (NetJob): Desk closes at
   // once. Waiting held the exit for as long as a request blocked (a 20 s Wi-Fi wait, X3 owner's
   // report 2026-11-24; a 60 s TLS connect, X4 Pro owner's report 2026-12-01).
   bool jobLeftRunning = false;
   if (netBusy && netJob && !netJob->done) {
+    netJob->wifiWasKept = wifiKeptForUsb;
     deskweather::setCancel(true);
-    netJob->abandoned = true;
-    jobLeftRunning = true;
-  } else {
-    applyNetJob();
+    jobLeftRunning = !netJob->handedOver.exchange(true);
+    if (!jobLeftRunning) {
+      // The job ended in between: its results are written, only its own `done` is still on the way.
+      netJob->done = true;
+      deskweather::setCancel(false);
+    }
   }
+  netUserAsked = false;  // leaving: no Wi-Fi picker
+  if (!jobLeftRunning) applyNetJob();
   netBusy = false;
   netJob.reset();
   Activity::onExit();
@@ -562,9 +569,9 @@ void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const 
 void DeskActivity::netTaskEntry(void* arg) {
   auto* job = static_cast<std::shared_ptr<NetJob>*>(arg);
   runNetJob(**job);
-  if ((*job)->abandoned) {
+  if ((*job)->handedOver.exchange(true)) {
     // Desk closed meanwhile: nothing will apply the results (the forecast is in the cache already).
-    if ((*job)->keepWifi) deskweather::wifiDown();
+    if ((*job)->keepWifi || (*job)->wifiWasKept) deskweather::wifiDown();
     deskweather::setCancel(false);
     LOG_INF("DESK", "net job finished after Desk closed");
   }
@@ -971,6 +978,7 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       shown.minute = tick->minute;
       renderer.clearScreen();
       renderMain(tick->shownUnix);
+      panel_trials::changedAreaOnly(true);  // before the frame goes in: the driver keeps a copy to compare with
       display.seedPreviousFrame();
     }
 #endif
@@ -2420,6 +2428,7 @@ void DeskActivity::drawPage() {
   const bool half = forceHalfRefresh;
   forceHalfRefresh = false;
   if (half) minutesSinceFull = 0;
+  panel_trials::changedAreaOnly(true);
   renderer.displayBuffer(half ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
 }
 

@@ -9,6 +9,7 @@
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <PoolBudget.h>
 #include <SdCardFont.h>
 #include <SdCardFontRegistry.h>
 
@@ -130,6 +131,26 @@ std::array<uint8_t, 2> contentSizeKey(const std::array<const SdCardFontFileInfo*
   std::sort(sizes.begin(), sizes.end());
   return sizes;
 }
+
+// Readers with PSRAM send every allocation from CROSSINK_EXTMEM_MALLOC_BYTES up there, so an optional size takes next
+// to no internal RAM. Judged by internal RAM, which differs from one opening to the next, the same book got another
+// set of sizes, so another font identity, and was laid out again on every opening.
+constexpr bool optionalSizesInPsram() {
+#if defined(CROSSINK_EXTMEM_MALLOC_BYTES)
+  return true;
+#else
+  return false;
+#endif
+}
+
+bool psramFitsOptionalSize(const size_t bytes) {
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  return MemoryBudget::canAllocatePsram(bytes);
+#else
+  (void)bytes;
+  return true;
+#endif
+}
 }  // namespace
 
 std::array<const SdCardFontFileInfo*, 2> SdCardFontManager::selectContentFiles(
@@ -169,8 +190,8 @@ bool SdCardFontManager::matchesContentSizeRequests(const SdCardFontFamilyInfo& f
 
 void SdCardFontManager::loadContentSizes(const SdCardFontFamilyInfo& family, GfxRenderer& renderer) {
   if (loadedPointSize_ < 8 || loadedPointSize_ > 44) return;
-  // At most 24KB internal RAM for two optional font objects, tables and reusable
-  // glyph scratch. PSRAM bitmap caches have a separate pool reserve.
+  // At most 24KB RAM (internal on readers without PSRAM) for two optional font objects,
+  // tables and reusable glyph scratch. PSRAM bitmap caches have a separate pool reserve.
   // Body font ownership/caches keep their existing policy.
   constexpr size_t SIZE_BUDGET = 12U * 1024U;
   constexpr size_t FREE_RESERVE = 96U * 1024U;
@@ -186,6 +207,11 @@ void SdCardFontManager::loadContentSizes(const SdCardFontFamilyInfo& family, Gfx
     for (const auto& loaded : loaded_) present |= loaded.size == file->pointSize;
     if (present) continue;
     const auto hasHeadroom = [&](const size_t bytes) {
+      if constexpr (optionalSizesInPsram()) {
+        if (psramFitsOptionalSize(SIZE_BUDGET)) return true;
+        LOG_DBG("SDMGR", "Skipping optional size %u: PSRAM is short", file->pointSize);
+        return false;
+      }
       if (ESP.getFreeHeap() >= FREE_RESERVE + bytes && ESP.getMaxAllocHeap() >= BLOCK_RESERVE + bytes) return true;
       LOG_DBG("SDMGR", "Skipping optional size %u: preserving heap reserve", file->pointSize);
       return false;
@@ -194,9 +220,11 @@ void SdCardFontManager::loadContentSizes(const SdCardFontFamilyInfo& family, Gfx
     if (!hasHeadroom(sizeof(SdCardFont) + REGISTRATION_BYTES)) continue;
     // The loader scans glyphs once and checks actual residency before allocating.
     if (!loadFilePath(file->path.c_str(), family.name.c_str(), file->pointSize, renderer,
-                      SIZE_BUDGET - REGISTRATION_BYTES, FREE_RESERVE + REGISTRATION_BYTES,
-                      BLOCK_RESERVE + REGISTRATION_BYTES))
+                      SIZE_BUDGET - REGISTRATION_BYTES,
+                      optionalSizesInPsram() ? 0 : FREE_RESERVE + REGISTRATION_BYTES,
+                      optionalSizesInPsram() ? 0 : BLOCK_RESERVE + REGISTRATION_BYTES))
       continue;
+    if constexpr (optionalSizesInPsram()) continue;
     // Recheck actual allocator state before publishing this size to layout.
     // Unexpected overhead or concurrent allocations must preserve both reserves.
     if (ESP.getFreeHeap() < FREE_RESERVE || ESP.getMaxAllocHeap() < BLOCK_RESERVE) {

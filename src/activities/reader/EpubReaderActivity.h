@@ -29,6 +29,7 @@
 #include "FootnoteLinkTargets.h"
 #include "GlobalReadingStats.h"
 #include "ManualPageTurnQueue.h"
+#include "PageAhead.h"
 #include "PluginReaderEvents.h"
 #include "ReaderButtonShortcuts.h"
 #include "ReaderProgressSaveDebouncer.h"
@@ -45,6 +46,7 @@
 #endif
 #if CROSSINK_TTS
 #include "activities/reader/ReadAloudReader.h"
+#include "activities/reader/ReadAloudScreenOff.h"
 #endif
 
 struct ToastRect {
@@ -58,6 +60,7 @@ class EpubReaderActivity final : public Activity {
   PluginReaderEvents pluginEvents;
 #ifdef SIMULATOR
   friend struct BookmarkListSmokeTest;
+  friend struct PageAheadSmokeTest;
   friend struct ReaderMenuOrientationSmokeTest;
   friend struct EpubReaderCompletionSmokeTest;
   friend struct ScreenCalibrationSmokeTest;
@@ -178,6 +181,11 @@ class EpubReaderActivity final : public Activity {
   // uses pagesUntilFullRefresh independently.
   bool cleanImageBasePending = false;
   bool skipRecentBookUpdateOnEntry = false;
+  // The Recents entry of this opening, not written yet (readers with PSRAM: once the first page is on screen and no
+  // key waits, or on the way out).
+  bool recentBookUpdatePending = false;
+  static constexpr unsigned long RECENTS_IDLE_MS = 400;
+  void flushRecentBookUpdate();
   int cachedSpineIndex = 0;
   int cachedChapterPageNumber = 0;
   int cachedTocIndex = -1;  // resolved against the old layout before a settings-driven reset
@@ -397,6 +405,10 @@ class EpubReaderActivity final : public Activity {
   // One-shot guard for the silent restart used before EPUB layout fallback modes. The restart token
   // restores this guard after boot so the resumed attempt can fall through to those modes.
   bool lowMemoryPartialRestartAttempted = false;
+  // The chapter whose background build failed (card full, no RAM for its last page): no longer built ahead, or it would
+  // fail and be started over at every stop; render() still lays out the pages the reader turns to. Kept while the book
+  // is open, across section.reset().
+  int backgroundBuildFailedSpine = -1;
   bool backgroundBuildPausedForLowMemory = false;
   BackgroundBuildMemoryGuard backgroundBuildMemoryGuard;
   // Input should win the next RenderLock race. Keep the incremental parser alive,
@@ -407,6 +419,9 @@ class EpubReaderActivity final : public Activity {
   std::atomic<bool> pageBufferStale{false};
   void invalidatePageBufferAfterBuild(uint32_t loansBefore);
   bool backgroundBuildCanUsePageBuffer() const;
+  // Parts of loop() and render() that the screen-off read aloud shares (inlined: no cost where they have one caller).
+  bool tickBackgroundBuild();
+  void savePlaceAndPrepareNext(uint16_t viewportWidth, uint16_t viewportHeight);
   bool renderQuickActionsPopup();
   void restoreStalePageBufferForInputLock();
   // Full-section next-chapter prefetch is speculative. A forward page turn may
@@ -472,6 +487,14 @@ class EpubReaderActivity final : public Activity {
   // in one sitting -- instant reopen comes from Section::suspendBuild() persisting the pages
   // already laid out as a partial file on exit/sleep.
   static constexpr int BUILD_WINDOW_AHEAD = 5;
+  // Once a page has stood this long the build goes on past the window to the chapter's end, a page per loop pass, and
+  // stops at the next key. A chapter left unfinished has to be laid out again from its first page at the next opening
+  // (the window is narrower than PARTIAL_REBUILD_START_MARGIN), and at every one after that.
+  static constexpr unsigned long FINISH_CHAPTER_IDLE_MS = 1500;
+  // At most this long per stop: the loop time of a build puts auto-sleep off, and a book in one huge chapter is saved
+  // far enough ahead by then to open without a rebuild.
+  static constexpr unsigned long FINISH_CHAPTER_MAX_MS = 60000;
+  bool finishesChapterWhileIdle() const;
   // Reopening a partial does not immediately restart its whole-chapter extension build.
   // Start it only when the reader is close enough to need pages past the watermark.
   static constexpr int PARTIAL_REBUILD_START_MARGIN = 15;
@@ -567,6 +590,7 @@ class EpubReaderActivity final : public Activity {
   bool readAloudPageHasImages = false;  // the page on screen, as last rendered
   readaloud::ReadAloudReader::Context readAloudView(bool covered) const;
   void readAloudTick(bool covered);
+  void askForReadAloudPage();
   void applyReadAloudAction(const readaloud::ReadAloudReader::Action& action, bool covered);
   void requestReadAloudHighlightPaint(bool waitForSpeech);
   void startReadAloud();
@@ -577,6 +601,20 @@ class EpubReaderActivity final : public Activity {
   void openReadAloudSettings();
   void showReadAloudError(readaloud::Error error);
   void drawReadAloudHighlight(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
+  // Read aloud with the screen off (ReadAloudPower.h). The reader stays the current screen: its render() goes on
+  // loading and building chapters and saving the place, and draws nothing but one lock screen.
+  readaloud::ScreenOffState readAloudScreen;
+  readaloud::SpeechGap readAloudGap;
+  int readAloudAskedSpine = -1;  // the page askForReadAloudPage() turned to last
+  int readAloudAskedPage = -1;
+  readaloud::LitByAlert readAloudLitByAlert;
+  void takeLightForScreenOff();
+  void setReadAloudScreenOff(bool off);
+  void screenOffLoop();
+  // Caller holds RenderLock.
+  bool moveToReadingPosition();
+  void drawScreenOffLock();
+  void settleScreenOffPage(uint16_t viewportWidth, uint16_t viewportHeight);
 #endif
   void resetReadingPaceData();
   void captureGlobalReaderSettings();
@@ -688,6 +726,7 @@ class EpubReaderActivity final : public Activity {
   void onEnter() override;
   void onExit() override;
   void prepareForSleep() override {
+    flushRecentBookUpdate();
     if (!saveReadingProgress()) LOG_ERR("PEVT", "Reader progress save failed before sleep");
     pluginEvents.poll(getCurrentBookPath());
     pluginEvents.flush(getCurrentBookPath());
@@ -696,6 +735,12 @@ class EpubReaderActivity final : public Activity {
 #if CROSSINK_TTS
   // Another screen is on top (the drawer, settings): reading aloud goes on.
   void coveredLoop() override;
+  // ReadAloudPower.h, for the open book. Main loop.
+  bool readAloudScreenOff() const { return readAloudScreen.off(); }
+  bool readAloudKeepsAwake() const;
+  bool claimReadAloudPowerPress(CrossPointSettings::SHORT_PWRBTN action);
+  void endReadAloudScreenOffForSleep(bool pageStays);
+  void endReadAloudScreenOffForDesk() { (void)readAloudScreen.turnOn(); }
 #endif
   void render(RenderLock&& lock) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
@@ -710,15 +755,37 @@ class EpubReaderActivity final : public Activity {
   // Hold the loop hot only while the build has work this loop would do: a kept-alive
   // build sitting outside the lookahead window is dormant, and reporting it here would
   // pin the CPU at full clock (no power saving, yield-only loop) for the whole read.
-  // Mirrors the tick condition in loop(): catch-up phase, or watermark inside the window.
+  // Mirrors the tick condition in loop(): catch-up phase, watermark inside the window, or the rest of a staged
+  // chapter to unpack (once a chapter; a tick can fill the window before that began).
   // Caller must own RenderLock: render() can replace or finalize section.
   bool sectionBuildWantsTick() const {
-    return section && section->isBuilding() &&
-           (!section->activeBuildHasCaughtReadablePages() ||
-            static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD);
+    // A chapter whose build failed here is laid out by render() only, when a page is asked for: render() takes up a
+    // partial again at once, and another failing tick would drop it and repaint the page without end.
+    return section && section->isBuilding() && backgroundBuildFailedSpine != currentSpineIndex &&
+           (!section->activeBuildHasCaughtReadablePages() || section->stagedRestPending() ||
+            static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD ||
+            finishesChapterWhileIdle());
   }
   bool backgroundSectionBuildHasHeap();
   void idlePrewarmNextPage();
+#if CROSSINK_PAGE_AHEAD
+  // The next page's text, drawn while the reader reads (PageAhead.h). `gray`, `font`, `left`, `top`: as the page on
+  // screen was drawn.
+  struct ShownPageLayout {
+    int font = 0;
+    int left = 0;
+    int top = 0;
+    bool gray = false;
+    int spine = -1;
+    int page = -1;
+  } shownPageLayout;
+  PageAhead pageAhead;
+  std::unique_ptr<Page> pageAheadPage;  // the page being drawn ahead, between its steps
+  bool pendingForwardTurn = false;  // the next render follows a turn to the next page of this chapter
+  bool renderFollowsTurn = false;
+  PageAhead::Key pageAheadKey(int page) const;
+  void drawNextPageAhead();
+#endif
   bool skipLoopDelay() override {
     return backgroundBuildCanUsePageBuffer() && sectionBuildWantsTick() && !backgroundBuildPausedForLowMemory &&
            !backgroundBuildYieldForInput.load(std::memory_order_relaxed);
@@ -733,7 +800,12 @@ class EpubReaderActivity final : public Activity {
   bool handleQuickLockUnlock(QuickLockTrigger trigger) override;
   bool canSnapshotForSleepOverlay() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return quickActionsPopup.isActive(); }
-  bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }
+  bool blocksGlobalInput() const override {
+#if CROSSINK_TTS
+    if (readAloudScreen.off()) return true;  // only Power acts
+#endif
+    return quickActionsPopup.isActive();
+  }
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
   bool openReaderSettingsMenu() override {
     if (!epub) {

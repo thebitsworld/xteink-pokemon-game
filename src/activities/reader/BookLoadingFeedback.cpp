@@ -22,8 +22,9 @@ bool BookLoadingFeedback::showIfPending(GfxRenderer& renderer) {
 }
 
 void BookLoadingFeedback::showIndexing(GfxRenderer& renderer) {
-  finish();
-  if (!renderer.hasFrameBuffer()) return;
+  pending = false;
+  if (!renderer.hasFrameBuffer() || indexingShown) return;
+  indexingShown = true;
   renderer.clearScreen();
   GUI.drawPopup(renderer, message[0] ? message : tr(STR_INDEXING));
 }

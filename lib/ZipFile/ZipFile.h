@@ -30,11 +30,14 @@ class ZipFileStreamReader {
   ZipFileStreamReader(const ZipFileStreamReader&) = delete;
   ZipFileStreamReader& operator=(const ZipFileStreamReader&) = delete;
 
+  // ownedPsram: the unpacker keeps its state in PSRAM of its own, so the member can be read across framebuffer draws;
+  // false without PSRAM. The archive is open only inside begin() and pump().
   bool begin(const std::string& zipPath, const char* filename, size_t chunkSize,
-             ZipDirectoryCache* directoryCache = nullptr);
+             ZipDirectoryCache* directoryCache = nullptr, bool ownedPsram = false);
   ZipStreamStatus pump(Print& out, size_t maxOutputBytes = 0);
   void abort();
   size_t produced() const { return totalProduced; }
+  size_t expectedSize() const { return uncompressedSize; }
 
  private:
   std::string zipPath;

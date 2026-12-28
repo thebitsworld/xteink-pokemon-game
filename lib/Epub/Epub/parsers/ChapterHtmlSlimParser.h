@@ -20,6 +20,7 @@
 #include "Epub/Page.h"
 #include "Epub/ParsedText.h"
 #include "Epub/ReaderRenderSpec.h"
+#include "Epub/StagedChapterSupport.h"
 #include "Epub/WordSpacing.h"
 #include "Epub/blocks/ImageBlock.h"
 #include "Epub/blocks/TextBlock.h"
@@ -148,6 +149,15 @@ class ChapterHtmlSlimParser {
   FsFile parseFile_;
   size_t parseFileOffset_ = 0;
   size_t parseFileSize_ = 0;
+#if CROSSINK_STAGED_CHAPTERS
+  // A chapter still being unpacked (StagedChapter): its whole size, and what makes the first `wanted` bytes readable.
+  size_t stagedTotal_ = 0;
+  bool (*extendStagedInput_)(void* context, size_t wanted) = nullptr;
+  void* stagedInputContext_ = nullptr;
+  bool ensureStagedBytes(size_t count);
+#else
+  static constexpr bool ensureStagedBytes(size_t) { return true; }
+#endif
   uint32_t parseStartTime_ = 0;
 
   bool ensureInputFileOpen();
@@ -456,10 +466,18 @@ class ChapterHtmlSlimParser {
   const ImageTextSpans& getImageTextSpans() const { return imageTextSpans; }
   uint32_t getReferenceTextLength() const { return referenceTextOffset; }
   bool parseAndBuildPages();
+  static constexpr size_t BODY_FONT_PROBE_BYTES = 66 * 1024;  // what scanBodyFont() may read, and a little more
   static uint32_t publisherBodyFontFamily(const std::string& path, const CssParser& css);
   void setRuled(bool enabled) { ruled = enabled; }
   void setPublisherFonts(PublisherFonts mode) { publisherFonts = mode; }
   void setDeferAdvancePrewarm(bool defer) { deferAdvancePrewarm_ = defer; }
+#if CROSSINK_STAGED_CHAPTERS
+  void setStagedInput(size_t total, bool (*extend)(void* context, size_t wanted), void* context) {
+    stagedTotal_ = total;
+    extendStagedInput_ = extend;
+    stagedInputContext_ = context;
+  }
+#endif
   bool prewarmSectionAdvanceStep();
   bool beginParse();
   ParseStatus parseStep();

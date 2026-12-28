@@ -21,7 +21,7 @@ indexed once. Changing the font or spacing means it has to be done again.
 | Method       | What happens | Good for |
 | ------------ | ------------ | -------- |
 | **Full Section** (default) | The whole chapter is prepared before you see it. | Most books. After a short wait at the start of a chapter, page turns within that chapter need no further preparation. |
-| **Incremental** | Only the pages you need right now are prepared. The rest is prepared in small steps while you read. | Books with enormous chapters, where waiting for a whole chapter is too long. |
+| **Incremental** | Only the pages you need right now are prepared. The rest is prepared in small steps while you read, up to the end of the chapter when you stay on a page. | Books with enormous chapters, where waiting for a whole chapter is too long. |
 
 ## Which should I choose?
 

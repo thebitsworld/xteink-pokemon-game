@@ -15,6 +15,9 @@
 using oflag_t = uint8_t;
 inline constexpr oflag_t O_RDONLY = 0;
 inline constexpr oflag_t O_RDWR = 1;
+inline constexpr oflag_t O_CREAT = 2;
+inline constexpr oflag_t O_WRONLY = 4;
+inline constexpr oflag_t O_APPEND = 8;
 
 struct HostFileData {
   std::vector<uint8_t> bytes;
@@ -23,6 +26,7 @@ struct HostFileData {
   size_t readCalls = 0;
   size_t writeCalls = 0;
   size_t seekCalls = 0;
+  size_t bytesRead = 0;
   size_t readFailAt = std::numeric_limits<size_t>::max();
   size_t failAt = std::numeric_limits<size_t>::max();
 };
@@ -46,6 +50,7 @@ class HalFile : public Print {
     const size_t readable = std::min(length, end - std::min(cursor_, end));
     if (readable > 0) std::copy_n(data_->bytes.data() + cursor_, readable, static_cast<uint8_t*>(output));
     cursor_ += readable;
+    data_->bytesRead += readable;
     return static_cast<int>(readable);
   }
 
@@ -103,6 +108,7 @@ class HalStorage {
     failRenameFrom.clear();
     failRemovePath.clear();
     failAllRenames = false;
+    opens = 0;
   }
   bool mkdir(const char*, bool = true) { return true; }
   bool exists(const char* path) const { return files_.contains(path); }
@@ -116,10 +122,19 @@ class HalStorage {
     return true;
   }
 
-  HalFile open(const char* path, oflag_t) {
+  HalFile open(const char* path, const oflag_t flags) {
+    if (!files_.contains(path) && (flags & O_CREAT)) files_[path] = std::make_shared<HostFileData>();
     const auto found = files_.find(path);
-    return found == files_.end() ? HalFile{} : HalFile(found->second);
+    if (found == files_.end()) return {};
+    ++opens;
+    HalFile file(found->second);
+    if (flags & O_APPEND) file.seek(file.size());
+    return file;
   }
+  size_t opens = 0;
+  size_t bytesRead(const std::string& path) const { return files_.at(path)->bytesRead; }
+  // Handles still open on a file (the map holds one reference itself).
+  size_t openHandles(const std::string& path) const { return files_.at(path).use_count() - 1; }
   bool openFileForRead(const char*, const std::string& path, HalFile& file) {
     file = open(path.c_str(), O_RDONLY);
     return static_cast<bool>(file);

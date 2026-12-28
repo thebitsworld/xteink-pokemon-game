@@ -580,6 +580,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   }
   doc["quickActionsTrigger"] = quickActionsTrigger;
   doc["quickPanelHidden"] = quickPanelHidden;
+  if (panelTrials != 0) doc["panelTrials"] = panelTrials;
   doc["filenameFallbackFont"] = filenameFallbackFont;
   doc["language"] = languageCode;
   doc["languageCacheGeneration"] = languageCacheGeneration;
@@ -1040,6 +1041,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     }
   }
   quickPanelHidden = doc["quickPanelHidden"] | static_cast<uint8_t>(0);
+  panelTrials = doc["panelTrials"] | static_cast<uint8_t>(0);
   const uint8_t persistedQuickActionsTrigger =
       doc["quickActionsTrigger"] | static_cast<uint8_t>(QuickActions::Trigger::None);
   const bool unavailableHomeTrigger =

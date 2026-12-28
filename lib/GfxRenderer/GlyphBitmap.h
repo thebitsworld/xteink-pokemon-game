@@ -98,10 +98,13 @@ __attribute__((always_inline)) inline void paint(uint8_t* buffer, int destinatio
 // embolden > 0 widens every stroke by that many pixels to the right: a pixel takes the
 // strongest coverage among itself and the `embolden` source pixels to its left, so the
 // glyph is drawn `embolden` pixels wider than its bitmap (callers clip to width + embolden).
-inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plane plane, bool state,
-                 const Target& target, Clip clip, bool absolute = false, uint8_t darkness = 0,
-                 uint8_t embolden = 0) {
-  // Bit n of levels set means source value n is painted.
+//
+// Which source values a plane paints, and which of those clear their bit.
+struct InkPaint {
+  uint8_t levels = 0;  // Bit n set means source value n is painted.
+  uint8_t clearLevels = 0;
+};
+inline InkPaint inkPaint(bool twoBit, Plane plane, bool state, bool absolute, uint8_t darkness) {
   uint8_t levels = 0x02;
   uint8_t clearLevels = state ? 0xff : 0;
   if (twoBit) {
@@ -129,6 +132,21 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plan
       if (originalClearLevels & (1u << mapped)) clearLevels |= 1u << ink;
     }
   }
+  return {levels, clearLevels};
+}
+
+// Paired: `plane` into target and the MSB gray plane into `msb`, a buffer laid out like target's, in one decode.
+template <bool Paired>
+inline void drawImpl(const uint8_t* bitmap, int width, int height, bool twoBit, Plane plane, bool state,
+                     const Target& target, Clip clip, bool absolute, uint8_t darkness, uint8_t embolden,
+                     [[maybe_unused]] uint8_t* msb) {
+  const InkPaint first = inkPaint(twoBit, plane, state, absolute, darkness);
+  [[maybe_unused]] const InkPaint second =
+      Paired ? inkPaint(twoBit, Plane::GrayMSB, state, absolute, darkness) : InkPaint{};
+  const auto paintPixel = [&](int destination, uint8_t ink) __attribute__((always_inline)) {
+    paint(target.buffer, destination, ink, first.levels, first.clearLevels);
+    if constexpr (Paired) paint(msb, destination, ink, second.levels, second.clearLevels);
+  };
 
   // Intersect with the glyph bounds, then with the panel width and the
   // buffered row band.
@@ -157,13 +175,13 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plan
       int destination = rowBit;
       for (int x = clip.left; x < clip.right; ++x, destination += stepX) {
         uint8_t ink = 0;
-        const int first = std::max(0, x - embolden);
+        const int from = std::max(0, x - embolden);
         const int last = std::min(width - 1, x);
-        for (int sx = first; sx <= last && ink != (twoBit ? 3 : 1); ++sx) {
+        for (int sx = from; sx <= last && ink != (twoBit ? 3 : 1); ++sx) {
           const uint8_t value = sample(rowStart + sx);
           if (value > ink) ink = value;
         }
-        if (ink) paint(target.buffer, destination, ink, levels, clearLevels);
+        if (ink) paintPixel(destination, ink);
       }
     }
     return;
@@ -175,17 +193,17 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plan
     if (twoBit) {
       // Rows are bit-contiguous, not byte-padded. Align after any clipped prefix.
       while (remaining && (source & 3)) {
-        paint(target.buffer, destination, (bitmap[source >> 2] >> (6 - (source & 3) * 2)) & 3, levels, clearLevels);
+        paintPixel(destination, (bitmap[source >> 2] >> (6 - (source & 3) * 2)) & 3);
         ++source;
         destination += stepX;
         --remaining;
       }
       while (remaining >= 4) {
         const uint8_t packed = bitmap[source >> 2];
-        paint(target.buffer, destination, packed >> 6, levels, clearLevels);
-        paint(target.buffer, destination + stepX, (packed >> 4) & 3, levels, clearLevels);
-        paint(target.buffer, destination + 2 * stepX, (packed >> 2) & 3, levels, clearLevels);
-        paint(target.buffer, destination + 3 * stepX, packed & 3, levels, clearLevels);
+        paintPixel(destination, packed >> 6);
+        paintPixel(destination + stepX, (packed >> 4) & 3);
+        paintPixel(destination + 2 * stepX, (packed >> 2) & 3);
+        paintPixel(destination + 3 * stepX, packed & 3);
         source += 4;
         destination += 4 * stepX;
         remaining -= 4;
@@ -195,11 +213,23 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plan
     while (remaining--) {
       const uint8_t ink = twoBit ? ((bitmap[source >> 2] >> (6 - (source & 3) * 2)) & 3)
                                  : ((bitmap[source >> 3] >> (7 - (source & 7))) & 1);
-      paint(target.buffer, destination, ink, levels, clearLevels);
+      paintPixel(destination, ink);
       ++source;
       destination += stepX;
     }
   }
+}
+
+inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plane plane, bool state,
+                 const Target& target, Clip clip, bool absolute = false, uint8_t darkness = 0,
+                 uint8_t embolden = 0) {
+  drawImpl<false>(bitmap, width, height, twoBit, plane, state, target, clip, absolute, darkness, embolden, nullptr);
+}
+
+// Both gray overlay planes in one pass over the glyph: the same pixels as two calls of draw().
+inline void drawGrayPair(const uint8_t* bitmap, int width, int height, bool twoBit, bool state, const Target& lsb,
+                         uint8_t* msb, Clip clip, uint8_t darkness = 0, uint8_t embolden = 0) {
+  drawImpl<true>(bitmap, width, height, twoBit, Plane::GrayLSB, state, lsb, clip, false, darkness, embolden, msb);
 }
 
 }  // namespace glyphBitmap

@@ -108,6 +108,7 @@ class Epub {
   bool referencePagesUseCharacters = false;
   bool xLocationsLoaded = false;
   mutable ZipDirectoryCache zipDirectoryCache;
+  bool stagedChaptersRefused = false;
   // xteink-pokemon: while load() runs, the book's ZIP reads share one open handle instead of opening the book by path
   // for every entry (PLAN 163, CrossPoint #4619). A read made while another one is using the handle (a parser callback
   // reading a second entry) gets its own ZipFile, so no read moves another's file position.
@@ -227,6 +228,10 @@ class Epub {
                                    bool trailingNullByte = false) const;
   bool readItemContentsToStream(const std::string& itemHref, Print& out, size_t chunkSize,
                                 bool allowEarlyStop = false) const;
+  // Readies `stream` to unpack a chapter in parts (Epub/StagedChapter.h). False where that cannot be done: protected
+  // books, no PSRAM, or a chapter of this book that failed that way before (whole-chapter reads report it properly).
+  bool beginStagedChapter(const std::string& itemHref, ZipFileStreamReader& stream) const;
+  void refuseStagedChapters() { stagedChaptersRefused = true; }
   // Publisher-font access also reverses declared Adobe font obfuscation.
   bool readFontContentsToStream(const std::string& itemHref, Print& out, size_t chunkSize) const;
   bool extractItemToFile(const std::string& itemHref, const std::string& destPath, size_t chunkSize = 4096) const;

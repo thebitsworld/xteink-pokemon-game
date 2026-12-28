@@ -908,8 +908,10 @@ bool SdCardFont::load(const char* path, const size_t residentLimit, const size_t
     // Inspect once, then decide admission before any resident-table allocation.
     // The manager already allocated this object and separately reserves registration bytes.
     const size_t remainingBytes = residentBytes + contentBitmapBytes_ - sizeof(SdCardFont);
-    if (ESP.getFreeHeap() < freeHeapReserve + remainingBytes ||
-        ESP.getMaxAllocHeap() < maxAllocHeapReserve + remainingBytes) {
+    // No reserve asked: the caller has checked the pool these allocations come from.
+    if ((freeHeapReserve || maxAllocHeapReserve) &&
+        (ESP.getFreeHeap() < freeHeapReserve + remainingBytes ||
+         ESP.getMaxAllocHeap() < maxAllocHeapReserve + remainingBytes)) {
       LOG_DBG("SDCF", "Skipping content size: preserving heap reserve");
       file.close();
       freeAll();

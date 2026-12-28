@@ -104,6 +104,25 @@ submission/wait. These are observations from the firmware polling path, not a
 trace of every controller frame: a contact never sampled by the firmware cannot
 appear in the counters. Simulator compilation cannot verify hardware timing.
 
+## Panel trials on a reader
+
+Changes to how the panel is driven that nobody has judged on a real screen are off behind the hidden setting
+`panelTrials` (`src/util/PanelTrials.h`, `PanelDriver::Trial`). With the reader off, put `"panelTrials": N` in
+`/.crosspoint/crossink-settings.json` and restart. Try one value at a time and compare with 0.
+
+- **1** (X4 Pro, X4 Classic with a UC8179 or UC8279 panel): Desk on battery for an hour, then a font download or an SD
+  update. Leftover digits, faded surroundings, block edges, a clean Home afterwards; Desk again in Night Mode.
+- **2** (X4 Pro, same panels): 30 pages, menus, then a picture. Old text left after a clean refresh, grays in the picture.
+- **4** (X4 or X4 Pro with a UC8179, or a UC8279 other than 0x67-0x69): 30 pages with text anti-aliasing off. Ghosting,
+  gray backgrounds.
+- **8** (X3 with a UC8279d, `-u` on Desk's `drawn` log line): **short tests only, set it back to 0 afterwards.** Awake,
+  open and leave a gray picture ten times, and in a book go text page, picture page, next page. Look for the picture's
+  ghost, and for text of the page before the picture. Leaving takes one refresh instead of two, but the drive that page
+  left on a pixel is not paid back when the next page differs there: in the driver's tables, net frames for black,
+  picture, white are 0 without the trial and +26 with it; for white, picture, black, white +26 and -26.
+- **16** (X4 Pro, X3): sleep from a dense text page to a cover or a custom image. Is the old page gone, and is the extra
+  flash acceptable? Does not need 2.
+
 ## Useful bug report contents
 
 - Firmware version and build environment

@@ -36,6 +36,11 @@ int main() {
   assert(GUI.draws == 3);
   assert(renderer.clears == 3);
   assert(!feedback.showIfPending(renderer));
+  handedOff = feedback;
+  handedOff.showIndexing(renderer);  // The opener's Indexing is still on the panel: no second refresh.
+  assert(GUI.draws == 3);
+  assert(renderer.clears == 3);
+  feedback.finish();  // A page was shown.
   feedback.showIndexing(renderer);
   assert(GUI.draws == 4);
   assert(renderer.clears == 4);

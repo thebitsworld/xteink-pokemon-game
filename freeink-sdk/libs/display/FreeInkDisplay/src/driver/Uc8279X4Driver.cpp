@@ -455,6 +455,11 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
       _timings.copyUs = phaseUs();
       ++_lastTimings.skipped;
       _pendingRefresh = false;
+      if (turnOff && _isScreenOn) {  // the caller still wants the panel's power off
+        bus.cmd(CMD_POWER_OFF);
+        bus.waitBusy(" 8279x4_POF");
+        _isScreenOn = false;
+      }
       return false;
     }
     const uint16_t bytes = _winByte1 - _winByte0 + 1;
@@ -512,7 +517,7 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
   streamPlane(bus, CMD_DTM2, fb);
   if (!fast) {
     // xteink-pokemon: stock seeds white for a Half too (X4 Classic); the inverse drives held pixels twice one way.
-    if (scrub && !_stockText) {
+    if (scrub && !cleanFromWhite()) {
       // Half scrub: OLD = ~target -> every pixel transitions, purging idle charge.
       streamPlane(bus, CMD_DTM1, fb, /*invert=*/true);
     } else {
@@ -520,7 +525,7 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
       // the absolute GC-from-white waveform.
       bus.fillPlane(CMD_DTM1, 0xFF, _tresH, _wb);
     }
-  } else if (_redriveAfterGray && !_stockText) {
+  } else if (_redriveAfterGray && !cleanFromWhite()) {
     // Re-drive every pixel once after grayscale so the B/W transition scrubs
     // residual edge charge before restoring the ordinary differential baseline.
     streamPlane(bus, CMD_DTM1, fb, /*invert=*/true);
@@ -579,8 +584,7 @@ void Uc8279X4Driver::startBwRefresh(EpdBus& bus, bool fast) {
 
   // xteink-pokemon: stock's reader page turn on the X4 Classic drives only the pixels that change; the built-in DU tops
   // up held ones every turn. ZHX 0x68 keeps the built-in one, as upstream.
-  const bool turnTables = fast && !externalDu && _readerRefresh && _stockText &&
-                          BoardConfig::ACTIVE.displayControllerVariant != 0x68;
+  const bool turnTables = fast && !externalDu && _readerRefresh && turnChangedOnly();
   if (turnTables) {
     for (uint8_t t = 0; t < 5; ++t) {
       uint8_t table[GRAY_LUT_LEN] = {};
@@ -969,6 +973,14 @@ void Uc8279X4Driver::seedPreviousFrame(EpdBus& bus, const uint8_t* buf) {
   _textAa.invalidate();   // nor does a text AA frame
   streamPlane(bus, CMD_DTM1, buf);  // OLD plane = the B/W frame on the glass, as displayFinish syncs it
   _oldPlaneValid = true;
+  if (_diffWindow && _grayBase != nullptr) {
+    // The next refresh sends only what changed, so the rest of the NEW plane has to hold this frame too.
+    streamPlane(bus, CMD_DTM2, buf);
+    memcpy(_grayBase, buf, _bufferSize);
+    _grayBaseValid = true;
+    _absoluteGrayPlanes = false;
+    _diffRefValid = true;
+  }
 }
 
 void Uc8279X4Driver::deepSleep(EpdBus& bus) {

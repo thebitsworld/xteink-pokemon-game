@@ -124,6 +124,24 @@ TEST_F(InflateStreamStorageTest, StateFailureAndC3WindowFailureCleanUpImmediatel
   ASSERT_TRUE(stream.init(false));
   decode(stream, false);
 }
+TEST_F(InflateStreamStorageTest, OwnedPsramSurvivesTheFramebufferAndNeverTakesInternalRam) {
+  alignas(std::max_align_t) std::array<uint8_t, 48000> scratch{};
+  buildscratch::lend(scratch.data(), scratch.size());
+  InflateStream stream;
+  ASSERT_TRUE(stream.init(true, /*ownedPsram=*/true));
+  EXPECT_FALSE(stream.usesBuildScratch());
+  EXPECT_EQ(stream.windowPool(), MemoryPool::Psram);
+  EXPECT_TRUE(buildscratch::available(scratch.size()));
+  buildscratch::reclaim();
+  scratch.fill(0xa5);
+  decode(stream, true);
+  fakeheap::external.fail = 1;
+  EXPECT_FALSE(stream.init(true, true));
+  EXPECT_TRUE(fakeheap::live.empty());
+  fakeheap::reset(false);  // an X3: no PSRAM
+  EXPECT_FALSE(stream.init(true, true));
+  EXPECT_TRUE(fakeheap::live.empty());
+}
 TEST_F(InflateStreamStorageTest, CorruptAndTruncatedStreamsFail) {
   auto encoded = compress(raw());
   for (size_t length : {size_t{1}, encoded.size() / 2, encoded.size() - 1, encoded.size()}) {

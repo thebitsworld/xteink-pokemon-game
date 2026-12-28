@@ -1339,6 +1339,11 @@ void FreeInkDisplay::setFastRefreshDiffWindow(bool on) {
   if (_driver) _driver->setFastRefreshDiffWindow(on);
 }
 
+// xteink-pokemon: forwards the waveform trials to the driver.
+void FreeInkDisplay::setPanelTrials(uint8_t bits) {
+  if (_driver) _driver->setPanelTrials(bits);
+}
+
 void FreeInkDisplay::setFastRefreshCutoffMs(uint16_t ms) {
   if (_driver) _driver->setFastRefreshCutoffMs(ms);
 }
