@@ -31,6 +31,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeskAgentService.h"
+#include "DeskClockFaces.h"
 #include "DeskFonts.h"
 #include "DeskPower.h"
 #include "Lunar.h"
@@ -246,6 +247,22 @@ void eventText(const desk::CalendarEvent& ev, char* out, const size_t size) {
       break;
   }
   snprintf(out, size, "%s", fixed != nullptr ? fixed : ev.name);
+}
+
+// "Lunar 16/11 · Bính Ngọ year" and "Day ... · month ...".
+void lunarLineText(const int day, const int month, const int year, char* out, const size_t size) {
+  const desk::LunarDate lunar = desk::solarToLunar(day, month, year);
+  char yearName[32];
+  desk::canChiOfYear(lunar.year, yearName, sizeof(yearName));
+  snprintf(out, size, tr(STR_DESK_LUNAR_LINE), lunar.day, lunar.month, lunar.leap ? tr(STR_DESK_LEAP) : "", yearName);
+}
+
+void canChiLineText(const int day, const int month, const int year, char* out, const size_t size) {
+  char dayName[32];
+  char monthName[32];
+  desk::canChiOfDay(desk::julianDay(day, month, year), dayName, sizeof(dayName));
+  desk::canChiOfMonth(desk::solarToLunar(day, month, year), monthName, sizeof(monthName));
+  snprintf(out, size, tr(STR_DESK_CANCHI_LINE), dayName, monthName);
 }
 
 const char* phaseText(const desk::Pomodoro::Phase p) {
@@ -1615,8 +1632,8 @@ int DeskActivity::clockBlockHeight() const {
   return renderer.getLineHeight(DESK_CLOCK_FONT_ID) + px(2) + px(38) + px(34) + px(38) + px(44);
 }
 
-// The clock, the date, the lunar and can-chi lines and the event line, centred in the column from y; returns the y
-// under them. A reminder passed in takes the event line (the strip did not take it).
+// The clock in the chosen face (SETTINGS.deskClockFace), the date, the lunar and can-chi lines and the event line,
+// centred in the column from y; returns the y under them. Every face takes clockBlockHeight(). A reminder passed in takes the event line (the strip did not take it).
 int DeskActivity::drawClockBlock(int y, const ReminderLine& reminderOnLine) {
   char buf[96];
   if (!shown.valid) {
@@ -1628,36 +1645,129 @@ int DeskActivity::drawClockBlock(int y, const ReminderLine& reminderOnLine) {
     y += px(40);
     return y;
   }
-  snprintf(buf, sizeof(buf), "%02d:%02d", shown.hour, shown.minute);
-  drawCentered(DESK_CLOCK_FONT_ID, y, buf);
-  y += renderer.getLineHeight(DESK_CLOCK_FONT_ID) + px(2);
+  const desk::ClockFace face = desk::clockFaceOf(SETTINGS.deskClockFace);
+  if (face == desk::ClockFace::Dial || face == desk::ClockFace::Calendar) {
+    const int bottom = y + clockBlockHeight();
+    drawDateFace(face, y, bottom - px(44));
+    drawEventLine(bottom - px(44), reminderOnLine);
+    return bottom;
+  }
+  const int clockH = renderer.getLineHeight(DESK_CLOCK_FONT_ID);
+  const int left = colW > 0 ? colX : kMargin;
+  const int width = colW > 0 ? colW : renderer.getScreenWidth() - 2 * kMargin;
+  if (face == desk::ClockFace::Cards) {
+    desk_faces::drawCards(renderer, left, y + px(4), width, clockH - px(12), shown.hour, shown.minute);
+  } else if (face == desk::ClockFace::Segments) {
+    desk_faces::drawSegments(renderer, left, y + px(10), width, clockH - px(28), shown.hour, shown.minute);
+  } else {
+    snprintf(buf, sizeof(buf), "%02d:%02d", shown.hour, shown.minute);
+    drawCentered(DESK_CLOCK_FONT_ID, y, buf);
+  }
+  y += clockH + px(2);
 
   const int32_t jd = desk::julianDay(shown.day, shown.month, shown.year);
   snprintf(buf, sizeof(buf), "%s, %d/%d/%d", weekdayText(desk::weekdayOf(jd)), shown.day, shown.month, shown.year);
   drawCentered(UI_12_FONT_ID, y, buf, true, EpdFontFamily::BOLD);
   y += px(38);
-
-  const desk::LunarDate lunar = desk::solarToLunar(shown.day, shown.month, shown.year);
-  char yearName[32];
-  desk::canChiOfYear(lunar.year, yearName, sizeof(yearName));
-  snprintf(buf, sizeof(buf), tr(STR_DESK_LUNAR_LINE), lunar.day, lunar.month, lunar.leap ? tr(STR_DESK_LEAP) : "",
-           yearName);
+  lunarLineText(shown.day, shown.month, shown.year, buf, sizeof(buf));
   drawCentered(UI_12_FONT_ID, y, buf);
   y += px(34);
-
-  char dayName[32];
-  char monthName[32];
-  desk::canChiOfDay(jd, dayName, sizeof(dayName));
-  desk::canChiOfMonth(lunar, monthName, sizeof(monthName));
-  snprintf(buf, sizeof(buf), tr(STR_DESK_CANCHI_LINE), dayName, monthName);
+  canChiLineText(shown.day, shown.month, shown.year, buf, sizeof(buf));
   drawCentered(UI_10_FONT_ID, y, buf);
   y += px(38);
+  drawEventLine(y, reminderOnLine);
+  y += px(44);
+  return y;
+}
 
-  // The next reminder within a day takes this line (unless the reading strip shows it); otherwise the next
-  // calendar event.
+// The faces that set the date beside the clock, between top and bottom: a dial with the day next to it and the lunar
+// line below, or a calendar sheet with the time and the lunar lines next to it.
+void DeskActivity::drawDateFace(const desk::ClockFace face, const int top, const int bottom) {
+  char buf[96];
+  const int savedX = colX;
+  const int savedW = colW;
+  const int left = colW > 0 ? colX : kMargin;
+  const int width = colW > 0 ? colW : renderer.getScreenWidth() - 2 * kMargin;
+  const int gap = px(16);
+  const char* weekday = weekdayText(desk::weekdayOf(desk::julianDay(shown.day, shown.month, shown.year)));
+  const int digitsH = renderer.getLineHeight(DESK_DIGITS_FONT_ID);
+  const int line12 = renderer.getLineHeight(UI_12_FONT_ID);
+
+  if (face == desk::ClockFace::Dial) {
+    const int lunarY = bottom - px(38);
+    const int size = std::min(lunarY - px(8) - top, width * 11 / 20);
+    const int dayW = std::min(width - size - gap, size);
+    const int x0 = left + (width - size - gap - dayW) / 2;
+    const int cy = top + (lunarY - px(8) - top) / 2;
+    desk_faces::drawDial(renderer, x0 + size / 2, cy, size / 2 - 1, shown.hour, shown.minute);
+    colX = x0 + size + gap;
+    colW = dayW;
+    int y = cy - (2 * line12 + digitsH) / 2;
+    drawCentered(UI_12_FONT_ID, y, weekday, true, EpdFontFamily::BOLD);
+    y += line12;
+    snprintf(buf, sizeof(buf), "%d", shown.day);
+    drawCentered(DESK_DIGITS_FONT_ID, y, buf);
+    y += digitsH;
+    snprintf(buf, sizeof(buf), "%d/%d", shown.month, shown.year);
+    drawCentered(UI_12_FONT_ID, y, buf);
+    colX = savedX;
+    colW = savedW;
+    lunarLineText(shown.day, shown.month, shown.year, buf, sizeof(buf));
+    drawCentered(UI_12_FONT_ID, lunarY, buf);
+    return;
+  }
+
+  const int sheetH = bottom - px(14) - top;
+  const int sheetW = std::min(px(230), (width - gap) * 11 / 20);
+  const int sideW = std::min(width - sheetW - gap, px(240));
+  const int x0 = left + (width - sheetW - gap - sideW) / 2;
+  const int bandH = line12 + px(10);
+  renderer.fillRoundedRect(x0, top, sheetW, bandH, px(10), true, true, false, false, Color::Black);
+  renderer.drawRoundedRect(x0, top, sheetW, sheetH, px(3), px(10), true);
+  colX = x0 + px(6);
+  colW = sheetW - px(12);
+  snprintf(buf, sizeof(buf), "%d/%d", shown.month, shown.year);
+  drawCentered(UI_12_FONT_ID, top + px(5), buf, false, EpdFontFamily::BOLD);
+  const int weekdayY = top + sheetH - line12 - px(12);
+  snprintf(buf, sizeof(buf), "%d", shown.day);
+  drawCentered(DESK_CLOCK_FONT_ID,
+               top + bandH + (weekdayY - top - bandH - renderer.getLineHeight(DESK_CLOCK_FONT_ID)) / 2, buf);
+  drawCentered(UI_12_FONT_ID, weekdayY, weekday, true, EpdFontFamily::BOLD);
+
+  colX = x0 + sheetW + gap;
+  colW = sideW;
+  const int lineH = renderer.getLineHeight(UI_10_FONT_ID) + px(4);
+  int y = top + (sheetH - digitsH - px(12) - 4 * lineH) / 2;
+  snprintf(buf, sizeof(buf), "%02d:%02d", shown.hour, shown.minute);
+  drawCentered(DESK_DIGITS_FONT_ID, y, buf);
+  y += digitsH + px(12);
+  lunarLineText(shown.day, shown.month, shown.year, buf, sizeof(buf));
+  y = drawCenteredParts(UI_10_FONT_ID, y, lineH, buf);
+  canChiLineText(shown.day, shown.month, shown.year, buf, sizeof(buf));
+  drawCenteredParts(UI_10_FONT_ID, y, lineH, buf);
+  colX = savedX;
+  colW = savedW;
+}
+
+// A "one · two" line as two centred lines (the calendar face's narrow column); returns the y under them.
+int DeskActivity::drawCenteredParts(const int font, int y, const int lineH, char* text) const {
+  constexpr char kDot[] = " · ";
+  char* dot = strstr(text, kDot);
+  if (dot != nullptr) *dot = '\0';
+  drawCentered(font, y, text);
+  y += lineH;
+  if (dot != nullptr) {
+    drawCentered(font, y, dot + sizeof(kDot) - 1);
+    y += lineH;
+  }
+  return y;
+}
+
+// The next reminder within a day (unless the reading strip shows it); otherwise the next calendar event.
+void DeskActivity::drawEventLine(const int y, const ReminderLine& reminder) const {
   const desk::CalendarEvent ev = desk::nextCalendarEvent(shown.day, shown.month, shown.year);
-  if (reminderOnLine.shown) {
-    drawEventPill(y, reminderOnLine.pill, reminderOnLine.label.c_str());
+  if (reminder.shown) {
+    drawEventPill(y, reminder.pill, reminder.label.c_str());
   } else if (ev.found) {
     char pill[32];
     if (ev.daysUntil == 0) {
@@ -1671,8 +1781,6 @@ int DeskActivity::drawClockBlock(int y, const ReminderLine& reminderOnLine) {
     eventText(ev, evName, sizeof(evName));
     drawEventPill(y, pill, evName);
   }
-  y += px(44);
-  return y;
 }
 
 // Two rows - the book, then the reminder - when both share a portrait strip (the title was cut to a word on the

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "AgentStats.h"
+#include "ClockFaces.h"
 #include "Pomodoro.h"
 #include "DeskWeather.h"
 #include "DeskWeatherService.h"
@@ -209,6 +210,9 @@ class DeskActivity final : public Activity {
   void drawWeatherCard(int top, int height, uint32_t nowUnix) const { drawWeatherCard(top, height, nowUnix, -1, 0); }
   void drawWeatherCard(int top, int height, uint32_t nowUnix, int left, int cardW) const;
   int drawClockBlock(int y, const ReminderLine& reminderOnLine);
+  void drawDateFace(desk::ClockFace face, int top, int bottom);
+  int drawCenteredParts(int font, int y, int lineH, char* text) const;
+  void drawEventLine(int y, const ReminderLine& reminder) const;
   int clockBlockHeight() const;
   void drawPcStrip(int x, int y, int w, uint32_t nowUnix) const;
   void drawEventPill(int y, const char* pill, const char* name) const;
