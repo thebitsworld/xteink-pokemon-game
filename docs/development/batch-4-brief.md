@@ -1,6 +1,6 @@
 # Batch 4: rules shared by the three teams
 
-Prepared 2026-12-28, not given out: the owner said to hold batch 4. Move the three branches to main before starting.
+Given out and done 2026-12-28 (kept as the pattern for the next batches).
 
 Repo: an ESP32 e-reader firmware fork. Only Xteink X3, X4, X4 Classic, X4 Pro and Metalio E-Ink4 Plus matter.
 Read CLAUDE.md in your worktree first (conventions, traps), then your items in PLAN.md (grep `^213\.` etc.) and the

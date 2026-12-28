@@ -21,12 +21,11 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   X3's `esp_wifi_init` wrap; the S3 one is in `src/WifiBufferLimits.cpp`, the Plus one in `src/platform/PlusNvsGuard.cpp`.
 - A `pio run` of one env can wipe another env's `.pio/build` in the same tree: copy a simulator's `program` out first.
 - **Handoff, 2026-12-28 (work now runs on the Linux laptop vutq-lap):**
-  - Batches 1-3 are merged in main. Batch 3 before its merge: 3153 host tests without a failure, 14 simulator routes,
-    four firmwares built. Nothing since v2.19.1 has run on a real reader.
-  - **Nothing is running and no team has work.** The owner said to hold batch 4 (213, 215, 171, 173, 130, 134) on
-    2026-12-28: start it only when they say so. Ready for it: [docs/development/batch-4-brief.md](docs/development/batch-4-brief.md),
-    the branches `feat/dark-schedule-small-options`, `feat/ui-font-file-options`, `feat/desk-clocks-ui-check` (no
-    commits of their own; move them to main first) and the worktrees `.worktrees/reader`, `sync`, `read-aloud`. Then batch 5, then 212.
+  - Batches 1-3 are merged in main. **Batch 4 (213, 215, 171, 173, 130, 134) is done on `integration/batch-4`**
+    (`.worktrees/system`), waiting for the owner's yes to go into main. Checked at 98161a43c: 3183 host tests without a
+    failure (13 skipped), 14 simulator routes, four firmwares built (`~/.cache/xteink-firmware/98161a43c`). On no real reader.
+  - Next: batch 5 (PLAN "Việc đã chọn"), at once when batch 4 is in main (owner, 2026-12-28), then 212.
+  - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
   - The owner asked for main to be pushed on 2026-12-28; the laptop had no GitHub sign-in and no `gh`. Check with
     `git fetch` and `git rev-list --count origin/main..main` whether it has gone out. The owner signs in themself.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
