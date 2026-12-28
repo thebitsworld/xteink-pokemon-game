@@ -14,14 +14,30 @@
 - **Hold the book on Today**, or hold Confirm on it, to open its menu.
 - **Words per minute** for EPUB books: an item for the status bar and a figure in the book's stats.
 - **No Hyphenation in Headings** (Settings > Reader > Page Layout, off by default).
+- **Download dictionaries over Wi-Fi** (Settings > Reader > Download dictionaries): Vietnamese - Vietnamese and English -
+  Vietnamese, from Wiktionary.
+- **Download read-aloud voices over Wi-Fi** (Metalio Plus, Settings > Apps & features > Download voices).
+- **Automatic Sync** (Settings > Connections > Sync Server, off by default): On Open and Close exchanges a book's place in
+  the background (X4 Pro, X4 Classic and Metalio Plus); Sync On Sleep sends it before the reader sleeps (every reader).
+- **Bookmarks sync** with Sync Book and Sync On Sleep, on servers that support it (off by default).
+- **To-do & Habits** (App Store): a task list with days, and a habit tracker. Desk shows the open tasks.
+- **Word Review** (App Store): asks the words you looked up again, at growing intervals (FSRS-6).
+- **Agenda page for Desk**: your tasks and calendar events, from `.ics` files in `/calendars` or a private https calendar
+  address.
+- **Lua apps**: `smudge.get_date()` has `valid`, false when the clock is not set.
 
 ### Changed
 
 - **Long chapters open sooner and pages turn with less work** on the X4 Pro, X4 Classic and Metalio Plus: the first page
   no longer waits for the whole chapter to be unpacked, and the next page is prepared while you read.
+- **The web settings page** has tabs: Interface, Sleep screen, Reading, Controls and More.
+- **When a book was read both here and on another device** since the last sync, the reader says so and asks which place to
+  keep.
+- **The web flasher page** has a troubleshooting section, release notes and SHA-256 checksums.
 
 ### Fixed
 
+- **The web settings page no longer shows saved KOReader custom headers**, which often hold an access key.
 - **Library filters no longer go through every book again** each time you change them: the first visit to Unread or
   Finished looks at the books once, after that only books that changed are looked at. On X3 and X4 with more than 1,024
   books this lasts until you leave the Library.
