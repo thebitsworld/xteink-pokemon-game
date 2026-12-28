@@ -176,3 +176,11 @@ Pokémon Company.
 
 Xteink Pokémon Game is not affiliated with or endorsed by those rights
 holders, Xteink, PokéAPI, PokéSprite, Tesserae, CrossInk, or CrossPoint Reader.
+
+## FSRS
+
+The Word Review app (`apps/vocab/fsrs.lua`) follows the formulas and the 21 default weights of FSRS-6, the Free
+Spaced Repetition Scheduler, written anew in Lua after
+[py-fsrs](https://github.com/open-spaced-repetition/py-fsrs) revision `388ea079`, MIT License, Copyright (c) 2022
+Open Spaced Repetition. `test/lua_apps/vocab_test.lua` checks it against the values published in that project's
+tests.

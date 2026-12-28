@@ -377,6 +377,8 @@ All shape drawing functions support a customizable line **thickness** (stroke wi
   local d = smudge.get_date()
   -- d.year (e.g. 2026), d.month (1-12), d.day (1-31),
   -- d.wday (1=Sun .. 7=Sat), d.hour (0-23), d.min (0-59), d.sec (0-59)
+  -- d.valid: false when the reader has no clock (X4) or it was never set, and the date is a placeholder
+  -- (missing on firmware up to 2.19: there the placeholder is always 2026-10-02 12:00)
   ```
 - **`smudge.get_memory()`** *(or `smudge.memory()`)*  
   Returns real-time heap metrics table for profiling embedded memory usage:

@@ -658,7 +658,7 @@ inline constexpr size_t PLUS_SETTINGS_COUNT = 13;  // standby before power off, 
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_DESK
-inline constexpr size_t DESK_SETTINGS_COUNT = 17;  // Desk mode (SettingsList.cpp, under CROSSINK_DESK)
+inline constexpr size_t DESK_SETTINGS_COUNT = 19;  // Desk mode (SettingsList.cpp, under CROSSINK_DESK)
 #else
 inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
@@ -1450,6 +1450,8 @@ inline std::vector<SettingInfo> buildSystemDeskSettingsList(const std::vector<Se
   addSettingByName(settings, allSettings, StrId::STR_DESK_CLOCK_FACE);
   addSettingByName(settings, allSettings, StrId::STR_DESK_TEMP_UNIT);
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_CALENDAR);
+  addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_AGENDA);
+  addSettingByName(settings, allSettings, StrId::STR_DESK_CALENDAR_ADDRESS);
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_PC);
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_PHOTO);
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_POMODORO);

@@ -17,6 +17,7 @@
 #include <string>
 
 #include "CrossPointSettings.h"
+#include "DeskAgendaService.h"
 #include "DeskPower.h"
 #include "WifiCredentialStore.h"
 #include "network/HttpDownloader.h"
@@ -187,6 +188,12 @@ Result refresh(Config& cfg, desk::WeatherReport& out, const uint32_t nowUnix, co
     lastNtpMs = millis();
   }
 
+  // The calendar address, while Wi-Fi is up anyway.
+  const auto loadCalendar = [nowUnix]() {
+    const uint8_t biased = SETTINGS.clockUtcOffsetQ > 104 ? 104 : SETTINGS.clockUtcOffsetQ;
+    deskagenda::fetchWeb(nowUnix, (static_cast<int>(biased) - 48) * 15);
+  };
+
   std::string body;
   const bool placeStale = !cfg.place.valid || std::strcmp(cfg.city, cfg.resolvedFor) != 0;
   if (cancelled()) return giveUp();
@@ -197,6 +204,7 @@ Result refresh(Config& cfg, desk::WeatherReport& out, const uint32_t nowUnix, co
                                  desk::parseGeocoding(body.data(), body.size(), place)
                            : fetch(desk::kIpLocateUrl, body) && desk::parseIpLocate(body.data(), body.size(), place);
     if (!ok) {
+      loadCalendar();
       if (started) wifiDown();
       return Result::PlaceFailed;
     }
@@ -235,6 +243,7 @@ Result refresh(Config& cfg, desk::WeatherReport& out, const uint32_t nowUnix, co
       desk::parseAirQuality(air.data(), air.size(), aqi, pm25);
     }
   }
+  loadCalendar();
   if (started) wifiDown();
   if (!fetched) return Result::FetchFailed;
   if (!parsed) return Result::ParseFailed;

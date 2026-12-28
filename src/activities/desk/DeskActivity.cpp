@@ -30,6 +30,7 @@
 #include "BluetoothInput.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#include "DeskAgendaService.h"
 #include "DeskAgentService.h"
 #include "DeskClockFaces.h"
 #include "DeskFonts.h"
@@ -299,6 +300,7 @@ char decimalMark() { return tr(STR_DESK_DECIMAL_MARK)[0]; }
 bool DeskActivity::batteryNowRequested = false;
 bool DeskActivity::open = false;
 uint32_t DeskActivity::openedAtMs = 0;
+bool DeskActivity::agendaShown = false;
 
 // ---- time ------------------------------------------------------------------------------------
 
@@ -382,6 +384,41 @@ void DeskActivity::loadState() {
   if (!pageEnabled(page)) page = Page::Main;
   deskweather::loadCache(weather);
   loadReadingBook();
+  loadAgenda();
+}
+
+int64_t DeskActivity::minuteOf(const LocalTime& t) {
+  return static_cast<int64_t>(desk::julianDay(t.day, t.month, t.year) - 2440588) * 1440 + t.hour * 60 + t.minute;
+}
+
+// The kept agenda from the card.
+void DeskActivity::loadAgenda() {
+  desk::Agenda next;
+  deskagenda::load(next, utcOffsetMinutes());
+  agendaShown = next.hasSource();
+  std::swap(agenda, next);
+}
+
+// The to-do list and the .ics files, when they or the day changed since they were read.
+void DeskActivity::checkAgendaFiles() {
+  agendaCheckPending = false;
+  const LocalTime t = readLocalTime();
+  desk::Agenda next = agenda;
+  if (!deskagenda::refreshFiles(next, t.valid ? static_cast<int32_t>(minuteOf(t) / 1440) : -1, utcOffsetMinutes())) {
+    return;
+  }
+  if (batteryMode) {
+    agenda = std::move(next);  // the saver draws by itself
+    agendaShown = agenda.hasSource();
+    return;
+  }
+  {
+    RenderLock lock(*this);
+    agenda = std::move(next);
+    agendaShown = agenda.hasSource();
+    if (!pageEnabled(page)) page = Page::Main;
+  }
+  if (page == Page::Main || page == Page::Agenda) requestUpdate();
 }
 
 // The reading strip's book: the first recent book still on the card, as Today's book card picks it.
@@ -415,6 +452,7 @@ void DeskActivity::onEnter() {
   pcPollPending = true;
   pcAttempted = false;
   pcFailStreak = 0;
+  agendaCheckPending = true;
   loadPhotos();
   lastPhotoChangeMs = millis();
   requestUpdate();
@@ -657,6 +695,10 @@ bool DeskActivity::applyNetJob() {
     }
     weatherAttempted = true;
     lastWeatherAttemptMs = nowMs;
+    if (SETTINGS.deskCalendarUrl[0] != '\0') {  // the job may have loaded the calendar address
+      RenderLock lock(*this);
+      loadAgenda();
+    }
     // A new forecast is drawn with the fast refresh like the minute: a forced half refresh here
     // flashed the screen black at every update (every 10 min on USB; owner's report on the X3,
     // 2026-11-25). The hourly half refresh (kHalfRefreshEveryMinutes) still cleans the panel.
@@ -717,10 +759,12 @@ void DeskActivity::openSettings() {
   const std::string oldCity = SETTINGS.deskCity;
   const std::string oldPc = SETTINGS.deskPcAddress;
   const uint8_t oldPhotoSource = SETTINGS.deskPhotoSource;
+  const uint32_t oldCalendar = desk::agendaHash(SETTINGS.deskCalendarUrl);
   auto settings = std::make_unique<SettingsActivity>(renderer, mappedInput, false, true);
   settings->openDeskSettingsOnEnter();
   uprightForSubScreen();
-  startActivityForResult(std::move(settings), [this, oldCity, oldPc, oldPhotoSource](const ActivityResult&) {
+  startActivityForResult(std::move(settings), [this, oldCity, oldPc, oldPhotoSource,
+                                               oldCalendar](const ActivityResult&) {
     lastInputMs = millis();
     forceHalfRefresh = true;
     syncConfigFromSettings();
@@ -736,6 +780,12 @@ void DeskActivity::openSettings() {
       pcFailStreak = 0;
     }
     if (oldPhotoSource != SETTINGS.deskPhotoSource) loadPhotos();
+    if (oldCalendar != desk::agendaHash(SETTINGS.deskCalendarUrl) && SETTINGS.deskCalendarUrl[0] != '\0') {
+      deskagenda::askNow();
+      weatherFetchPending = true;  // the calendar is loaded with the weather
+    }
+    loadAgenda();
+    agendaCheckPending = true;
     if (!pageEnabled(page)) page = Page::Main;
     loadReadingBook();  // the strip may have been switched on or off
     requestUpdate();
@@ -752,6 +802,8 @@ bool DeskActivity::pageEnabled(const Page p) {
   switch (p) {
     case Page::Calendar:
       return SETTINGS.deskShowCalendar;
+    case Page::Agenda:
+      return SETTINGS.deskShowAgenda && agendaShown;
     case Page::Pc:
       return SETTINGS.deskShowPc;
     case Page::Photo:
@@ -769,6 +821,8 @@ const char* DeskActivity::pageName(const Page p) {
       return tr(STR_DESK_TAB_CLOCK);
     case Page::Calendar:
       return tr(STR_DESK_TAB_CALENDAR);
+    case Page::Agenda:
+      return tr(STR_DESK_TAB_AGENDA);
     case Page::Pc:
       return tr(STR_DESK_TAB_PC);
     case Page::Photo:
@@ -1071,6 +1125,12 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       lastWeatherTry = weatherResult == deskweather::Result::Ok ? 0 : now;
       weatherFailStreak = weatherResult == deskweather::Result::Ok ? 0 : std::min(weatherFailStreak + 1, 100);
       deskpower::watchdogFeed();
+      if (agendaShown) {
+        // The calendar address may have been loaded; the .ics files are read again once a day, on this wake.
+        loadAgenda();
+        if (agenda.fileStamp != 0 && t.valid && agenda.fileDay != minuteOf(t) / 1440) checkAgendaFiles();
+        deskpower::watchdogFeed();
+      }
       // In the battery log: why a forecast went missing, and how long Wi-Fi was up.
       // A failed fetch adds its HTTP status and the heap (free / largest block, KB) as it began.
       char event[64];
@@ -1209,6 +1269,9 @@ void DeskActivity::loop() {
 
   if (applyNetJob()) return;  // opened the Wi-Fi picker
 
+  // Once the first frame is on its way: a changed calendar can take a second or two to read.
+  if (agendaCheckPending && (batteryNowRequested || millis() - enteredMs > 500)) checkAgendaFiles();
+
   // A sleep asked for (power button, idle timeout) with "Sleep opens Desk" on: battery loop now.
   if (batteryNowRequested) {
     batteryNowRequested = false;
@@ -1264,7 +1327,15 @@ void DeskActivity::loop() {
     switch (page) {
       case Page::Main:
         shown = readLocalTime();
+        deskagenda::askNow();
         startNetJob(true, true, true);
+        break;
+      case Page::Agenda:
+        agendaCheckPending = true;
+        if (SETTINGS.deskCalendarUrl[0] != '\0') {
+          deskagenda::askNow();
+          startNetJob(true, false, true);
+        }
         break;
       case Page::Pc:
         pcFailStreak = 0;  // asked for: back to the short retries
@@ -1348,6 +1419,7 @@ void DeskActivity::loop() {
   const bool newDay = t.day != shown.day || t.month != shown.month || t.year != shown.year;
   shown = t;
   if (newDay) pomodoro.newDay();
+  if (newDay) agendaCheckPending = true;
   if (page == Page::Photo) return;  // a photo is not redrawn for the clock
   if (newDay || ++minutesSinceFull >= kHalfRefreshEveryMinutes) forceHalfRefresh = true;
   requestUpdate();
@@ -1763,11 +1835,29 @@ int DeskActivity::drawCenteredParts(const int font, int y, const int lineH, char
   return y;
 }
 
-// The next reminder within a day (unless the reading strip shows it); otherwise the next calendar event.
+// The next reminder within a day (unless the reading strip shows it); then today's next event of the agenda, the tasks
+// due today; otherwise the next holiday or lunar date.
 void DeskActivity::drawEventLine(const int y, const ReminderLine& reminder) const {
   const desk::CalendarEvent ev = desk::nextCalendarEvent(shown.day, shown.month, shown.year);
+  const int64_t now = minuteOf(shown);
+  const desk::AgendaLine mine = agendaShown ? desk::agendaLine(agenda, now) : desk::AgendaLine{};
   if (reminder.shown) {
     drawEventPill(y, reminder.pill, reminder.label.c_str());
+  } else if (mine.event != nullptr) {
+    char pill[32];
+    if (mine.event->allDay) {
+      snprintf(pill, sizeof(pill), "%s", tr(STR_DESK_TODAY));
+    } else if (mine.event->start <= now) {
+      snprintf(pill, sizeof(pill), "%s", tr(STR_DESK_AGENDA_NOW));
+    } else {
+      const int minute = static_cast<int>(mine.event->start % 1440);
+      snprintf(pill, sizeof(pill), "%02d:%02d", minute / 60, minute % 60);
+    }
+    drawEventPill(y, pill, mine.event->title.empty() ? tr(STR_DESK_CALENDAR) : mine.event->title.c_str());
+  } else if (mine.tasksDue > 0) {
+    char count[32];
+    snprintf(count, sizeof(count), tr(STR_DESK_AGENDA_TASKS), mine.tasksDue);
+    drawEventPill(y, tr(STR_DESK_TODAY), mine.tasksDue == 1 ? mine.firstDue->text.c_str() : count);
   } else if (ev.found) {
     char pill[32];
     if (ev.daysUntil == 0) {
@@ -2504,6 +2594,115 @@ void DeskActivity::renderCalendar() {
   drawHints(tr(STR_DESK_BACK), tr(STR_DESK_TODAY), tr(STR_DESK_PREV_MONTH), tr(STR_DESK_NEXT_MONTH));
 }
 
+// Today and the days ahead: events with their time, open tasks with a box.
+void DeskActivity::renderAgenda() {
+  const int w = renderer.getScreenWidth();
+  const int h = renderer.getScreenHeight();
+  char buf[96] = "";
+  if (shown.valid) snprintf(buf, sizeof(buf), "%02d:%02d", shown.hour, shown.minute);
+  drawStatusBar(tr(STR_DESK_AGENDA), buf);
+  drawPageHints(tr(STR_DESK_BACK), tr(STR_DESK_REFRESH));
+  if (!shown.valid) {
+    drawCentered(UI_12_FONT_ID, h / 2 - px(40), tr(STR_DESK_NO_CLOCK), true, EpdFontFamily::BOLD);
+    drawCentered(UI_10_FONT_ID, h / 2, tr(STR_DESK_NO_CLOCK_HINT));
+    return;
+  }
+
+  using Kind = desk::AgendaRow::Kind;
+  const int font = UI_10_FONT_ID;
+  const int lineH = renderer.getLineHeight(font);
+  const int rowH = lineH + px(12);
+  const int top = px(56);
+  const int bottom = (mappedInput.hasTouch() ? h - kTouchBarBottom - kTouchBarH
+                                             : h - UITheme::getButtonHintsReserve(renderer)) -
+                     px(8);
+  int maxRows = std::max(4, (bottom - top) / rowH);
+  const int64_t now = minuteOf(shown);
+  const int32_t today = static_cast<int32_t>(now / 1440);
+  // An address that never loaded, or not for over a day, is said so in the last row.
+  if (agenda.webAddress != 0) {
+    const int64_t loadedAt = static_cast<int64_t>(agenda.webAt) / 60 + utcOffsetMinutes();
+    buf[0] = '\0';
+    if (agenda.webAt == 0) {
+      snprintf(buf, sizeof(buf), "%s", tr(STR_DESK_AGENDA_NOT_LOADED));
+    } else if (now - loadedAt > 24 * 60) {
+      int year = 0, month = 0, day = 0;
+      desk::gregorianFromJulianDay(static_cast<int32_t>(loadedAt / 1440) + 2440588, day, month, year);
+      snprintf(buf, sizeof(buf), tr(STR_DESK_AGENDA_OLD), day, month);
+    }
+    if (buf[0] != '\0') {
+      --maxRows;
+      drawCentered(font, bottom - lineH, buf);
+    }
+  }
+  auto rows = desk::agendaRows(agenda, now, maxRows);
+  const bool freeToday = rows.size() < 2 || rows[1].kind == Kind::Day || rows[1].kind == Kind::NoDay;
+  if (freeToday) rows = desk::agendaRows(agenda, now, maxRows - 1);
+
+  const int left = kMargin;
+  const int right = w - kMargin;
+  const int timeW = std::max(renderer.getTextWidth(font, "00:00", EpdFontFamily::BOLD),
+                             renderer.getTextWidth(font, tr(STR_DESK_AGENDA_ALL_DAY)));
+  const int textX = left + px(6) + timeW + px(14);
+  int y = top;
+  const auto text = [&](const int x, const char* s, const int maxW, const EpdFontFamily::Style style) {
+    renderer.drawText(font, x, y + (rowH - lineH) / 2, renderer.truncatedText(font, s, maxW, style).c_str(), true,
+                      style);
+  };
+  for (const desk::AgendaRow& row : rows) {
+    int year = 0, month = 0, day = 0;
+    if (row.kind == Kind::Day || row.kind == Kind::NoDay) {
+      if (row.kind == Kind::NoDay) {
+        snprintf(buf, sizeof(buf), "%s", tr(STR_DESK_AGENDA_NO_DAY));
+      } else {
+        const int32_t jd = row.day + 2440588;
+        desk::gregorianFromJulianDay(jd, day, month, year);
+        const char* name = row.day == today       ? tr(STR_DESK_TODAY)
+                           : row.day == today + 1 ? tr(STR_DESK_TOMORROW)
+                                                  : weekdayText(desk::weekdayOf(jd));
+        snprintf(buf, sizeof(buf), "%s, %d/%d", name, day, month);
+      }
+      text(left, buf, right - left, EpdFontFamily::BOLD);
+      renderer.fillRect(left, y + rowH - px(4), right - left, std::max(1, px(1)), true);
+    } else if (row.kind == Kind::Event) {
+      const desk::AgendaEvent& e = *row.event;
+      const bool running = !e.allDay && e.start <= now;
+      if (e.allDay) {
+        snprintf(buf, sizeof(buf), "%s", tr(STR_DESK_AGENDA_ALL_DAY));
+      } else if (e.start / 1440 < row.day) {
+        snprintf(buf, sizeof(buf), "%s", tr(STR_DESK_AGENDA_NOW));  // since another day
+      } else {
+        const int minute = static_cast<int>(e.start % 1440);
+        snprintf(buf, sizeof(buf), "%02d:%02d", minute / 60, minute % 60);
+      }
+      const auto style = running ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+      text(left + px(6), buf, timeW, style);
+      text(textX, e.title.empty() ? tr(STR_DESK_CALENDAR) : e.title.c_str(), right - textX, style);
+    } else if (row.kind == Kind::Task) {
+      const desk::AgendaTask& t = *row.task;
+      const int box = px(16);
+      renderer.drawRect(textX - px(14) - box, y + (rowH - box) / 2, box, box, std::max(1, px(2)), true);
+      int textRight = right;
+      if (t.due >= 0 && t.due < today) {
+        desk::gregorianFromJulianDay(t.due + 2440588, day, month, year);
+        snprintf(buf, sizeof(buf), "%s %d/%d", tr(STR_DESK_AGENDA_LATE), day, month);
+        const int lateW = renderer.getTextWidth(font, buf);
+        text(right - lateW, buf, lateW, EpdFontFamily::REGULAR);
+        textRight = right - lateW - px(12);
+      }
+      text(textX, t.text.c_str(), textRight - textX, EpdFontFamily::REGULAR);
+    } else {
+      snprintf(buf, sizeof(buf), tr(STR_DESK_AGENDA_MORE), row.count);
+      text(textX, buf, right - textX, EpdFontFamily::REGULAR);
+    }
+    y += rowH;
+    if (freeToday && &row == &rows.front()) {
+      text(textX, tr(STR_DESK_AGENDA_FREE), right - textX, EpdFontFamily::REGULAR);
+      y += rowH;
+    }
+  }
+}
+
 void DeskActivity::render(RenderLock&&) { drawPage(); }
 
 void DeskActivity::drawPage() {
@@ -2528,6 +2727,8 @@ void DeskActivity::drawPage() {
     renderPc(nowUnix);
   } else if (page == Page::Calendar) {
     renderCalendar();
+  } else if (page == Page::Agenda) {
+    renderAgenda();
   } else if (page == Page::Pomodoro) {
     renderPomodoro();
   } else {

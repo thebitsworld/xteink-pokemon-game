@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "Agenda.h"
 #include "AgentStats.h"
 #include "ClockFaces.h"
 #include "Pomodoro.h"
@@ -65,7 +66,7 @@ class DeskActivity final : public Activity {
 
  private:
   // The PC page comes last: it shows nothing until desk-agent runs on a computer.
-  enum class Page : uint8_t { Main, Calendar, Photo, Pomodoro, Pc, Count };
+  enum class Page : uint8_t { Main, Calendar, Agenda, Photo, Pomodoro, Pc, Count };
 
   struct LocalTime {
     bool valid = false;
@@ -106,6 +107,15 @@ class DeskActivity final : public Activity {
   bool weatherFetching = false;
   bool weatherAttempted = false;
   uint32_t lastWeatherAttemptMs = 0;
+
+  // Tasks and events (DeskAgendaService). The page is there once there is a list or a calendar to show.
+  desk::Agenda agenda;
+  static bool agendaShown;
+  bool agendaCheckPending = false;  // look whether the list or the .ics files changed
+  void loadAgenda();
+  void checkAgendaFiles();
+  static int64_t minuteOf(const LocalTime& t);  // local minutes since 1970
+  void renderAgenda();
 
   desk::AgentStats pc;
   deskweather::Result pcResult = deskweather::Result::Ok;

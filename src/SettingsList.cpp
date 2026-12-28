@@ -519,6 +519,11 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         {StrId::STR_DESK_FACE_DIGITS, StrId::STR_DESK_FACE_DIAL, StrId::STR_DESK_FACE_CARDS,
                          StrId::STR_DESK_FACE_SEGMENTS, StrId::STR_DESK_FACE_CALENDAR},
                         "deskClockFace", StrId::STR_CAT_DESK));
+  add(SettingInfo::Toggle(StrId::STR_DESK_SHOW_AGENDA, &CrossPointSettings::deskShowAgenda, "deskShowAgenda",
+                          StrId::STR_CAT_DESK));
+  add(SettingInfo::String(StrId::STR_DESK_CALENDAR_ADDRESS, SETTINGS.deskCalendarUrl, sizeof(SETTINGS.deskCalendarUrl),
+                          "deskCalendarUrl", StrId::STR_CAT_DESK)
+          .withObfuscated());
 #endif
 
   // Frontlight quick-panel state: persisted + web-exposed, category-less so

@@ -5,10 +5,14 @@ add_executable(DeskLibTest
   AgentStatsTest.cpp
   PomodoroTest.cpp
   RemindersTest.cpp
+  IcsTest.cpp
+  AgendaTest.cpp
   ${REPO_ROOT}/lib/Desk/AgentStats.cpp
   ${REPO_ROOT}/lib/Desk/Pomodoro.cpp
   ${REPO_ROOT}/lib/Desk/Reminders.cpp
   ${REPO_ROOT}/lib/Desk/Lunar.cpp
+  ${REPO_ROOT}/lib/Desk/Ics.cpp
+  ${REPO_ROOT}/lib/Desk/Agenda.cpp
   ${REPO_ROOT}/lib/Desk/DeskWeather.cpp
   ${REPO_ROOT}/lib/Desk/OpenMeteo.cpp
 )
@@ -22,5 +26,7 @@ target_link_libraries(DeskLibTest PRIVATE
   GTest::gtest_main
   ArduinoJson
 )
+
+target_compile_definitions(DeskLibTest PRIVATE DESK_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 gtest_discover_tests(DeskLibTest)

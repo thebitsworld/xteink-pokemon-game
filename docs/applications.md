@@ -22,9 +22,21 @@ Breaker, Backgammon, Nine Men's Morris, Mancala, the Vietnamese games O An Quan,
 Co Up (hidden xiangqi), and Hexland (a hex-island trading game, X4 Pro and Metalio Plus only) - and some tools:
 Calculator; Notes for tick lists, which keeps each list as a plain text file in
 `/.crosspoint/apps-data/notes/` so you can also write lists on a computer and copy them over;
+To-do & Habits (one to-do list with days, which [Desk](desk.md#agenda-tasks-and-calendars) shows too, and
+habits ticked day by day); Word Review (spaced repetition of the words you looked up while reading);
 Water Tracker (a daily drinking goal); Stopwatch (with laps); Hourglass (a countdown timer); and
 Desk Stand, a desk clock and calendar for a reader standing on a desk (it keeps the reader awake,
 so it is best used on the charger).
+
+To-do & Habits is an app of its own beside Notes: Notes keeps any number of lists without days, while Desk needs
+exactly one list whose tasks can have a day. Its files are plain text in `/.crosspoint/apps-data/todo/`:
+`todo.txt` has one task a line (`[ ] 2026-12-31 Pay the rent`, `[x] Buy milk`, or just the text), `habits.txt` the
+habits and the days they were ticked. A save cut off by an empty battery loses nothing: the new list is written
+beside the old one first.
+
+Word Review asks about the words in `/Vocabulary.txt` (Settings > Reader > **Save Looked-up Words**). It plans the
+days with FSRS-6 and its default weights ([licence](third-party-assets.md#fsrs)). What you have learned is kept per
+word in `/.crosspoint/apps-data/vocab/`, so the word list can be edited, sorted or copied from another reader.
 
 Each time an app closes, a line is added to `/.crosspoint/apps-memory.txt` on the SD card with the
 memory it had and used. If an app runs out of memory on your reader, that file shows how close it
