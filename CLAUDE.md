@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-27, v2.19.1 released; main is ahead of it)
+## Where things stand (2026-12-28, v2.19.1 released; main is ahead of it)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -20,6 +20,22 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   `CROSSINK_RENDER_STACK_PSRAM` (X4 Pro only, off), hidden setting `panelTrials` (off). `CROSSINK_WIFI_INIT_GUARD` = the
   X3's `esp_wifi_init` wrap; the S3 one is in `src/WifiBufferLimits.cpp`, the Plus one in `src/platform/PlusNvsGuard.cpp`.
 - A `pio run` of one env can wipe another env's `.pio/build` in the same tree: copy a simulator's `program` out first.
+- **Handoff, 2026-12-28 (work now runs on the Linux laptop vutq-lap):**
+  - Batches 1-3 are merged in main. Batch 3 before its merge: 3153 host tests without a failure, 14 simulator routes,
+    four firmwares built. Nothing since v2.19.1 has run on a real reader.
+  - **Nothing is running and no team has work.** The owner said to hold batch 4 (213, 215, 171, 173, 130, 134) on
+    2026-12-28: start it only when they say so. Ready for it: [docs/development/batch-4-brief.md](docs/development/batch-4-brief.md),
+    the branches `feat/dark-schedule-small-options`, `feat/ui-font-file-options`, `feat/desk-clocks-ui-check` (no
+    commits of their own; move them to main first) and the worktrees `.worktrees/reader`, `sync`, `read-aloud`. Then batch 5, then 212.
+  - The owner asked for main to be pushed on 2026-12-28; the laptop had no GitHub sign-in and no `gh`. Check with
+    `git fetch` and `git rev-list --count origin/main..main` whether it has gone out. The owner signs in themself.
+  - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
+    nor that worktree. The other worktrees' branches are merged.
+  - Tools: `scripts/dev/linux_check_all.sh` (host tests, simulators, smoke routes), `linux_build_units.sh [plus] [x3] [x4pro]
+    [x4classic]` (images and ELF files in `~/.cache/xteink-firmware/<commit>`; f5816ea7b, the code of main, is there for
+    X4 Pro and X4 Classic only), `linux_locked.sh <worktree> <command>` (one heavy build at a time),
+    `sim_read_aloud.sh` (PLAN 218). No submodule update in a worktree.
+  - Before a release: PLAN "Thử trên máy một thể", batch 3 step 2 (`-DCROSSINK_PAGE_AHEAD_CHECK=1`, not built yet).
 - Linux laptop: pio is in `~/.venv-pio` (Plus: `~/.venv-pio620`, `PLATFORMIO_CORE_DIR=~/.platformio-s31`); configure the
   host tests with `-DPython3_EXECUTABLE=/usr/bin/python3`, or `PokemonEffectArtTest` fails for want of Pillow.
 - v2.11.0 (2026-12-15): the Library scan goes on where it stopped and fills a new card's Library at 100 / 500 / 2,000 /
@@ -41,10 +57,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **v2.19.1 (2026-12-22, fixes only):** PLAN 204, quick page turns no longer lost on front keys
   (`src/util/HeldReleaseSuppression.h`) and in XTC books (`WaitingPageTurns.h`), X4 Classic text anti-aliasing ghosting
-  (SDK edit below). Not seen on a real X4 Classic: waiting for a reporter. PLAN 202 did not make it, still next.
+  (SDK edit below). Not seen on a real X4 Classic: waiting for a reporter. PLAN 202 did not make it (done since, batch 1).
 - **v2.19.0 (2026-12-22):** PLAN 201, the Vạn Quyển save goes to another reader (docs/vanquyen-save-transfer.md;
   `src/vanquyen/VanQuyenSaveTransfer.*`, `Scope::VanQuyenOnly` of NearbySyncActivity, `ADVERTISE_KNOWS_VANQUYEN` in the
-  Advertise sequence field). Tried on two simulators only, not on units. Next release: PLAN 202 (full sync drops stats and
+  Advertise sequence field). Tried on two simulators only, not on units. PLAN 202 (full sync drops stats and
   book position; the owner put it off to then), 203.
 - **v2.18.0 (2026-12-20):** PLAN 198 Vạn Quyển HP outside fights, 199 male / female cultivator (`vanQuyenLook`,
   "-nu" art in the art pack), 200 below. No unit has run this build yet.
@@ -110,8 +126,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   `getHeaderTop` ignores a safe area's top that is only the viewable inset; button readers' back-header screens use
   `metrics.headerHeight` (`TouchHeaderBackButton::height`). Smoke routes pass on X3 (all), X4 Pro (base, pokemon,
   release-notes), Plus (base). Test images of a6e380375 in firmware-builds, not flashed.
-- **Waiting for the owner:** the units to run v2.13.0 (X3 card has d4f79d47f); PLAN 188 (keep
-  the Library caches per book). `sim_ui_shots.sh` takes WEATHER=1, ROUTE / SHOTLIST, CARD_COPY, STATE_JSON (a route
+- `sim_ui_shots.sh` takes WEATHER=1, ROUTE / SHOTLIST, CARD_COPY, STATE_JSON (a route
   with `;` cannot go through `wsl -- bash ... ` arguments: put it in a file and read it in a wrapper script).
 - Other open items, from PLAN: 134 Lua apps without `get_metrics().safe_*` (the owner: do it in the simulators).
   2026-12-18: 149, 186, 143 fixed on main (unreleased; section cache 161 / 0xA2); 156, 192, Web flasher tests and the
@@ -127,7 +142,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
 - Flash: X4 Pro `python -m esptool --port COM5 write-flash 0x10000 <bin>` then `erase-region 0xe000 0x2000`;
   Plus `python scripts/metalio_plus/flash_plus.py --port COM7 flash <dir> --backup <backup>`; X3: copy the .bin to
   the card root. Decode an X3 crash_report.txt with the matching ELF (kept beside each image in firmware-test).
-- Plus specifics that still bite: build only in WSL with PlatformIO Core 6.2.0 (`~/.venv-pio620`,
+- Plus specifics that still bite: build only with PlatformIO Core 6.2.0, on Linux or in WSL (`~/.venv-pio620`,
   `PLATFORMIO_CORE_DIR=~/.platformio-s31`); never change the CPU clock while background work runs; no idle CPU
   down-clock on the S31; do not move the render task's stack to PSRAM (it reads flash); never write the gauge, and the
   charger only through the OTG whitelist (`CHARGER_OTG_FIELDS`); the unit drops off USB in standby.

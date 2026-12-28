@@ -16,7 +16,8 @@ mục ở nhóm của nó. Thứ tự các đợt do Claude đề xuất, đổi
 - **Đợt 1, sửa lỗi:** đã làm (202, 203, 205, 206, 208, 209, 211), chờ thử trên máy.
 - **Đợt 2, dàn trang và Thư viện:** đã làm (207, 210, 188, phần còn lại của 208), chờ thử trên máy.
 - **Đợt 3, tốc độ và màn hình:** đã làm, gộp vào main 2026-12-28 (214, 168, 169, 170, 66, thêm 216, 218), chờ thử trên máy.
-- **Đợt 4, giao diện:** 213, 215, 171, 173, 130, 134.
+- **Đợt 4, giao diện:** 213, 215, 171, 173, 130, 134. Chưa làm: chủ bảo khoan giao việc (2026-12-28). Cách chia team đã
+  chuẩn bị: [batch-4-brief.md](docs/development/batch-4-brief.md).
 - **Đợt 5, mạng và nội dung:** 125, 172, 123, 124, 126, 127, 59, 60, 122, 61.
 - **Cuối cùng:** 212.
 
