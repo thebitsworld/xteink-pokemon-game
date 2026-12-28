@@ -21,14 +21,12 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   X3's `esp_wifi_init` wrap; the S3 one is in `src/WifiBufferLimits.cpp`, the Plus one in `src/platform/PlusNvsGuard.cpp`.
 - A `pio run` of one env can wipe another env's `.pio/build` in the same tree: copy a simulator's `program` out first.
 - **Handoff, 2026-12-28 (work now runs on the Linux laptop vutq-lap):**
-  - Batches 1-4 are merged in main (batch 4 on 2026-12-28, local main only, not pushed). Checked at 98161a43c: 3183 host tests
+  - Batches 1-4 are merged in main (batch 4 on 2026-12-28) and pushed (fd69abe5c). Checked at 98161a43c: 3183 host tests
     without a failure (13 skipped), 14 simulator routes, four firmwares built (`~/.cache/xteink-firmware/98161a43c`).
     On no real reader.
   - **Batch 5 is running** (2026-12-28): three teams, [docs/development/batch-5-brief.md](docs/development/batch-5-brief.md),
     collected on `integration/batch-5` in `.worktrees/system`; the owner approves before main. Then 212.
   - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
-  - The owner asked for main to be pushed on 2026-12-28; the laptop had no GitHub sign-in and no `gh`. Check with
-    `git fetch` and `git rev-list --count origin/main..main` whether it has gone out. The owner signs in themself.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
     nor that worktree. The other worktrees' branches are merged.
   - Tools: `scripts/dev/linux_check_all.sh` (host tests, simulators, smoke routes), `linux_build_units.sh [plus] [x3] [x4pro]
