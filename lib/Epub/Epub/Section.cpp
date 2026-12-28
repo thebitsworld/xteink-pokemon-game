@@ -38,6 +38,20 @@ struct LayoutHookScope {
   LayoutHookScope& operator=(const LayoutHookScope&) = delete;
 };
 
+// A chapter being unpacked for startBuild() stops at the next block once the build is cancelled.
+class CancellablePrint final : public Print {
+ public:
+  CancellablePrint(Print& target, const SectionBuildOptions& options) : target_(target), options_(options) {}
+  size_t write(const uint8_t byte) override { return write(&byte, 1); }
+  size_t write(const uint8_t* buffer, const size_t size) override {
+    return options_.isCancellationRequested() ? 0 : target_.write(buffer, size);
+  }
+
+ private:
+  Print& target_;
+  const SectionBuildOptions& options_;
+};
+
 constexpr uint32_t SECTION_CACHE_MAGIC = 0x535843FF;  // bytes: 0xFF, "CXS"
 // v62: Text blocks persist source whitespace semantics for font-preview reflow.
 // This changes their serialized payload, so full and suspended section caches
@@ -1107,9 +1121,19 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
       }
       const size_t htmlStreamChunkSize = sectionHtmlStreamChunkSize(buildOptions.isPreview());
       prepareSectionZipInflate(renderer, fontId);
-      streamed = epub->readItemContentsToStream(localPath, tmpHtml, htmlStreamChunkSize);
+      if (buildOptions.shouldCancel) {
+        CancellablePrint cancellable(tmpHtml, buildOptions);
+        streamed = epub->readItemContentsToStream(localPath, cancellable, htmlStreamChunkSize);
+      } else {
+        streamed = epub->readItemContentsToStream(localPath, tmpHtml, htmlStreamChunkSize);
+      }
       fileSize = tmpHtml.size();
       tmpHtml.close();
+      if (buildOptions.isCancellationRequested()) {
+        if (buildOptions.cancellationObserved) *buildOptions.cancellationObserved = true;
+        cleanupTempHtml();
+        return false;
+      }
       if (!streamed && Storage.exists(tmpHtmlPath.c_str())) {
         Storage.remove(tmpHtmlPath.c_str());
       }

@@ -19,7 +19,7 @@ mục ở nhóm của nó. Thứ tự các đợt do Claude đề xuất, đổi
 - **Đợt 4, giao diện:** đã làm, gộp vào main 2026-12-28 (213, 215, 171, 173, 130, 134), chờ thử trên máy.
 - **Đợt 5, mạng và nội dung:** đã làm, gộp vào main 2026-12-28 (125, 172, 124, 126, 127, 59, 60, 122, thêm 220, 222),
   chờ thử trên máy. 123 và 61 bỏ (chủ quyết).
-- **Cuối cùng:** 212.
+- **Cuối cùng:** đã làm, gộp vào main 2026-12-29 (212), chờ thử trên máy.
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
@@ -130,6 +130,16 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      RAM ở `/.crosspoint/apps-memory.txt` (giả lập X3: 76.789 trên 76.800 byte, sát giới hạn). X4 không có giờ: cần người thử.
   8. **127**, trước khi viết tổ hợp phím vào chế độ nạp lên trang: thử giữ phím bên trái lúc Reset (X4 Pro), phím chọn (Plus).
   9. **220, 222**: xem nhóm A.
+
+- 212 (mới qua test máy chủ và giả lập; chưa đo thời gian, nhiệt, dòng sạc). Bật Cài đặt > Hệ thống > Nguồn và pin > Dàn trang
+  sách khi ngủ và sạc. Mỗi lần chạy ghi một dòng vào `/.crosspoint/charge-layout-log.txt`:
+  1. X3, X4 Pro, Plus: mở một sách dài chưa dàn, cắm sạc, cho ngủ, chờ 10 phút, bấm nguồn. Đạt: máy mở như thường, dòng cuối
+     có `new` lớn hơn 0; sang các chương sau không phải chờ. Sờ xem máy có nóng không, ghi mức pin trước và sau.
+  2. Đang dàn thì bấm nguồn. Đạt: máy mở lại nhanh, đúng trang; ghi số `stop ... ms`. Thử với sách nhiều ảnh, và khi nút nguồn
+     phải giữ mới thức.
+  3. Đang dàn thì rút dây. Đạt: dòng `unplugged`, máy ngủ, thức bình thường, sáng hôm sau pin không tụt lạ.
+  4. Để qua đêm với cục sạc. Đạt: dòng `done`; máy ngủ hẳn; Thư viện không quét lại sau khi thức.
+  5. Sách có cài đặt riêng và font thẻ: sau đó cài đặt chung và font chung không đổi.
 
 ## A. Lỗi đang mở
 
@@ -322,7 +332,11 @@ xem "Đã bỏ" / "Đã xong".)
     của OperationStatus (0x3A, chỉ đọc; TI SLUUBD4A 1.1.3, 2.27). Chip đang ở cấu hình mặc định TI (Tenor chỉ ghi
     Design / Learned FCC 1871 khi chip mang 3000 mặc định), EDV2 tự bù (mặc định 3501 mV cố định), nên lần xả chỉ được
     tính khi xả từ đầy tới EDV2 (~7%) không sạc, và dòng lúc chạm EDV2 >= 3C/32 ~176 mA (bật đèn nền / Wi-Fi lúc cuối).
-    Chờ chủ thử một chu kỳ: dòng có giữ "Đủ chuẩn" tới cuối không, Tình trạng pin có đổi khỏi 1871/1871 không.
+    **Chủ thử 2026-12-28:** xả 100% -> 7%, dòng ghi "Không đủ chuẩn", Độ khỏe pin **2872 / 3000** (ngày 8/12 là 1871 / 1871): chip
+    đã về mặc định 3000 của TI, chưa rõ từ lúc nào; % pin và thời gian còn lại đang sai. Không học lại bằng cách xả: mỗi lần giảm
+    tối đa 256 mAh, và cần ~282 mA lúc chạm EDV2.
+    **Làm sau (chủ quyết 2026-12-28), chờ chủ cho phép ghi chip pin:** ghi Design Capacity và Learned FCC 1871 chỉ khi chip đang ở
+    3000, như Tenor (`lib/hal/Bq27220Capacity.cpp`). Cách khác, không ghi chip: tính % theo điện áp khi Design Capacity là 3000.
 
 ## D. Plus: phần cứng, độ bền
 
@@ -675,8 +689,8 @@ Lỗi có trong code của fork:
 
 Tính năng / tốc độ:
 
-212. [lớn] **Dàn trang sẵn các sách đang đọc dở khi máy ngủ và cắm sạc** (3da1b84b và các bản sửa tới 36743239): sách đang đọc
-     trước, rồi sách gần đây, rồi thư mục đã chọn. Phải tính với thư mục ~10.000 sách và quét Thư viện.
+(212 đã làm 2026-12-28: xem "Đã xong". Còn để ngỏ: cắm dây khi máy đã ngủ sẵn thì chưa chạy, cần đường khởi động
+AfterUSBPower riêng.)
 (213, 215 đã làm 2026-12-28: xem "Đã xong".)
 
 Đã có, không cần: không ngủ khi tự lật trang (#4636). Không liên quan: EEGO A4, Picco, Plugin Hub, chữ Indic.
@@ -793,6 +807,12 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- 2026-12-29, mục cuối (gộp vào main, chờ thử trên máy, xem "Thử trên máy một thể"):
+  - **212** Dàn trang sẵn khi ngủ và cắm sạc (`src/util/ChargingLayout.*`, `EpubReaderActivity::layOutBook`; tắt sẵn): sách
+    đang đọc rồi các EPUB chưa đọc xong trong danh sách gần đây, không quét thư mục. Bấm nguồn (khởi động lại như thức máy)
+    hoặc rút dây thì dừng, giữ các trang đã dàn. X3 / X4 Pro cắm cục sạc: dừng khi pin đầy. Desk nhận lúc ngủ thì không chạy.
+    Kiểm ở 7b544fece: 3.250 test không lỗi (13 bỏ qua), 16 đường giả lập (thêm `--charging-layout`), bốn firmware ở
+    `~/.cache/xteink-firmware/7b544fece`.
 - 2026-12-28, đợt 5 (chờ thử trên máy, xem "Thử trên máy một thể"):
   - **125** Đồng bộ khi mở và đóng sách (`src/sync/AutoSync.*`, `AutoSyncDecision.h`; tắt sẵn; X3 / X4 không đủ RAM). Chỉ EPUB.
   - **172** Dấu trang (`src/sync/BookmarkSync.*`, tối đa 128 mỗi sách) và Sync On Sleep, tắt sẵn. Phiên đọc: đã có từ trước.

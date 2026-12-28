@@ -20,6 +20,6 @@ one() {
 }
 export -f one
 printf '%s\n' "$X" "$P" "$M" "$X --home-navigation" "$X --lua-apps" "$X --release-notes" "$P --lua-apps" \
-  "$P --page-ahead" "$P --page-turns 4" "$P --clipping-selection" "$P --image-display" "$P --bookmarks" \
+  "$X --charging-layout" "$P --charging-layout" "$P --page-ahead" "$P --page-turns 4" "$P --clipping-selection" "$P --image-display" "$P --bookmarks" \
   "$M --page-ahead" "$M --page-turns 4" | xargs -P4 -I{} bash -c 'one {}'
 echo "done $(date +%T)"

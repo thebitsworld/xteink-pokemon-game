@@ -62,6 +62,7 @@ class EpubReaderActivity final : public Activity {
 #ifdef SIMULATOR
   friend struct BookmarkListSmokeTest;
   friend struct PageAheadSmokeTest;
+  friend struct ChargingLayoutSmokeTest;
   friend struct ReaderMenuOrientationSmokeTest;
   friend struct EpubReaderCompletionSmokeTest;
   friend struct ScreenCalibrationSmokeTest;
@@ -851,6 +852,18 @@ class EpubReaderActivity final : public Activity {
   // Used by SleepActivity to prepare the background for the overlay sleep mode.
   // Returns false if the page cannot be loaded (missing cache / file error).
   static bool drawCurrentPageToBuffer(const std::string& filePath, GfxRenderer& renderer);
+  // Lays out every chapter of a book as opening it would, with its own settings, while no reader is open
+  // (src/util/ChargingLayout). Chapters already laid out are left alone. False when it had to give up on the book:
+  // unreadable, no memory, or MAX_FAILED_CHAPTERS failed; true also when `options` cancelled it.
+  struct BookLayoutCount {
+    uint32_t ready = 0;   // chapters that were laid out before
+    uint32_t built = 0;   // chapters laid out now
+    uint32_t failed = 0;
+    uint32_t pages = 0;   // pages of the chapters laid out now
+  };
+  static constexpr uint32_t MAX_FAILED_CHAPTERS = 3;
+  static bool layOutBook(const std::string& filePath, GfxRenderer& renderer, const SectionBuildOptions& options,
+                         BookLayoutCount& count);
   static BookReaderSettingsData readBookReaderSettings(const Epub& epub);
   enum class BookSettingsReadStatus : uint8_t { Missing, Loaded, Invalid };
   // Read only this cache's settings record; no EPUB parsing, migration or history scan.
