@@ -32,7 +32,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     routes, firmwares in `~/.cache/xteink-firmware/78354e364`. On no real reader. Pushing main then publishes the App
     Store catalog (two new apps) and the flasher site.
   - Dictionaries and voices are published: release `content-1` of thebitsworld/xteink-pokemon-fonts (owner's yes).
-  - Next: 212, last of the owner's list. Waiting for the owner: 123, 61, 222 (PLAN group K).
+  - Next: 212, last of the owner's list. 222 is fixed on the same branch; 123 and 61 were dropped (owner, 2026-12-28).
   - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
     nor that worktree. The other worktrees' branches are merged.

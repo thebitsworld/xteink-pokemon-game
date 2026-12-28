@@ -18,7 +18,7 @@ mục ở nhóm của nó. Thứ tự các đợt do Claude đề xuất, đổi
 - **Đợt 3, tốc độ và màn hình:** đã làm, gộp vào main 2026-12-28 (214, 168, 169, 170, 66, thêm 216, 218), chờ thử trên máy.
 - **Đợt 4, giao diện:** đã làm, gộp vào main 2026-12-28 (213, 215, 171, 173, 130, 134), chờ thử trên máy.
 - **Đợt 5, mạng và nội dung:** đã làm 2026-12-28 trên `integration/batch-5` (125, 172, 124, 126, 127, 59, 60, 122, thêm 220), chờ
-  chủ duyệt vào main và chờ thử trên máy. 123 và 61 chờ chủ quyết.
+  chủ duyệt vào main và chờ thử trên máy. 123 và 61 bỏ (chủ quyết).
 - **Cuối cùng:** 212.
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
@@ -129,7 +129,7 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   7. **122, 60**, X3: danh sách khoảng 100 việc, thêm và đổi tên, rồi Word Review với danh sách từ dài: không báo thiếu bộ nhớ; đỉnh
      RAM ở `/.crosspoint/apps-memory.txt` (giả lập X3: 76.789 trên 76.800 byte, sát giới hạn). X4 không có giờ: cần người thử.
   8. **127**, trước khi viết tổ hợp phím vào chế độ nạp lên trang: thử giữ phím bên trái lúc Reset (X4 Pro), phím chọn (Plus).
-  9. **220**: xem nhóm A.
+  9. **220, 222**: xem nhóm A.
 
 ## A. Lỗi đang mở
 
@@ -166,8 +166,10 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      viện. Thử: X4 Pro và X3, thẻ nhiều sách, Chưa đọc > Đã xong > Chưa đọc, đọc xong một cuốn rồi vào lại: chỉ đếm một lần,
      số đúng; X3 với ~10.000 sách: không crash.
 
-222. [nhỏ] **Sách chưa đọc rơi khỏi mục Chưa đọc khi máy tạo bìa** (thấy lúc làm 220, có từ trước): bìa tạo ra thư mục cache của
-     sách, mà bộ lọc coi có thư mục là đã mở. Giả lập: xem một trang 6 bìa thì mục Chưa đọc bớt 6 cuốn. Chờ chủ quyết.
+222. **(máy)** [nhỏ] **Sách chưa đọc rơi khỏi mục Chưa đọc khi máy tạo bìa** (có từ trước, thấy lúc làm 220): bìa tạo ra thư mục
+     cache của sách, mà bộ lọc coi có thư mục là đã mở. **Đã sửa** 2026-12-28 (chủ chọn sửa luôn): đã mở = có vị trí đọc hoặc có
+     thống kê (`BookReadingStats::peekOpened`). Thử: xem vài trang bìa ở Tất cả rồi vào Chưa đọc: còn đủ sách; mở một cuốn rồi
+     thoát: chỉ cuốn đó rời mục.
 
 221. **(máy)** [nhỏ] **X3 crash khi vào Cài đặt** (chủ báo 2026-12-28, v2.19.1; lúc đầu tưởng là khi mở sách, chủ xác nhận là
      vào Cài đặt). **Đã sửa** (5baa6769c), phát hành trong v2.19.2; X4 dùng chung bản nên cũng có thể bị,
@@ -353,8 +355,7 @@ Không còn việc.
 ## H. Mạng và nội dung
 
 (59 việc cần làm và lịch trên Desk, 60 ôn từ: đã làm 2026-12-28, xem "Đã xong".)
-61. [lớn] (một phần) **OneDrive, bot Telegram, cổng web đẩy sách** (đã có OPDS, Calibre Wireless, tải lên qua web,
-    WebDAV, gửi sách giữa hai máy).
+(61, 123 bỏ 2026-12-28: xem "Đã bỏ".)
 
 ## I. Game Lua (chi tiết: [game-ideas.md](docs/development/game-ideas.md))
 
@@ -544,11 +545,6 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      182 rút gọn Carousel). Còn xem: thời gian vẽ Hôm nay trên X3 (đọc bìa 5 lần thay vì 3), máy xoay ngang.
 ## K. Chờ chủ dự án quyết
 
-- **123, OPDS "Kho Sách"** (xem 2026-12-28): robots.txt của khosach.mnd.vn chặn mọi chương trình, không thấy danh mục OPDS, không
-  ghi giấy phép hay người điều hành. Đề xuất bỏ; ai cần vẫn tự nhập được địa chỉ OPDS bất kỳ.
-- **61, gửi sách qua mạng** (bản ghi: [book-delivery-design.md](docs/development/book-delivery-design.md)): đề xuất không làm cổng
-  web riêng, OneDrive chỉ nên là plugin; bot Telegram chỉ cho X4 Classic / X4 Pro / Plus, mỗi file tối đa 20 MB.
-- **222** (nhóm A): có sửa luôn không.
 - **Chứng chỉ HTTPS**: đồng bộ, gói ngôn ngữ, font, từ điển và giọng đọc đều tải mà không kiểm chứng chỉ. Với đồng bộ tự động
   thì đáng xem lại; đổi là động tới mọi kiểu đồng bộ.
 
@@ -624,7 +620,6 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
 (119, 144-147 truyện tranh CBZ: gỡ khỏi firmware 2026-12-16, xem "Đã bỏ".)
 
 (122, 124, 125, 126, 127 đã làm 2026-12-28: xem "Đã xong".)
-123. [nhỏ] **OPDS "Kho Sách"** (khosach.mnd.vn) làm mục có sẵn cho người Việt - xem trang và điều khoản trước.
 128. [vừa] **Ghi âm** (Plus, micro sẵn có) không cần AI: lưu vào thẻ, nghe lại qua loa hoặc tai nghe Bluetooth (97
     là bản có AI chép lời).
 (130 đồng hồ nhiều mặt: đã làm 2026-12-28, xem "Đã xong".)
@@ -731,6 +726,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-28: **123** OPDS "Kho Sách" có sẵn (khosach.mnd.vn: robots.txt chặn mọi chương trình, không thấy danh mục OPDS, không ghi
+  giấy phép; ai cần tự nhập địa chỉ OPDS). **61** gửi sách qua OneDrive, bot Telegram, cổng web riêng (bản ghi để tham khảo:
+  [book-delivery-design.md](docs/development/book-delivery-design.md)).
 - 2026-12-25: **120** màn chờ kiểu thẻ và mã PIN; **121** khối lễ hội trên Hôm nay; **129** kiểu trang "mép giấy"
   (ba ý từ TSM Reader).
 - 2026-12-25: **174** chữ Ấn Độ (Indic) không cần HarfBuzz (CrossPoint #3787) và font Nhật / Trung trong Manage Fonts
