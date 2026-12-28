@@ -176,3 +176,14 @@ Pokémon Company.
 
 Xteink Pokémon Game is not affiliated with or endorsed by those rights
 holders, Xteink, PokéAPI, PokéSprite, Tesserae, CrossInk, or CrossPoint Reader.
+
+## Dictionaries and voices downloaded on the reader
+
+**Vietnamese Wiktionary** ([vi.wiktionary.org](https://vi.wiktionary.org)), CC BY-SA 4.0, taken from the extracted data at
+[kaikki.org](https://kaikki.org/viwiktionary/) by `scripts/build_wiktionary_dictionary.py`. Each dictionary folder has a
+`LICENSE.txt` naming the source, the licence and what was changed; keep it with the files.
+
+**Read-aloud voices**: the vtts voices (Apache-2.0) and the English word list built from CMUdict (BSD-2-Clause), with
+their licence files, as in `xteink-pokemon-voices.zip`.
+
+`assets/content/packs.json` records the source and licence of every pack; the reader shows both in its list.
