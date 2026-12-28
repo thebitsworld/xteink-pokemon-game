@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+## [2.19.2] - 2026-12-28
+
+### Fixed
+
+- **Opening Settings no longer restarts the reader when memory is short**, for example while the Library is still
+  scanning the card. The settings list asked for a second large block of memory because one entry too few was counted.
+
 ## [2.19.1] - 2026-12-22
 
 ### Fixed
