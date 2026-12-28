@@ -161,6 +161,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/ReadingStatsUtils.h"
 #include "activities/reader/StatsBackup.h"
+#include "activities/settings/ContentDownloadActivity.h"
 #include "activities/settings/FontDownloadActivity.h"
 #include "activities/settings/KOReaderAuthActivity.h"
 #include "activities/settings/KOReaderSettingsActivity.h"
@@ -2274,6 +2275,17 @@ void setup() {
           launched = true;
         } else {
           LOG_ERR("MAIN", "OOM: asset downloads after minimal boot");
+        }
+        break;
+      }
+      case NetworkBootTarget::DOWNLOAD_CONTENT: {
+        auto content = makeUniqueNoThrow<ContentDownloadActivity>(
+            renderer, mappedInputManager, snapshotPayload == 1 ? content::Kind::Voice : content::Kind::Dictionary);
+        if (content) {
+          activityManager.replaceActivity(std::move(content));
+          launched = true;
+        } else {
+          LOG_ERR("MAIN", "OOM: content downloads after minimal boot");
         }
         break;
       }

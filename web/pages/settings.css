@@ -5,6 +5,29 @@ h2 {
       font-weight: 600;
       letter-spacing: -0.01em;
     }
+[data-tab][hidden] { display: none !important; }
+.settings-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 14px 0;
+    }
+.settings-tabs button {
+      flex: 1 0 auto;
+      padding: 10px 14px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      background: var(--card-bg);
+      color: var(--font-color);
+      font-size: 0.95em;
+      font-weight: 600;
+      cursor: pointer;
+    }
+.settings-tabs button[aria-selected="true"] {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+      color: white;
+    }
 .status-bar-editor {
       border: 1px solid var(--border-color);
       border-radius: var(--radius-sm);

@@ -23,6 +23,28 @@ Minimum requirement: one `.dict` or `.dict.dz` and one uncompressed `.idx` file 
 
 ---
 
+## Downloading a Dictionary on the Reader
+
+**Settings > Reader > Download dictionaries (Wi-Fi)** restarts the reader, joins Wi-Fi and lists the dictionaries that have been
+published for it, with their size and licence. Choose one to download it; choose an installed one to delete it.
+**Update** beside a name means a newer copy is available. The list is empty until a dictionary has been published:
+the screen then says so.
+
+Every file is checked against the list's SHA-256 before the dictionary is put in place, and an update replaces the old
+dictionary only when the new one is complete. If the connection is lost, **Retry** goes on from where it stopped. The
+dictionary lands in `/dictionaries` (or `/.dictionaries` if the card has that folder) as a normal StarDict folder;
+folders you copied yourself are never changed. Nothing about you or your books is sent.
+
+Both dictionaries prepared for this, Vietnamese - Vietnamese and English - Vietnamese, are built from
+[Vietnamese Wiktionary](https://vi.wiktionary.org) and are under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); each folder has a `LICENSE.txt`.
+
+For whoever publishes them: `scripts/build_wiktionary_dictionary.py` builds the dictionaries,
+`scripts/generate_content_manifest.py` lays out the files and the lists (`dictionaries.json`, `voices.json`) from
+`assets/content/packs.json`. Everything in its output goes to the release `content-1` of `thebitsworld/xteink-pokemon-fonts`.
+
+---
+
 ## Setting Up a Dictionary
 
 Example folder structure: `SDCARD/.dictionaries/Cambridge/*.dict`. Make sure the dictionary folder is **NOT** nested like `/Cambridge/Cambridge/*.dict`

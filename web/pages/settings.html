@@ -1,18 +1,20 @@
 <div id="message" class="message"></div>
 
+  <div id="settings-tabs" class="settings-tabs" role="tablist"></div>
+
   <div id="settings-container">
     <div class="loader-container">
       <span class="loader"></span>
     </div>
   </div>
 
-  <div id="status-bars-container"></div>
+  <div id="status-bars-container" data-tab="reading"></div>
 
   <div class="save-container" id="save-container" style="display:none;">
     <button class="save-btn" id="saveBtn" onclick="saveSettings()">Save Settings</button>
   </div>
 
-  <div id="wifi-container"></div>
-  <div id="opds-container"></div>
+  <div id="wifi-container" data-tab="more"></div>
+  <div id="opds-container" data-tab="more"></div>
 
 <div id="plugin-container"></div>

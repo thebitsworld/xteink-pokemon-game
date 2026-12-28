@@ -128,7 +128,8 @@ cases = r'''
 int main() {
   assert(isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::PLUGINS)));
   assert(!isNetworkBootTargetValue(0));
-  assert(!isNetworkBootTargetValue(10));
+  assert(isNetworkBootTargetValue(10));
+  assert(!isNetworkBootTargetValue(11));
   assert(!isNetworkBootTargetValue(UINT32_MAX));
   assert(activityManager.goToPlugins());
 #ifndef SIMULATOR

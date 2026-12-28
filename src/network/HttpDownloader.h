@@ -137,6 +137,8 @@ class HttpDownloader {
     std::string_view overwriteApprovedPath;
     // Receives the chosen path, including when FILE_EXISTS requests approval.
     std::string* resolvedPath = nullptr;
+    // downloadToFile only: what the last request got, borrowed during the call.
+    HttpRequestDiagnostics* diagnostics = nullptr;
   };
 
   /**

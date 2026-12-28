@@ -1809,6 +1809,12 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::DownloadFonts:
         silentRestartToManageFonts();
         break;
+      case SettingAction::DownloadDictionaries:
+        silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_CONTENT, 0);
+        break;
+      case SettingAction::DownloadVoices:
+        silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_CONTENT, 1);
+        break;
       case SettingAction::TtfRendering: {
 #if CROSSINK_SCALABLE_FONTS
         auto activity =

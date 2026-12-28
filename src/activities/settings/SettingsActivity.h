@@ -85,6 +85,9 @@ enum class SettingAction {
   QuoteSet,       // the set in use (read the card again)
   QuoteDownload,  // QuoteDownloadActivity
   DisplayTabBar,  // Display > Tab bar: the optional icons
+  // PLAN 124: ContentDownloadActivity
+  DownloadDictionaries,
+  DownloadVoices,
 };
 
 struct SettingInfo {

@@ -215,6 +215,7 @@ Example item:
   "key": "fontSize",
   "name": "Font Size",
   "category": "Reader",
+  "tab": "reading",
   "type": "enum",
   "value": 1,
   "options": ["10 pt", "12 pt", "14 pt", "16 pt"]
@@ -228,9 +229,10 @@ Types:
 | `toggle` | `value` (`0` or `1`) |
 | `enum` | `value`, `options` |
 | `value` | `value`, `min`, `max`, `step` |
-| `string` | `value` |
+| `string` | `value`; for the KOReader password and custom headers `value` is always empty, `secret` is true and `saved` tells whether one is set |
 
 The font-family setting includes SD-card font families when they are installed.
+`tab` is the settings page's tab: `interface`, `sleep`, `reading` or `controls`; items without it are on the last tab.
 For enum settings, `value` is the selected option's display index in the
 returned `options` array. It is not necessarily the raw firmware enum value.
 

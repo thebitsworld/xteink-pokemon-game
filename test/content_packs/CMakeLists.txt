@@ -1,0 +1,6 @@
+add_executable(ContentPacksTest ContentPacksTest.cpp ${REPO_ROOT}/src/util/ContentPacks.cpp)
+target_include_directories(ContentPacksTest PRIVATE ${REPO_ROOT}/src/util)
+target_link_libraries(ContentPacksTest PRIVATE crosspoint_test_common GTest::gtest_main ArduinoJson)
+gtest_discover_tests(ContentPacksTest)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME ContentManifestGenerator COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_content_manifest.py)

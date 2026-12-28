@@ -174,7 +174,9 @@ bool fileMatchesSha256(const std::string& path, const std::string& expectedHex) 
   bool ok = mbedtls_sha256_starts(&hash, 0) == 0;
   constexpr size_t BUFFER = 1024;
   auto buffer = std::make_unique<uint8_t[]>(BUFFER);
+  uint32_t blocks = 0;
   while (ok) {
+    if (++blocks % 64 == 0) delay(1);  // a dictionary is 13 MB: let the idle task run
     const int count = file.read(buffer.get(), BUFFER);
     if (count < 0) ok = false;
     if (count <= 0) break;
