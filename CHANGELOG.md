@@ -13,6 +13,9 @@
   own.
 - **Hold the book on Today**, or hold Confirm on it, to open its menu.
 - **Words per minute** for EPUB books: an item for the status bar and a figure in the book's stats.
+- **Lay Out Books While Charging** (Settings > System > Power & battery, off by default): put to sleep on a charger, the
+  reader lays out the book being read, then the other unfinished EPUBs among the recent ones, so they open and change
+  chapters without waiting. Power or a pulled cable stops it.
 - **No Hyphenation in Headings** (Settings > Reader > Page Layout, off by default).
 - **Download dictionaries over Wi-Fi** (Settings > Reader > Download dictionaries): Vietnamese - Vietnamese and English -
   Vietnamese, from Wiktionary.

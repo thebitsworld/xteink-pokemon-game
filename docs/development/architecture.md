@@ -261,6 +261,9 @@ still use `scripts/build_web.py` to generate the flash-served headers.
 - e-ink refresh cost drives render/update batching choices
 - main loop responsiveness matters for input, power handling, and watchdog safety
 - background/network flows must cooperate with sleep and loop timing logic
+- `src/util/ChargingLayout` runs inside `enterDeepSleep()`, after the sleep screen and before the card goes down: its own
+  task lays out books (`EpubReaderActivity::layOutBook`) and takes the render lock, so the caller must not hold it (the
+  scalable fonts use the same lock). Power then restarts the reader through `usbSleepWakeToken`, which boots as a wake
 
 ## Scope guardrails
 
