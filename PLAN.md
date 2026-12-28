@@ -143,13 +143,11 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      Thư viện. Mỗi sách tốn vài lần tìm trên thẻ. Ẩn sách đã xong hoặc một loại tệp thì Tất cả cũng quét lại mỗi lần vào.
      Họ còn báo màn Tìm đứng hơn 10 giây khi ẩn sách đã xong (chưa tái hiện). 188 chỉ sửa phần sách gần đây.
 
-221. **(máy)** [vừa] **X3 crash khi mở lại sách đang đọc** (chủ báo 2026-12-28, v2.19.1). crash_report.txt ghi một lần crash
-     khác, lúc vào Cài đặt ngay sau đó; báo cáo của lần mở sách đã bị ghi đè hoặc chưa có, nên chưa rõ nguyên nhân.
-     - Crash ở Cài đặt: rõ nguyên nhân, **đã sửa trên main** (5baa6769c, đợt 1). 2.19.1 dành chỗ 156 dòng cài đặt nhưng có 157,
-       nên xin thêm một khối liền 45 KB (312 x 144 byte) khi máy còn ít RAM (đang quét Thư viện): không có, abort.
-     - Crash lúc mở sách: cần báo cáo mới. Sau khi crash, bấm Quay lại ở màn báo lỗi rồi tắt máy, chép ngay
-       `/crash_report.txt` và `/.crosspoint/library-scan-log.txt`, đừng vào Cài đặt trước. Lần này máy đang quét dở Thư viện.
-     - Giải mã báo cáo của bản phát hành khi không có ELF: CI chỉ giữ .bin; so mã máy với một bản build gần đó.
+221. **(máy)** [nhỏ] **X3 crash khi vào Cài đặt** (chủ báo 2026-12-28, v2.19.1; lúc đầu tưởng là khi mở sách, chủ xác nhận là
+     vào Cài đặt). **Đã sửa trên main** (5baa6769c, đợt 1), chưa phát hành. 2.19.1 dành chỗ 156 dòng cài đặt nhưng có 157, nên
+     xin thêm một khối liền 45 KB (312 x 144 byte) khi máy còn ít RAM (đang quét Thư viện): không có, abort. Lượt smoke cơ bản
+     có kiểm số dòng này. Thử trên X3: vào Cài đặt nhiều lần lúc Thư viện đang quét, không crash.
+     Giải mã báo cáo của bản phát hành khi không có ELF: CI chỉ giữ .bin; so mã máy với một bản build gần đó.
 
 (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17; 149, 186 sửa
 2026-12-18: xem "Đã xong". 156, 192 bỏ 2026-12-18: xem "Đã bỏ".)
