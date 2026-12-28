@@ -130,6 +130,32 @@ This option downloads pre-built `.cpfont` packs straight to the reader.
    (The page offers `.ttf` and `.otf` uploads only on builds with scalable fonts,
    which this firmware does not have.)
 
+## Menu Font
+
+On the **X4 Classic, X4 Pro and Metalio Plus** the menus can use an installed
+family too: **Settings > Display > UI font**. **Default** is the built-in Noto
+Sans. Books are not affected; their font stays in **Reader > Font Options**.
+
+- `.ttf` and `.otf` families work on all three. Regular is required; without a
+  bold file, bold text is drawn as wider regular letters.
+- A `.cpfont` family needs sizes that fit the menus: 10, 12, 14 and 16 pt on the
+  X4 Classic and X4 Pro, 12, 14, 16 and 18 pt on the Plus. A missing size is
+  replaced by the next smaller one, down to two thirds of it; 8, 10 and 12 pt are
+  enough on the X4 readers. The pre-built Plus packs start at 16 pt and do not
+  fit: use a `.ttf` there.
+- Choosing a font copies Latin and Vietnamese letters into
+  `/.crosspoint/ui-font.bin`, which can take a while for a `.ttf`. The reader
+  uses only that copy, so choose the font again after replacing its files.
+  Letters and symbols the font lacks, and other scripts, are drawn in the
+  built-in and language fonts.
+- When the copy is missing (another card, a damaged file), the menus are in Noto
+  Sans and the setting says **choose again** next to the name.
+- **UI text size** works with it. Line heights stay those of Noto Sans, so a font
+  with very tall letters may touch the lines above. Lua apps keep Noto Sans.
+
+The X3 and X4 do not have this setting: they have no PSRAM, and the letters need
+more memory than those readers have free.
+
 ## Dictionary Fonts
 
 EPUB books can use a different installed SD-card family for dictionary definitions.

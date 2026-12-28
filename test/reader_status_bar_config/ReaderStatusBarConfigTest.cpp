@@ -440,6 +440,14 @@ TEST(ReaderStatusBarConfig, DisplaySlotsKeepBatteryStyle) {
   EXPECT_EQ(display.asReaderConfig().batteryStyle, ReaderStatusBarBatteryStyle::PercentOnly);
 }
 
+TEST(ReaderStatusBarConfig, ReadingSpeedIsAppendedAndForTheReaderOnly) {
+  constexpr int item = static_cast<int>(ReaderStatusBarItem::ReadingSpeed);
+  EXPECT_EQ(static_cast<int>(ReaderStatusBarItem::ChapterProgressPercentage), 11);
+  EXPECT_EQ(item, 12);
+  EXPECT_TRUE(validReaderStatusBarItemValue(item, false));
+  EXPECT_FALSE(validDisplayStatusBarItemValue(item, true));
+}
+
 TEST(ReaderStatusBarConfig, ChapterPercentageKeepsSavedItemIdsAndRoundTripsBothBars) {
   EXPECT_EQ(static_cast<int>(ReaderStatusBarItem::BookProgressPercentage), 7);
   EXPECT_EQ(static_cast<int>(ReaderStatusBarItem::Date), 10);

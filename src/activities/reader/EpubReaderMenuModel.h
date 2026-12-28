@@ -43,6 +43,7 @@ enum class EpubReaderMenuAction : uint8_t {
   READ_ALOUD_SETTINGS,
 #endif
   SEARCH_BOOK,  // appended: earlier values are kept in saved overlay state
+  SET_BOOK_READER_SETTINGS_AS_DEFAULT,
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, GoTo = 2, Tools = 3, Settings = 4, Count };
@@ -173,6 +174,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   ReadAloudGoTo,
   ReadAloudSettings,
 #endif
+  SetBookReaderSettingsAsDefault,
 };
 
 struct ReaderDrawerAvailability {
@@ -189,6 +191,7 @@ struct ReaderDrawerAvailability {
   bool readAloudActive = false;    // a session is open: Stop is offered
   bool readAloudFollowing = true;  // the view follows the speech; else "Go to reading position" is offered
 #endif
+  bool hasBookReaderOverrides = false;
 };
 
 struct ReaderDrawerTabCatalog {
@@ -291,6 +294,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   settings.add(ReaderDrawerCatalogItem::DeleteCache);
   if (available.globalStatsEnabled && available.bookStatsEnabled) settings.add(ReaderDrawerCatalogItem::DeleteStats);
   settings.add(ReaderDrawerCatalogItem::ResetBookReaderSettings);
+  if (available.hasBookReaderOverrides) settings.add(ReaderDrawerCatalogItem::SetBookReaderSettingsAsDefault);
   return catalog;
 }
 

@@ -148,7 +148,9 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget&, const Rect& header, co
     ink::text(renderer, t.secondary, right - subW, ink::textTopForCentre(renderer, t.secondary, cy), sub.c_str());
     titleWidth = std::max(0, std::min(titleWidth, right - subW - t.gap - back.titleX));
   }
-  if (ink::textWidth(renderer, titleFont, title ? title : "") > titleWidth) titleFont = t.cardTitle;
+  if (ink::textWidth(renderer, titleFont, title ? title : "") > titleWidth) {
+    titleFont = ink::titleFont(renderer, t, title, titleWidth);
+  }
   ink::textFit(renderer, titleFont, back.titleX, ink::textTopForCentre(renderer, titleFont, cy), title, titleWidth);
   renderer.fillRect(header.x + t.margin, header.y + header.height - t.border, header.width - 2 * t.margin, t.border,
                     true);

@@ -134,6 +134,11 @@ void formatFrontlightScheduleTime(const uint16_t timeOfDay, char* const buf, con
            I18N.get(time.isPm ? StrId::STR_PM : StrId::STR_AM));
 }
 
+bool isDarkScheduleTime(const SettingInfo& setting) {
+  return setting.value16Ptr == &CrossPointSettings::darkModeOnAt ||
+         setting.value16Ptr == &CrossPointSettings::darkModeOffAt;
+}
+
 const char* settingsHeaderTitle(const bool fileBrowser) {
   return fileBrowser ? tr(STR_FILE_BROWSER_SETTINGS) : tr(STR_SETTINGS_TITLE);
 }
@@ -249,6 +254,11 @@ std::string formatSettingValue(const SettingInfo& setting) {
     if (SETTINGS.frontlightScheduleEnabled == 0 || !FrontlightSchedule::isTimeOfDayValid(timeOfDay)) return "--";
     char valueBuffer[16];
     formatFrontlightScheduleTime(timeOfDay, valueBuffer, sizeof(valueBuffer));
+    return valueBuffer;
+  }
+  if (isDarkScheduleTime(setting)) {
+    char valueBuffer[16];
+    formatFrontlightScheduleTime(SETTINGS.*(setting.value16Ptr), valueBuffer, sizeof(valueBuffer));
     return valueBuffer;
   }
   if (setting.nameId == StrId::STR_TIME_TO_SLEEP) {
@@ -863,6 +873,65 @@ void SettingsActivity::openFilenameFontPicker() {
 #endif
 }
 
+#if CROSSINK_SCALABLE_FONTS
+void SettingsActivity::openUiFontPicker() {
+  RenderLock lock(*this);
+  optionPopup.clear();
+  uiFontSystem.listFamilies(uiFontNames);
+  uiFontNames.insert(uiFontNames.begin(), {tr(STR_DEFAULT_VALUE), true});
+  int selected = 0;
+  for (size_t i = 1; i < uiFontNames.size(); ++i) {
+    if (uiFontNames[i].name == SETTINGS.uiFontFamily) selected = static_cast<int>(i);
+  }
+  optionPopup.showBorrowed(
+      StrId::STR_UI_FONT,
+      OptionLabels(&uiFontNames, uiFontNames.size(),
+                   [](const void* owner, size_t i) {
+                     return (*static_cast<const std::vector<UiFontSystem::Family>*>(owner))[i].name.c_str();
+                   }),
+      selected,
+      [this](int index) {
+        if (index < 0 || static_cast<size_t>(index) >= uiFontNames.size()) return;
+        std::snprintf(pendingUiFont, sizeof(pendingUiFont), "%s", index ? uiFontNames[index].name.c_str() : "");
+        uiFontSelectionPending = true;
+      },
+      OptionPopup::Note("", tr(STR_UI_FONT_HINT)));
+  std::vector<OptionPopup::Note> notes;
+  notes.reserve(uiFontNames.size());
+  for (const auto& family : uiFontNames) {
+    notes.emplace_back(family.usable ? "" : tr(STR_UI_FONT_NO_SIZE), family.usable ? tr(STR_UI_FONT_HINT) : "");
+  }
+  optionPopup.setOptionNotes(std::move(notes));
+  requestUpdate();
+}
+
+void SettingsActivity::applyUiFontSelection() {
+  RenderLock lock(*this);
+  char previous[sizeof(SETTINGS.uiFontFamily)];
+  std::strcpy(previous, SETTINGS.uiFontFamily);
+  if (pendingUiFont[0]) GUI.drawPopup(renderer, tr(STR_LOADING), true);
+  auto error = uiFontSystem.select(renderer, pendingUiFont);
+  StrId message = error == UiFontSystem::Error::Size     ? StrId::STR_UI_FONT_NO_SIZE
+                  : error == UiFontSystem::Error::Memory ? StrId::STR_UI_FONT_MEMORY_ERROR
+                  : error == UiFontSystem::Error::Save   ? StrId::STR_UI_FONT_SAVE_ERROR
+                                                         : StrId::STR_FONT_DATA_UNREADABLE;
+  if (error == UiFontSystem::Error::None) {
+    std::strcpy(SETTINGS.uiFontFamily, pendingUiFont);
+    if (!SETTINGS.saveToFile()) {
+      message = StrId::STR_UI_FONT_SAVE_ERROR;
+      error = UiFontSystem::Error::Read;
+      std::strcpy(SETTINGS.uiFontFamily, previous);
+      uiFontSystem.select(renderer, previous);
+    }
+  }
+  if (error != UiFontSystem::Error::None) {
+    optionPopup.show(
+        StrId::STR_UI_FONT, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); }, OptionPopup::Note(I18N.get(message), ""));
+  }
+  requestUpdate();
+}
+#endif
+
 void SettingsActivity::openLanguagePicker() {
   RenderLock lock(*this);
   optionPopup.clear();
@@ -1211,6 +1280,11 @@ void SettingsActivity::finishToParent() {
 
 void SettingsActivity::loop() {
 #if CROSSINK_SCALABLE_FONTS
+  if (uiFontSelectionPending) {
+    uiFontSelectionPending = false;
+    applyUiFontSelection();
+    return;
+  }
   if (filenameFontSelectionPending) {
     filenameFontSelectionPending = false;
     RenderLock lock(*this);
@@ -1478,11 +1552,11 @@ void SettingsActivity::toggleCurrentSetting() {
   }
 
   const auto& setting = (*currentSettings)[selectedSetting];
-  if (isPageGestureSettingDisabled(setting)) {
+  if (isSettingDisabled(setting)) {
     // A greyed row: say where it is turned back on instead of doing nothing.
-    if (inkDisabledReason(setting, inkNoteText, sizeof(inkNoteText))) {
+    if (const char* reason = inkDisabledReason(setting, inkNoteText, sizeof(inkNoteText))) {
       optionPopup.show(setting.nameId, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); },
-                       OptionPopup::Note(inkNoteText, ""));
+                       OptionPopup::Note(reason, ""));
       requestUpdate();
     }
     return;
@@ -1506,7 +1580,7 @@ void SettingsActivity::toggleCurrentSetting() {
     return;
   }
   if (setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
-      setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd) {
+      setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd || isDarkScheduleTime(setting)) {
     openFrontlightScheduleTimePicker(setting.value16Ptr, setting.nameId);
     return;
   }
@@ -1748,6 +1822,11 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::FilenameFallbackFont:
         openFilenameFontPicker();
         break;
+      case SettingAction::UiFont:
+#if CROSSINK_SCALABLE_FONTS
+        openUiFontPicker();
+#endif
+        break;
       case SettingAction::ManageHyphenation:
         if (auto manager = makeUniqueNoThrow<HyphenationManagerActivity>(renderer, mappedInput)) {
           startActivityForResult(std::move(manager), [](const ActivityResult&) {});
@@ -1940,7 +2019,7 @@ void SettingsActivity::openIdleTimeThresholdPicker() {
 }
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
-  if (isPageGestureSettingDisabled(setting)) return tr(STR_DISABLED);
+  if (isSettingDisabled(setting)) return tr(STR_DISABLED);
   if (setting.action == SettingAction::Plugins) return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);
   if (settingShowsNavigationCaret(setting)) return ">";
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
@@ -1959,6 +2038,14 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (setting.type == SettingType::ACTION && setting.action == SettingAction::FilenameFallbackFont) {
     return SETTINGS.filenameFallbackFont[0] ? SETTINGS.filenameFallbackFont : tr(STR_NONE_OPT);
   }
+#if CROSSINK_SCALABLE_FONTS
+  if (setting.type == SettingType::ACTION && setting.action == SettingAction::UiFont) {
+    if (!SETTINGS.uiFontFamily[0]) return tr(STR_DEFAULT_VALUE);
+    if (uiFontSystem.active()) return SETTINGS.uiFontFamily;
+    // Chosen, but its prepared copy is not on this card: the menus are in the built-in font.
+    return std::string(SETTINGS.uiFontFamily) + " · " + tr(STR_UI_FONT_CHOOSE_AGAIN);
+  }
+#endif
   if (setting.type == SettingType::ACTION && setting.action == SettingAction::Language) {
     return I18N.getName();
   }
@@ -2315,7 +2402,7 @@ void SettingsActivity::renderInk() {
         const std::string value = settingValueText(setting);
         // Every row that is neither a switch nor a two-way control opens a page, a picker or a popup: all of them get
         // a chevron (owner's choice, 2026-12-03), which also lines up the value column.
-        const bool opens = !isPageGestureSettingDisabled(setting);
+        const bool opens = !isSettingDisabled(setting);
         ink::row(renderer, t, x, rowY, w, label, value == ">" ? nullptr : value.c_str(), {selected, opens, true});
         break;
       }
@@ -2378,8 +2465,9 @@ bool SettingsActivity::inkBarOf(const SettingInfo& setting, InkBar& bar) {
     return true;
   }
   if (setting.type != SettingType::VALUE) return false;
-  // The frontlight schedule's times keep their clock picker (they can also be unset).
-  if (setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
+  // The schedules' times keep their clock picker (the frontlight's can also be unset).
+  if (isDarkScheduleTime(setting) ||
+      setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
       setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd ||
       setting.valuePtr == &CrossPointSettings::clockUtcOffsetQ) {
     return false;
@@ -2406,7 +2494,7 @@ bool SettingsActivity::inkBarOf(const SettingInfo& setting, InkBar& bar) {
 }
 
 SettingsActivity::InkRowKind SettingsActivity::inkRowKind(const SettingInfo& setting, const int width) const {
-  if (isPageGestureSettingDisabled(setting)) return InkRowKind::Disabled;
+  if (isSettingDisabled(setting)) return InkRowKind::Disabled;
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) return InkRowKind::Toggle;
   InkBar bar;
   if (inkBarOf(setting, bar)) return InkRowKind::Bar;
@@ -2556,7 +2644,10 @@ bool SettingsActivity::handleInkBarEditing() {
 }
 
 const char* SettingsActivity::inkDisabledReason(const SettingInfo& setting, char* buffer, const size_t size) const {
-  if (!isPageGestureSettingDisabled(setting)) return nullptr;
+  if (!isSettingDisabled(setting)) return nullptr;
+  if (setting.valuePtr == &CrossPointSettings::darkModeScheduleEnabled) {
+    return halClock.isAvailable() ? tr(STR_CLOCK_NOT_SET) : tr(STR_NO_CLOCK);
+  }
   std::snprintf(buffer, size, I18N.get(StrId::STR_SETTING_OFF_WHILE), tr(STR_DISABLE_PAGE_TURN_GESTURES));
   return buffer;
 }

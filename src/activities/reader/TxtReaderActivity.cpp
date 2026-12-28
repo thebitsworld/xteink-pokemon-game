@@ -38,7 +38,7 @@ constexpr size_t CHUNK_SIZE = 8 * 1024;  // 8KB chunk for reading
 constexpr unsigned long LONG_PRESS_MENU_MS = 600;
 // Cache file magic and version
 constexpr uint32_t CACHE_MAGIC = 0x54585449;  // "TXTI"
-constexpr uint8_t CACHE_VERSION = 9;          // Increment when cache format changes
+constexpr uint8_t CACHE_VERSION = 10;         // Increment when cache format or page breaks change
 constexpr uint32_t MAX_CACHE_PAGES = 65535;   // Sanity cap to prevent unbounded reserve()
 
 int getReaderLineHeight(const GfxRenderer& renderer, const int fontId) {
@@ -107,6 +107,7 @@ size_t TxtReaderActivity::parseAndWrapLines(const uint8_t* buffer, size_t chunkS
     bool hasCR = (lineContentLen > 0 && buffer[pos + lineContentLen - 1] == '\r');
     size_t displayLen = hasCR ? lineContentLen - 1 : lineContentLen;
     std::string line(reinterpret_cast<const char*>(buffer + pos), displayLen);
+    utf8BlankControls(line);
     size_t lineBytePos = 0;
 
     do {

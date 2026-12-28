@@ -582,12 +582,14 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["quickPanelHidden"] = quickPanelHidden;
   if (panelTrials != 0) doc["panelTrials"] = panelTrials;
   doc["filenameFallbackFont"] = filenameFallbackFont;
+  if (uiFontFamily[0]) doc["uiFontFamily"] = uiFontFamily;
   doc["language"] = languageCode;
   doc["languageCacheGeneration"] = languageCacheGeneration;
   if (keyboardLayouts != 0) doc["keyboardLayouts"] = keyboardLayouts;
   doc["tiltPageTurnDirectionSchema"] = TILT_DIRECTION_SCHEMA_CURRENT;
   doc["clockDateHasBeenSynced"] = clockDateHasBeenSynced;
   doc["screenInverted"] = screenInverted;
+  if (darkModeAppliedBoundary != 0) doc["darkModeAppliedBoundary"] = darkModeAppliedBoundary;
   doc["pluginsEnabled"] = pluginsEnabled;
   doc["pluginHubPromptHidden"] = pluginHubPromptHidden;
 }
@@ -607,6 +609,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       ((doc["tiltPageTurnDirectionSchema"] | static_cast<uint8_t>(1)) < TILT_DIRECTION_SCHEMA_CURRENT);
   if (doc["statusBarChapterPageCount"].isNull()) applyLegacyStatusBarSettings(*this);
   screenInverted = clamp(doc["screenInverted"] | screenInverted, 2, screenInverted);
+  darkModeAppliedBoundary = doc["darkModeAppliedBoundary"] | uint64_t{0};
 
   forEachBaseSetting([&](const SettingInfo& info) {
     if (!info.key || (!info.valuePtr && !info.value16Ptr && !info.stringOffset)) return;
@@ -1085,6 +1088,9 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       !std::strchr(filenameFont, '\\') && std::strcmp(filenameFont, ".") != 0 && std::strcmp(filenameFont, "..") != 0) {
     std::strcpy(filenameFallbackFont, filenameFont);
   }
+  const char* uiFont = doc["uiFontFamily"] | "";
+  uiFontFamily[0] = '\0';
+  if (std::strlen(uiFont) < sizeof(uiFontFamily)) std::strcpy(uiFontFamily, uiFont);
   if (doc["keyboardLayouts"].is<uint16_t>()) {
     keyboardLayouts = doc["keyboardLayouts"].as<uint16_t>();
   }
@@ -1444,6 +1450,7 @@ ReaderRenderSpec CrossPointSettings::readerRenderSpec(const uint16_t viewportWid
   spec.viewportWidth = viewportWidth;
   spec.viewportHeight = viewportHeight;
   spec.hyphenationEnabled = hyphenationEnabled != 0;
+  spec.wholeHeadings = wholeHeadings != 0;
   spec.embeddedStyle = embeddedStyle != 0;
   spec.imageRendering = imageRendering;
   spec.focusReadingEnabled = focusReadingEnabled != 0;

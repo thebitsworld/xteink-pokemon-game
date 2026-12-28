@@ -31,7 +31,8 @@ class EpubReaderDrawerActivity final : public Activity {
   friend struct SliderOrientationSmokeTest;
   friend struct ClippingSelectionSmokeTest;
 #endif
-  using SaveSettingsCallback = void (*)(void* ctx);
+  // Returns whether the book has reader settings of its own after the save.
+  using SaveSettingsCallback = bool (*)(void* ctx);
   using SaveGlobalSettingsCallback = void (*)(void* ctx);
   using GlobalSettingsEditCallback = void (*)(void* ctx);
   using DictionaryFontChangedCallback = void (*)(void* ctx, const char* familyName, uint8_t pointSize);
@@ -52,7 +53,7 @@ class EpubReaderDrawerActivity final : public Activity {
       bool hasDictionaryFontOverride = false, DictionaryFontChangedCallback dictionaryFontChangedCallback = nullptr,
       void* dictionaryFontChangedContext = nullptr,
       ReaderDrawerState initialState = initialReaderDrawerState(CROSSINK_APP_CAP_TOUCH),
-      std::unique_ptr<EpubReaderPreviewModel> ownedPreviewModel = nullptr);
+      std::unique_ptr<EpubReaderPreviewModel> ownedPreviewModel = nullptr, bool hasBookReaderOverrides = false);
 
   using SaveBookWordHoldAction = bool (*)(void* ctx, uint8_t action);
   // Uses the reader settings context supplied to the constructor.
@@ -191,6 +192,7 @@ class EpubReaderDrawerActivity final : public Activity {
   bool bookStatsEnabled = true;
   bool isCurrentPageBookmarked = false;
   bool isBookCompleted = false;
+  bool hasBookReaderOverrides = false;
   bool showReadingPaceReset = false;
   bool settingsChanged = false;
   bool didChangeSettings = false;
@@ -307,6 +309,9 @@ class EpubReaderDrawerActivity final : public Activity {
   void closeAndReturn(bool cancelled, EpubReaderMenuAction action = EpubReaderMenuAction::GO_HOME,
                       bool reopenDrawer = true);
   void commitSettings();
+  void refreshRootRows();
+  // Settings tab: saves the edits so far, so "Set as Default Reader Settings" is there exactly when the book has its own.
+  void commitForSettingsTab();
   static ReaderSettingsDraft captureSettings();
   static void applySettings(const ReaderSettingsDraft& settings);
   void markSettingChanged(ReaderSettingsChangeMask mask);

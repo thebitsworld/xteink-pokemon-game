@@ -88,6 +88,7 @@
 #include "ReaderUtils.h"
 #include "ReadingPace.h"
 #include "ReadingSessionStats.h"
+#include "ReadingSpeedStore.h"
 #include "RecentBooksStore.h"
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
@@ -1894,10 +1895,17 @@ void EpubReaderActivity::commitReadingStatsSession() {
   statsCheckpointRevision = 0;
 }
 
+void EpubReaderActivity::saveReadingSpeed() {
+  if (!epub || unsavedReadingSpeed.pages == 0) return;
+  if (!reading_speed::add(epub->getCachePath(), unsavedReadingSpeed)) LOG_ERR("ERS", "Could not save the reading speed");
+  unsavedReadingSpeed = {};
+}
+
 void EpubReaderActivity::finalizeReadingStatsOnExit() {
   syncStatsTrackingState();
   commitReadingStatsSession();
   if (!epub) return;
+  saveReadingSpeed();
   const uint32_t previousEstimate = stats.estimatedTimeLeftSeconds;
   refreshCachedTimeLeftEstimate();
   if (statsTrackingActive || paceDirty || pendingStatsCommit || stats.estimatedTimeLeftSeconds != previousEstimate) {
@@ -2004,6 +2012,37 @@ bool EpubReaderActivity::handleQuickLockUnlock(const QuickLockTrigger trigger) {
 }
 
 void EpubReaderActivity::armReadingPaceWarmup(const char*) { paceSampleWarmupPending = true; }
+
+namespace {
+// The words on the page for the reading speed, from the laid-out text in RAM. 0 for a page with a table or a script
+// written without spaces.
+uint32_t readingSpeedWords(const Page& page) {
+  ReadingSpeedWordCounter counter;
+  const bool complete = page.forEachTextLine(
+      [](const PageTextLine& line, void* context) {
+        if (line.isTableText) return false;
+        auto& words = *static_cast<ReadingSpeedWordCounter*>(context);
+        words.beginLine();
+        const auto& block = *line.block;
+        for (uint16_t i = 0; i < block.wordCount(); ++i) {
+          if (block.wordHidden(i)) continue;
+          const char* text = block.wordText(i);
+          const auto* cursor = reinterpret_cast<const uint8_t*>(text);
+          bool blank = *cursor != 0;
+          while (*cursor) {
+            const uint32_t cp = utf8NextCodepoint(&cursor);
+            if (readingSpeedUnspacedScript(cp)) return false;
+            blank &= cp <= ' ' || cp == 0x00A0 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x202F;
+          }
+          words.addPiece((i > 0 && block.wordHasSpaceBefore(i)) || blank, utf8ContainsLookupCharacter(text),
+                         block.wordEndsWithInsertedHyphen(i));
+        }
+        return true;
+      },
+      &counter);
+  return complete ? counter.words() : 0;
+}
+}  // namespace
 
 bool EpubReaderActivity::forwardPageReadElapsed(uint32_t& seconds, const char*) const {
   seconds = 0;
@@ -2442,9 +2481,9 @@ void EpubReaderActivity::loadBookReaderSettings() {
   captureReaderSettings(initialBookReaderSettings.readerSettings);
 }
 
-void EpubReaderActivity::saveCurrentBookReaderSettings() {
+bool EpubReaderActivity::saveCurrentBookReaderSettings() {
   if (!epub) {
-    return;
+    return false;
   }
 
   ReaderSettingsSnapshot currentSettings;
@@ -2453,7 +2492,7 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   const bool renderModeEdited =
       currentSettings.epubRenderMode != initialBookReaderSettings.readerSettings.epubRenderMode;
   if (editedMask == 0 && !renderModeEdited) {
-    return;
+    return true;
   }
 
   if (section && section->isBuilding()) {
@@ -2496,7 +2535,7 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   data.autoPageTurnSeconds = lastAutoPageTurnIntervalSeconds;
   data.hasRenderModeOverride = currentSettings.epubRenderMode != static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
   data.renderMode = currentSettings.epubRenderMode;
-  if (!saveBookReaderSettingsFile(epub->getCachePath(), data)) return;
+  if (!saveBookReaderSettingsFile(epub->getCachePath(), data)) return false;
 
   bookHasCustomReaderSettings = data.hasCustomReaderSettings;
   bookHasRenderModeOverride = data.hasRenderModeOverride;
@@ -2508,6 +2547,37 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   initialBookReaderSettings.hasRenderModeOverride = data.hasRenderModeOverride;
   initialBookReaderSettings.renderMode = data.renderMode;
   initialBookReaderSettings.readerSettings = currentSettings;
+  return true;
+}
+
+// The book's own reader settings become the defaults, and the book follows the defaults again (its render mode, auto
+// page turn, dictionary font and word hold action stay its own).
+bool EpubReaderActivity::promoteBookReaderSettingsToGlobal() {
+  if (!epub || !restoreGlobalReaderSettingsOnExit || bookReaderSettingsSuspendedForGlobalEdit ||
+      !saveCurrentBookReaderSettings()) {
+    return false;
+  }
+  if (section && section->isBuilding()) section->releaseBuildFile();
+  BookReaderSettingsData data = loadBookReaderSettingsFile(epub->getCachePath());
+  if (!data.hasCustomReaderSettings) return false;
+
+  // The saved mask holds the reader's own choices, also in Safe Mode.
+  const ReaderSettingsSnapshot previousGlobals = globalReaderSettingsBeforeBook;
+  applyReaderSettingsOverrides(globalReaderSettingsBeforeBook, data.readerSettings, data.readerSettingsOverrideMask);
+  if (!saveGlobalSettingsPreservingBookOverrides()) {
+    globalReaderSettingsBeforeBook = previousGlobals;
+    return false;
+  }
+
+  // The book's copy goes only once the defaults are on the card; if that fails it stays and this can be tried again.
+  data.readerSettingsOverrideMask = 0;
+  data.hasCustomReaderSettings = false;
+  if (!saveBookReaderSettingsFile(epub->getCachePath(), data)) return false;
+  initialBookReaderSettings.readerSettingsOverrideMask = 0;
+  initialBookReaderSettings.hasCustomReaderSettings = false;
+  captureReaderSettings(initialBookReaderSettings.readerSettings);
+  bookHasCustomReaderSettings = false;
+  return true;
 }
 
 void EpubReaderActivity::saveDictionaryFontForBook(const char* familyName, const uint8_t pointSize) {
@@ -2636,11 +2706,11 @@ void EpubReaderActivity::endGlobalSettingsEdit() {
   }
 }
 
-void EpubReaderActivity::saveReaderOptionsForBook(void* ctx) {
-  if (!ctx) {
-    return;
-  }
-  static_cast<EpubReaderActivity*>(ctx)->saveCurrentBookReaderSettings();
+bool EpubReaderActivity::saveReaderOptionsForBook(void* ctx) {
+  if (!ctx) return false;
+  auto& reader = *static_cast<EpubReaderActivity*>(ctx);
+  reader.saveCurrentBookReaderSettings();
+  return reader.bookHasCustomReaderSettings;
 }
 
 void EpubReaderActivity::saveDictionaryFontForBookReader(void* ctx, const char* familyName, const uint8_t pointSize) {
@@ -3037,7 +3107,7 @@ void EpubReaderActivity::openReaderMenu() {
       saveGlobalSettingsForBookReader, this, beginGlobalSettingsEditForBookReader, this,
       endGlobalSettingsEditForBookReader, this, bookSettings.dictionarySdFontFamilyName,
       bookSettings.dictionaryFontPointSize, bookSettings.hasDictionaryFontOverride, saveDictionaryFontForBookReader,
-      this, touchReaderDrawerState, std::move(buttonPreviewModel));
+      this, touchReaderDrawerState, std::move(buttonPreviewModel), bookHasCustomReaderSettings);
   if (!menuActivity) {
     LOG_ERR("ERS", "Could not allocate reader drawer");
     resumeReadingPaceTimer("reader_menu_oom");
@@ -5081,6 +5151,46 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       });
       break;
     }
+    case EpubReaderMenuAction::SET_BOOK_READER_SETTINGS_AS_DEFAULT: {
+      pauseReadingPaceTimer("reader_defaults_confirm");
+      const auto back = [this, returnToReaderMenu] {
+        resumeReadingPaceTimer("reader_defaults_return");
+        if (returnToReaderMenu)
+          openReaderMenu();
+        else
+          requestUpdate();
+      };
+      auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(
+          renderer, mappedInput, confirmationHeading(StrId::STR_SET_BOOK_READER_SETTINGS_AS_DEFAULT),
+          epub ? epub->getTitle() : std::string{}, false, true);
+      if (!confirmation) {
+        LOG_ERR("ERS", "Could not allocate reader defaults confirmation");
+        back();
+        break;
+      }
+      startActivityForResult(std::move(confirmation), [this, back](const ActivityResult& result) {
+        if (result.isCancelled) {
+          back();
+          return;
+        }
+        bool saved = false;
+        {
+          RenderLock lock(*this);
+          saved = promoteBookReaderSettingsToGlobal();
+        }
+        if (!saved) LOG_ERR("ERS", "Could not finish saving the default reader settings");
+        drawToast(renderer,
+                  saved ? tr(STR_SAVED_AS_DEFAULT_READER_SETTINGS) : tr(STR_SAVE_DEFAULT_READER_SETTINGS_FAILED));
+        delay(1000);
+        if (!saved) {
+          back();
+          return;
+        }
+        resumeReadingPaceTimer("reader_defaults_return");
+        requestUpdate();
+      });
+      break;
+    }
     case EpubReaderMenuAction::SCREENSHOT: {
       {
         RenderLock lock(*this);
@@ -5120,6 +5230,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
                                                     displayStats, getCurrentBookProgressPercent(), hasEstimatedTimeLeft,
                                                     estimatedTimeLeftSeconds, globalStats);
       statsActivity->setSyncBookPath(epub->getPath());
+      statsActivity->addReadingSpeed(unsavedReadingSpeed);
       startActivityForResult(std::move(statsActivity), [this, returnToReaderMenu](const ActivityResult&) {
         handleBookStatsReturn(returnToReaderMenu);
       });
@@ -5438,7 +5549,10 @@ std::unique_ptr<Activity> EpubReaderActivity::createFrontlightReadingStatsActivi
           : makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, epub->getTitle(), epub->getCachePath(),
                                                  displayStats, getCurrentBookProgressPercent(), hasEstimatedTimeLeft,
                                                  estimatedTimeLeftSeconds, globalStats);
-  if (statsActivity) statsActivity->setSyncBookPath(epub->getPath());
+  if (statsActivity) {
+    statsActivity->setSyncBookPath(epub->getPath());
+    statsActivity->addReadingSpeed(unsavedReadingSpeed);
+  }
   return statsActivity;
 }
 
@@ -6043,8 +6157,12 @@ void EpubReaderActivity::resetReadingPaceData() {
   sessionStartPaceMillis = 0;
   sessionStartPaceSampleCount = 0;
   armReadingPaceWarmup("reading_pace_reset");
+  sessionReadingSpeed = {};
+  unsavedReadingSpeed = {};
   if (epub) {
     epub->setupCacheDir();
+    const std::string speedPath = epub->getCachePath() + reading_speed_file::NAME;
+    if (Storage.exists(speedPath.c_str())) Storage.remove(speedPath.c_str());
     stats.save(epub->getCachePath());
   }
 #if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
@@ -6071,6 +6189,8 @@ void EpubReaderActivity::resetCurrentBookStatsAfterDelete() {
   pendingReadFolderMove = false;
   readingSessionDates.reset();
   armReadingPaceWarmup("book_stats_delete");
+  sessionReadingSpeed = {};
+  unsavedReadingSpeed = {};
   initializeCompletionPromptTrigger();
 }
 
@@ -7268,6 +7388,18 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
       pendingStableReadSpine = currentSpineIndex;
       pendingStableReadPage = section ? section->currentPage : nextPageNumber;
     }
+    bool readByReader = !(source && strcmp(source, "auto") == 0);
+#if CROSSINK_TTS
+    readByReader &= !READ_ALOUD.isActive();
+#endif
+    // The last page of a chapter counts too, unlike for the time left.
+    if (statsTrackingActive && readByReader && shouldRecordForwardRead && !paceWarmup &&
+        forwardReadSeconds >= MIN_READING_PACE_SAMPLE_SECONDS &&
+        forwardReadSeconds <= SETTINGS.getReadingIdleTimeThresholdSeconds()) {
+      sessionReadingSpeed.record(shownPageWords, forwardReadSeconds);
+      unsavedReadingSpeed.record(shownPageWords, forwardReadSeconds);
+    }
+    shownPageWords = 0;  // until the next page is on screen
     pluginEvents.noteTurn(true);
     if (shouldRecordForwardRead) {
       if (!exitingChapter) {
@@ -8241,6 +8373,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     } else {
       currentPageFootnotes = std::move(p->footnotes);
     }
+    shownPageWords = statsTrackingActive && !activeFootnotePreview ? readingSpeedWords(*p) : 0;
 
     const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
     if (!renderContents(std::move(p), renderFontId, layout.marginTop, layout.marginRight, layout.marginBottom,
@@ -9567,6 +9700,7 @@ void EpubReaderActivity::renderStatusBar() const {
                                     formatTimeLeftLabel(chapterTime, sizeof(chapterTime), false)
                                 ? chapterTime
                                 : nullptr;
+  if (!activeFootnotePreview && statsTrackingActive) content.wordsPerMinute = sessionReadingSpeed.wordsPerMinute();
   content.bookmarked = bookmarked;
   content.showProgress = !activeFootnotePreview;
   content.pageCountEstimated = pageCountEstimated;
@@ -9621,6 +9755,7 @@ void EpubReaderActivity::refreshChapterGroupEstimate(const uint16_t viewportWidt
   mix(SETTINGS.forceParagraphIndents);
   mix(SETTINGS.paragraphAlignment);
   mix(SETTINGS.hyphenationEnabled);
+  if (SETTINGS.hyphenationEnabled && SETTINGS.wholeHeadings) mix(5);
   mix(SETTINGS.hyphenationEnabled ? Hyphenator::patternIdentity(epub->getLanguage()) : 0u);
   mix(SETTINGS.embeddedStyle);
   mix(SETTINGS.publisherFonts);

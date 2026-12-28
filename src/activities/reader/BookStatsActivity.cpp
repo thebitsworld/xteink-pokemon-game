@@ -6,6 +6,7 @@
 #include "EpubReaderMenuModel.h"
 #include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
+#include "ReadingSpeedStore.h"
 #include "activities/network/StatsUploadActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/TouchHeaderBackButton.h"
@@ -326,7 +327,11 @@ void BookStatsActivity::onEnter() {
   ignoreInitialBackRelease = mappedInput.isPressed(MappedInputManager::Button::Back);
   ignoreInitialConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
   ignoreInitialPowerRelease = mappedInput.isPressed(MappedInputManager::Button::Power);
-  if (bookCachePath.empty()) page = Page::ThisDevice;
+  if (bookCachePath.empty()) {
+    page = Page::ThisDevice;
+  } else {
+    readingSpeed.add(reading_speed::load(bookCachePath));
+  }
   loadDailySummary();
   previousOrientation = renderer.getOrientation();
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
@@ -601,7 +606,8 @@ void BookStatsActivity::render(RenderLock&&) {
   if (usesNoRtcSingleScreenLayout()) {
     renderNoRtcCombinedStatsPage(renderer, &mappedInput, bookTitle, stats, progressPercent, hasEstimatedTimeLeft,
                                  estimatedTimeLeftSeconds, globalStats,
-                                 showAllDevicesStats ? &allDevicesStats : nullptr, true, canSyncReadingStats());
+                                 showAllDevicesStats ? &allDevicesStats : nullptr, true, canSyncReadingStats(),
+                                 readingSpeed.wordsPerMinute());
     renderer.displayBuffer();
     return;
   }
@@ -609,7 +615,7 @@ void BookStatsActivity::render(RenderLock&&) {
   switch (page) {
     case Page::PerBook:
       renderPerBookStatsPage(renderer, &mappedInput, bookTitle, stats, progressPercent, hasEstimatedTimeLeft,
-                             estimatedTimeLeftSeconds, true, hasEditableBook(), true);
+                             estimatedTimeLeftSeconds, true, hasEditableBook(), true, readingSpeed.wordsPerMinute());
       break;
     case Page::ThisDevice:
       renderGlobalStatsPage(renderer, &mappedInput, tr(STR_STATS_THIS_DEVICE_SCREEN), globalStats, true,

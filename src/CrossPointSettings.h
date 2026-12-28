@@ -475,6 +475,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Night mode: inverted output polarity, applied to every activity per render
   // by ActivityManager. Quick Resume preserves it; other sleep screens remain normal.
   uint8_t screenInverted = 0;
+  // Dark Mode Schedule (src/DarkModeScheduler.h): local minutes since midnight.
+  uint8_t darkModeScheduleEnabled = 0;
+  uint16_t darkModeOnAt = 22 * 60;
+  uint16_t darkModeOffAt = 7 * 60;
+  // The last switch time applied: saved with screenInverted, so a change by hand holds until the next one.
+  uint64_t darkModeAppliedBoundary = 0;
   // Sleep screen cover mode settings
   uint8_t sleepScreenCoverMode = FIT;
   // Sleep screen cover filter
@@ -743,6 +749,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t deskShowPhoto = 1;
   uint8_t deskShowPomodoro = 1;
   uint8_t deskReadingStrip = 1;    // main page: the book open last (and the next reminder) under the weather
+  uint8_t deskClockFace = 0;       // main page's clock: desk::ClockFace (0 digits, 1 dial, 2 cards, 3 segments, 4 calendar)
 #endif
   // Settings > System feature switches (see FeatureToggles.h).
   uint8_t slideshowEnabled = 1;
@@ -858,6 +865,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t quickActionsTrigger = 0;
   // xteink-pokemon: the swipe-down panel's hidden tiles, one bit per QuickTileKind (touch readers).
   uint8_t quickPanelHidden = 0;
+  // xteink-pokemon: hyphenation leaves headings (h1-h6) alone.
+  uint8_t wholeHeadings = 0;
   // xteink-pokemon: untried ways of driving the panel, one bit each (src/util/PanelTrials.h); hidden, all off.
   uint8_t panelTrials = 0;
   // Tilt-based page turning on devices with a supported IMU (X3 and Sticky).
@@ -887,6 +896,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint16_t frontlightScheduleEnd = 0xFFFF;
   // Language setting (Language enum index, default 0 = EN)
   char filenameFallbackFont[64] = "";  // Folder name under /.crossink/languages/fonts; empty disables fallback.
+  // xteink-pokemon: the menus' font, a family of /.fonts (src/UiFontSystem.h); empty = the built-in one.
+  char uiFontFamily[64] = "";
   char languageCode[32] = "EN";        // Preferred identity survives temporary English fallback.
   uint64_t languageCacheGeneration = 0;
   // Enabled keyboard layouts. Zero derives a default from the UI language;

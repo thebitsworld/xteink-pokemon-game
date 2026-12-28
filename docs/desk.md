@@ -32,6 +32,8 @@ Open it from the **Desk** tile on the **Apps** tab, or from the weather card on 
   answers. On the Metalio Plus with **Settings > Controls > Tilt & rotation > Auto-rotate in a book** on, the
   main page turns with the reader: on its side the clock sits on the left, the weather card on
   the right and the reading strip across the bottom (the other pages stay upright).
+  **Clock Face** in the settings changes the clock: **Large digits** (the default), **Dial with hands**,
+  **Flip cards**, **Segment digits** or **Calendar sheet** (the day as a large number beside the time).
 - **Month calendar**: the month with lunar dates under each day, today's lunar date and the
   good hours of the day. The front buttons change the month; **Today** goes back.
 - **PC**: CPU and RAM gauges, disks (the fullest first, and "+N drives" for the ones the page

@@ -1,5 +1,6 @@
 add_executable(DeskLibTest
   DeskLibTest.cpp
+  ClockFacesTest.cpp
   OpenMeteoTest.cpp
   AgentStatsTest.cpp
   PomodoroTest.cpp

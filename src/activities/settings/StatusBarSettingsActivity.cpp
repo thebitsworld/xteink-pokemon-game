@@ -53,6 +53,7 @@ constexpr ReaderStatusBarItem pickerItems[] = {
     ReaderStatusBarItem::ChapterProgressPercentage,
     ReaderStatusBarItem::TitleBook,
     ReaderStatusBarItem::TitleChapter,
+    ReaderStatusBarItem::ReadingSpeed,
     ReaderStatusBarItem::Empty,
 };
 
@@ -80,6 +81,8 @@ std::string itemLabel(const ReaderStatusBarItem item) {
       return std::string(tr(STR_TITLE)) + " (" + tr(STR_BOOK) + ")";
     case ReaderStatusBarItem::TitleChapter:
       return std::string(tr(STR_TITLE)) + " (" + tr(STR_CHAPTER) + ")";
+    case ReaderStatusBarItem::ReadingSpeed:
+      return tr(STR_READING_SPEED);
     default:
       return tr(STR_STATUS_BAR_EMPTY);
   }
@@ -601,6 +604,7 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
     content.chapterPage = 8;
     content.chapterPageCount = 32;
     content.stablePage = 120;
+    content.wordsPerMinute = 245;
     content.stablePageCount = 540;
     content.bookTitle = tr(STR_EXAMPLE_BOOK);
     content.chapterTitle = tr(STR_EXAMPLE_CHAPTER);

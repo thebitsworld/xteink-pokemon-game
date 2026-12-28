@@ -173,6 +173,8 @@ Controls > Key style > Front keys move** swaps that for 2.10.0's keys (see
   or a swipe left or right pick the book; **Confirm** or a tap on the middle cover
   opens it; a tap on a side cover moves to it; **Back** returns to the latest
   book. A cover the reader has no memory to make shows the book's title.
+  Hold the book on **Today** (the middle cover in the Carousel), or hold
+  **Confirm** on it with buttons, for its menu: the same one as in the Library.
   Covers are made once and kept on the card; the first time, a large cover can
   take a few seconds on the X3 and X4, and any button stops it (it is made again
   later) so the reader always answers.
@@ -429,12 +431,16 @@ Every reader shows a setting the same way, by the kind of choice it is:
 - **UI text size**: **Default** or **Small**. Small sets the text of the menus, tabs, Today and the Library one
   size smaller (more fits on a line, rows get shorter). It takes effect on the next screen drawn. The reader's
   page text (Reader > Font Options), Lua apps and a few older screens keep their size.
+- **UI font** (X4 Classic, X4 Pro, Metalio Plus): the menus in a font family of your SD card; **Default** is the
+  built-in one. See [Menu Font](./sd-card-fonts.md#menu-font).
 - **Screen transition** (Metalio Plus only, off by default): a new screen comes in as one sweep across the screen
   instead of all at once: **Top to bottom**, **Diagonal** (from the top-left corner) or **Right to left**. The screen it ends on is the same; a screen change takes a little longer.
 
 - **Refresh Frequency**: How often the screen does a full refresh while reading, to reduce ghosting (faint leftovers of the previous page). Choose every 1, 2, 3, 5, 10, 15, or 30 pages. The X4 Pro also offers **Never**.
 
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
+
+- **Dark Mode Schedule** (off by default): Turn Dark Mode on and off by itself every day, at **Dark Mode on at** and **Dark Mode off at** (10 PM and 7 AM to start with). Switching Dark Mode yourself holds until the next of these times. Needs a reader with a clock that has been set; see [Dark Reader Mode](./reader-features.md#dark-reader-mode).
 
 - The menus have one look on every device (the Inkdex UI, sized for each screen), so CrossInk's **UI Theme**, its **UI Scale** (see **UI text size** above), menu **Status Bar** and **Swap Library/File Browser** settings are gone. The time and battery show at the top of every menu.
 
@@ -497,7 +503,7 @@ individual global changes. **Delete Book Cache** does not reset these choices.
 - **Disable Touchscreen** (touch devices): Block screen-touch input while a book is open, while leaving touch available in reader menus so you can turn it back on. To disable only touch page turns, use **Next Page** and **Previous Page** in **Settings > Controls > Taps & Gestures**.
 
 - **Status Bars**: Set up the bars shown while reading. Open **Settings > Reader > Status Bars**, or the Reader Menu's **Settings** tab > **Status Bars**. A preview shows the result at its reading position.
-  - **Top Status Bar** and **Bottom Status Bar** (EPUB and TXT): Each has three left slots, one center slot, and three right slots. Fill a slot with any of: Clock and Date (devices with a clock), Battery, Time Left (book or chapter), Chapter Page Count (for example 5/25; it changes with font size and margins), Stable Page Numbers (needs page reference information in the EPUB; see [Stable Page Numbers](./reader-features.md#stable-page-numbers)), Book Progress Percentage, Title (book or chapter), or Empty.
+  - **Top Status Bar** and **Bottom Status Bar** (EPUB and TXT): Each has three left slots, one center slot, and three right slots. Fill a slot with any of: Clock and Date (devices with a clock), Battery, Time Left (book or chapter), Chapter Page Count (for example 5/25; it changes with font size and margins), Stable Page Numbers (needs page reference information in the EPUB; see [Stable Page Numbers](./reader-features.md#stable-page-numbers)), Book Progress Percentage, Title (book or chapter), Reading speed (words a minute since you opened the book), or Empty.
   - **Battery**: Show the battery as "Icon + %" (default), "Icon Only", or "% Only".
   - **Percentage Format**: Show book progress as `10%` (default), `10.1%`, or `10.12%`.
   - **Progress Bar**: Hide it, or show a progress bar for the **Book** or the **Chapter**. **Progress Bar Thickness** can be Thin, Medium, or Thick.
@@ -1083,6 +1089,12 @@ is off.
 **Reset Book Reader Settings** restores the current EPUB's inherited global
 reader defaults without deleting progress, bookmarks, clippings, or stats.
 **Delete Book Cache** rebuilds cached book data and keeps those reader choices.
+
+**Set as Default Reader Settings** is there when the open EPUB has reader
+settings of its own. It makes them (the orientation too) your defaults, and the
+book follows the defaults from then on. Other books keep what they have of their
+own. Render Mode, Auto Page Turn, Dictionary Font and the book's Long-press Text
+stay with the book.
 
 TXT and XTC books have their own menus and a smaller set of options; the
 five-tab layout above is for EPUBs. For stats tracking, use **Track Reading

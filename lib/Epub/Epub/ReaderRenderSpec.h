@@ -23,6 +23,7 @@ struct ReaderRenderSpec {
   uint16_t viewportWidth = 0;
   uint16_t viewportHeight = 0;
   bool hyphenationEnabled = false;
+  bool wholeHeadings = false;  // hyphenation leaves h1-h6 alone
   bool embeddedStyle = true;
   uint8_t imageRendering = 0;
   bool focusReadingEnabled = false;
@@ -56,6 +57,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(spec.wordSpacing);
   mix(static_cast<uint8_t>(spec.characterSpacing));
   mix(static_cast<uint8_t>(spec.renderMode));
+  if (spec.hyphenationEnabled && spec.wholeHeadings) mix(0x4EAD1171u);
   if (spec.ruled) mix(0x52554C34u);  // Preserve existing signatures for unruled books.
   if (spec.publisherFonts != PublisherFonts::Off) {
     mix(static_cast<uint8_t>(spec.publisherFonts));

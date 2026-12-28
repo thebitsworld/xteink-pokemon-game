@@ -98,6 +98,8 @@ constexpr size_t LOW_MEMORY_SECTION_HTML_STREAM_CHUNK_SIZE = 1024;
 
 uint32_t wordLayoutIdentity(const ReaderRenderSpec& spec, const std::string& language) {
   uint32_t identity = spec.hyphenationEnabled ? Hyphenator::patternIdentity(language) : 0u;
+  // Headings without hyphenation (171): only books laid out that way rebuild, so the file version stays.
+  if (spec.hyphenationEnabled && spec.wholeHeadings) identity ^= 0x4EAD1171u;
 #if CROSSINK_SCALABLE_FONTS
   // Cached drop caps store their source font size and the width reserved for wrapping.
   if (spec.embeddedStyle && spec.renderMode != EpubRenderMode::Light) identity ^= 0xD40C4401u;
@@ -877,6 +879,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
     cancelled = true;
   } else {
     visitor.setRuled(spec.ruled);
+    visitor.setWholeHeadings(spec.wholeHeadings);
     visitor.setPublisherFonts(spec.publisherFonts);
     success = visitor.beginParse();
   }
@@ -1244,6 +1247,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   build_ = std::move(ctx);
   if (auto* cache = renderer.getFontCacheManager()) cache->beginSdLayoutKerning(fontId);
   build_->parser->setRuled(spec.ruled);
+  build_->parser->setWholeHeadings(spec.wholeHeadings);
   build_->parser->setPublisherFonts(spec.publisherFonts);
   build_->parser->setDeferAdvancePrewarm(buildOptions.deferAdvancePrewarm);
 #if CROSSINK_STAGED_CHAPTERS

@@ -50,6 +50,12 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                               CrossPointSettings::REFRESH_30, CrossPointSettings::REFRESH_NEVER}));
   add(SettingInfo::Toggle(StrId::STR_READER_DARK_MODE, &CrossPointSettings::screenInverted, "screenInverted",
                           StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_DARK_MODE_SCHEDULE, &CrossPointSettings::darkModeScheduleEnabled,
+                          "darkModeScheduleEnabled", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Value16(StrId::STR_DARK_MODE_ON_AT, &CrossPointSettings::darkModeOnAt,
+                           {0, FrontlightSchedule::kMinutesPerDay - 1, 1}, "darkModeOnAt", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Value16(StrId::STR_DARK_MODE_OFF_AT, &CrossPointSettings::darkModeOffAt,
+                           {0, FrontlightSchedule::kMinutesPerDay - 1, 1}, "darkModeOffAt", StrId::STR_CAT_DISPLAY));
 #if defined(CROSSINK_ENABLE_POKEMON)
   // Persisted here, but edited from the Pokemon menu rather than the main Settings screen.
   add(SettingInfo::Toggle(StrId::STR_POKEMON_HOME_SCREEN, &CrossPointSettings::pokemonHomeScreen,
@@ -165,6 +171,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Toggle(StrId::STR_EMBEDDED_STYLE, &CrossPointSettings::embeddedStyle, "embeddedStyle",
                           StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_HYPHENATION, &CrossPointSettings::hyphenationEnabled, "hyphenationEnabled",
+                          StrId::STR_CAT_READER));
+  add(SettingInfo::Toggle(StrId::STR_WHOLE_HEADINGS, &CrossPointSettings::wholeHeadings, "wholeHeadings",
                           StrId::STR_CAT_READER));
   // Page Background (pageBackground:: in Epub/PageBackground.h): Off, then lines, grid, dots.
   add(SettingInfo::Enum(StrId::STR_RULED_LINES, &CrossPointSettings::ruledLines,
@@ -507,6 +515,10 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_DESK));
   add(SettingInfo::Toggle(StrId::STR_DESK_READING_STRIP, &CrossPointSettings::deskReadingStrip, "deskReadingStrip",
                           StrId::STR_CAT_DESK));
+  add(SettingInfo::Enum(StrId::STR_DESK_CLOCK_FACE, &CrossPointSettings::deskClockFace,
+                        {StrId::STR_DESK_FACE_DIGITS, StrId::STR_DESK_FACE_DIAL, StrId::STR_DESK_FACE_CARDS,
+                         StrId::STR_DESK_FACE_SEGMENTS, StrId::STR_DESK_FACE_CALENDAR},
+                        "deskClockFace", StrId::STR_CAT_DESK));
 #endif
 
   // Frontlight quick-panel state: persisted + web-exposed, category-less so

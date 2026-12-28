@@ -84,6 +84,8 @@ void brandMark(const GfxRenderer& r, int cx, int cy, int size, bool black = true
 
 // --- Blocks -----------------------------------------------------------------
 void statusBar(const GfxRenderer& r, const Theme& t, const char* left, const char* right);
+// The largest face a title fits `room` in: the title size, the card-title size, then the row size in bold.
+Font titleFont(const GfxRenderer& r, const Theme& t, const char* title, int room);
 // Screen title under the status bar; returns the y below it.
 int screenTitle(const GfxRenderer& r, const Theme& t, int y, const char* title);
 // Title with a "‹ back" button (touch) or just the title (buttons); returns the y below it.

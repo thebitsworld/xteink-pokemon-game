@@ -8,6 +8,7 @@
 #include "BookReadingStats.h"
 #include "BookStatsView.h"
 #include "GlobalReadingStats.h"
+#include "ReadingSpeed.h"
 
 class BookStatsActivity final : public Activity {
   enum class Page : uint8_t { PerBook, ThisDevice, RecentDays, AllDevices, EditDates };
@@ -16,6 +17,7 @@ class BookStatsActivity final : public Activity {
   std::string bookCachePath;
   std::string syncBookPath;  // the book, for the sync pending-push list; empty when unknown
   BookReadingStats stats;
+  ReadingSpeed readingSpeed;
   bool savedCompleted = false;  // finished state last written, to spot a change on save
   GlobalReadingStats globalStats;
   GlobalReadingStats allDevicesStats;
@@ -68,6 +70,8 @@ class BookStatsActivity final : public Activity {
  public:
   // The book these stats belong to, so date edits are queued for the next sync.
   void setSyncBookPath(std::string path) { syncBookPath = std::move(path); }
+  // What was read since the book's reading speed was saved last. Before the activity starts.
+  void addReadingSpeed(const ReadingSpeed& unsaved) { readingSpeed.add(unsaved); }
   BookStatsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& title,
                     const std::string& bookCachePath, const BookReadingStats& stats, float progressPercent,
                     bool hasEstimatedTimeLeft, uint32_t estimatedTimeLeftSeconds, const GlobalReadingStats& globalStats,

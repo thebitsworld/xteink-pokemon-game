@@ -1331,6 +1331,15 @@ for hex serialization and no new device heap allocation for identities.
 The optional nearby-sharing activity also grows by 144 bytes (eight queued
 snapshots and its local export); its existing activity allocation gate is unchanged.
 
+## `reading_speed.bin`
+
+The words an EPUB's reader has read and the time that took, for its words per
+minute. 12 bytes, little-endian: version `1`, words (4 bytes), seconds (4 bytes),
+pages counted (2 bytes), and a checksum (`0x5A` plus the sum of the 11 bytes
+before it). It is kept apart from the reading stats, whose files are also read by
+other firmware and by sync; it is not synced. A damaged file counts as none.
+Deleting the book's reading stats or resetting its reading pace deletes it.
+
 ## `stats_v7.bin`
 
 Version 7 is version 6 plus the 16-byte counter ID at offsets 75–90. Its total
