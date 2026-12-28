@@ -679,11 +679,11 @@ inline constexpr size_t SD_FONT_RANGE_SETTINGS_COUNT = 0;
 inline constexpr size_t SD_FONT_RANGE_SETTINGS_COUNT = 1;
 #endif
 #if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 136 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 137 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
                                                  BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT +
                                                  TTS_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 135 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 136 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
                                                  BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT +
                                                  TTS_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
 #endif
@@ -1398,11 +1398,12 @@ inline std::vector<SettingInfo> buildSystemDateTimeSettingsList(const std::vecto
   return settings;
 }
 
-// System > Power & battery: sleep timer; on the Plus its standby and the battery page.
+// System > Power & battery: sleep timer, books laid out on a charger; on the Plus its standby and the battery page.
 inline std::vector<SettingInfo> buildSystemPowerSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(5);
+  settings.reserve(6);
   addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
+  addSettingByName(settings, allSettings, StrId::STR_LAY_OUT_WHILE_CHARGING);
 #if FREEINK_DEVICE_METALIO_PLUS
   addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_POWER_OFF);
   addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_TYPE);

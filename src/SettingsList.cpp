@@ -387,6 +387,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
       StrId::STR_TIME_TO_SLEEP, &CrossPointSettings::sleepTimeoutMinutes,
       {CrossPointSettings::MIN_SLEEP_TIMEOUT_MINUTES, CrossPointSettings::MAX_SLEEP_TIMEOUT_MINUTES, 1},
       "sleepTimeoutMinutes", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_LAY_OUT_WHILE_CHARGING, &CrossPointSettings::layOutWhileCharging,
+                          "layOutWhileCharging", StrId::STR_CAT_SYSTEM));
 #if FREEINK_DEVICE_METALIO_PLUS
   add(SettingInfo::Enum(StrId::STR_PLUS_STANDBY_POWER_OFF, &CrossPointSettings::plusStandbyPowerOff,
                         {StrId::STR_PLUS_STANDBY_NOW, StrId::STR_PLUS_STANDBY_5MIN, StrId::STR_PLUS_STANDBY_10MIN, StrId::STR_PLUS_STANDBY_15MIN,

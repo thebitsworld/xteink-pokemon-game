@@ -138,6 +138,20 @@ TEST_F(SectionPersistenceTest, IsolatesChapterBucketsAndIgnoresLegacyFlatCaches)
 }
 
 // A long chapter unpacked while it is laid out (PLAN 214).
+TEST_F(SectionPersistenceTest, ACancelledStartLeavesNothingBehind) {
+  SectionHarness harness;
+  bool observed = false;
+  SectionBuildOptions options;
+  options.shouldCancel = [](void*) { return true; };
+  options.cancellationObserved = &observed;
+  EXPECT_FALSE(harness.section.startBuild(harness.spec, options));
+  EXPECT_TRUE(observed);
+  EXPECT_FALSE(harness.section.isBuilding());
+  EXPECT_FALSE(harness.section.lastBuildLayoutAbortedForLowMemory());
+  EXPECT_FALSE(Storage.exists("/cache/content/0/0.html"));
+  EXPECT_FALSE(Storage.exists("/cache/content/0/.tmp_0.html"));
+}
+
 class StagedSectionTest : public SectionPersistenceTest {
  protected:
   static constexpr auto TMP = "/cache/content/0/.tmp_0.html";

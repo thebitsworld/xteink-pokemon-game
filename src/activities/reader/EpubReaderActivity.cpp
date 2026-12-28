@@ -10123,6 +10123,126 @@ bool EpubReaderActivity::restoreSavedPosition(const int deferredDepth) {
   requestUpdate();
   return true;
 }
+namespace {
+// The settings, styles and fonts a book opens with, taken on for work on it while no reader is open. The reader's own
+// settings come back, and the book's fonts go, when this ends: keep it longer than the book's sections and pages.
+class StoredBookSettings {
+ public:
+  StoredBookSettings() = default;
+  ~StoredBookSettings() {
+#if CROSSINK_SCALABLE_FONTS
+    bookFontSystem.close();
+#endif
+  }
+  StoredBookSettings(const StoredBookSettings&) = delete;
+  StoredBookSettings& operator=(const StoredBookSettings&) = delete;
+
+  bool open(Epub& epub, GfxRenderer& renderer, const char* tag) {
+    const auto readerSettings = EpubReaderActivity::readBookReaderSettings(epub);
+    if (readerSettings.hasCustomReaderSettings) {
+      applyReaderSettings(readerSettings.readerSettings);
+    }
+    if (readerSettings.hasSafeModeOverride) {
+      applySafeModeReaderSettings();
+    }
+    SETTINGS.epubRenderMode = readerSettings.hasRenderModeOverride
+                                  ? normalizeRenderModeRaw(readerSettings.renderMode)
+                                  : static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
+
+    // Load CSS when embeddedStyle is enabled, as createSectionFile may need it to rebuild the cache.
+    {
+      GfxRenderer::FrameBufferLoan loan(renderer);
+      if (!epub.load(true, SETTINGS.embeddedStyle == 0, Epub::XLocationLoadMode::Skip)) {
+        LOG_DBG(tag, "EPUB: failed to load %s", epub.getPath().c_str());
+        return false;
+      }
+      epub.ensureOptimizerImageIndex();
+    }
+    ensureReaderSdFontLoaded(renderer, &epub);
+#if CROSSINK_SCALABLE_FONTS
+    bookFontSystem.ensure(
+        epub, renderer,
+        SETTINGS.readerRenderSpec(0, 0, normalizeRenderMode(SETTINGS.epubRenderMode)).publisherFonts !=
+            PublisherFonts::Off);
+#endif
+    return true;
+  }
+
+ private:
+  ScopedReaderSettingsRestore restoreReaderSettings;
+};
+}  // namespace
+
+bool EpubReaderActivity::layOutBook(const std::string& filePath, GfxRenderer& renderer,
+                                    const SectionBuildOptions& options, BookLayoutCount& count) {
+  auto epub = makeUniqueNoThrow<Epub>(filePath, "/.crosspoint");
+  if (!epub) {
+    LOG_ERR("CHG", "No memory for the book");
+    return false;
+  }
+  epub->setupCacheDir();
+  // A missing font falls back to a built-in one and would save these settings, the book's, as the reader's.
+  struct KeepSavedSettings {
+    KeepSavedSettings() { sdFontSystem.setSettingsPersistenceCallback([](void*) {}, nullptr); }
+    ~KeepSavedSettings() { sdFontSystem.setSettingsPersistenceCallback(nullptr, nullptr); }
+  } keepSavedSettings;
+  StoredBookSettings bookSettings;
+  if (!bookSettings.open(*epub, renderer, "CHG")) return false;
+
+  ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
+  const ReaderViewportLayout layout = computeReaderViewportLayout(renderer, /*automaticPageTurnActive=*/false);
+  const EpubRenderMode renderMode = normalizeRenderMode(SETTINGS.epubRenderMode);
+  const ReaderRenderSpec spec =
+      readerRenderSpecForProfile(SETTINGS.getReaderFontId(), layout.viewportWidth, layout.viewportHeight,
+                                 buildProfileForRenderMode(renderMode));
+
+  // From the chapter being read to the end, then the ones before it.
+  const int chapters = epub->getSpineItemsCount();
+  int first = 0;
+  EpubReaderUtils::Progress progress;
+  if (EpubReaderUtils::loadProgress(*epub, progress, "CHG") && progress.spineIndex > 0 &&
+      progress.spineIndex < chapters) {
+    first = progress.spineIndex;
+  }
+  for (int i = 0; i < chapters; ++i) {
+    if (options.isCancellationRequested()) return true;
+    const int spine = (first + i) % chapters;
+    auto chapter = makeUniqueNoThrow<Section>(*epub, spine, renderer, sectionCacheSuffixForRenderMode(renderMode));
+    if (!chapter) {
+      LOG_ERR("CHG", "No memory for chapter %d", spine);
+      return false;
+    }
+    if (chapter->loadSectionFile(spec) && !chapter->isPartial()) {
+      ++count.ready;
+      delay(1);
+      continue;
+    }
+    if (!MemoryBudget::hasHeapForOptionalEpubRebuild("CHG", "chapter", spine)) return false;
+    // The sleep screen is on the glass and nothing draws any more: the frame buffer serves as work space.
+    GfxRenderer::FrameBufferLoan loan(renderer);
+    bool ok = chapter->startBuild(spec, options);
+    while (ok && !chapter->isBuildComplete()) {
+      delay(1);  // the idle task's turn
+      if (options.isCancellationRequested()) {
+        chapter->suspendBuild();  // the reader goes on from the pages so far
+        return true;
+      }
+      ok = chapter->buildSomeMore(1);
+    }
+    if (ok) {
+      ++count.built;
+      count.pages += chapter->pageCount;
+    } else if (options.isCancellationRequested()) {
+      return true;
+    } else {
+      // The reader has fallbacks for a chapter that cannot be laid out this way: left to it.
+      LOG_ERR("CHG", "Chapter %d of %s not laid out", spine, filePath.c_str());
+      if (++count.failed >= MAX_FAILED_CHAPTERS) return false;
+    }
+  }
+  return true;
+}
+
 bool EpubReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, GfxRenderer& renderer) {
   auto epub = makeUniqueNoThrow<Epub>(filePath, "/.crosspoint");
   if (!epub) {
@@ -10131,37 +10251,8 @@ bool EpubReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, Gf
   }
   epub->setupCacheDir();
 
-  ScopedReaderSettingsRestore restoreReaderSettings;
-  const auto readerSettings = readBookReaderSettings(*epub);
-  if (readerSettings.hasCustomReaderSettings) {
-    applyReaderSettings(readerSettings.readerSettings);
-  }
-  if (readerSettings.hasSafeModeOverride) {
-    applySafeModeReaderSettings();
-  }
-  SETTINGS.epubRenderMode = readerSettings.hasRenderModeOverride
-                                ? normalizeRenderModeRaw(readerSettings.renderMode)
-                                : static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
-
-  // Load CSS when embeddedStyle is enabled, as createSectionFile may need it to rebuild the cache.
-  {
-    GfxRenderer::FrameBufferLoan loan(renderer);
-    if (!epub->load(true, SETTINGS.embeddedStyle == 0, Epub::XLocationLoadMode::Skip)) {
-      LOG_DBG("SLP", "EPUB: failed to load %s", filePath.c_str());
-      return false;
-    }
-    epub->ensureOptimizerImageIndex();
-  }
-  ensureReaderSdFontLoaded(renderer, epub.get());
-#if CROSSINK_SCALABLE_FONTS
-  bookFontSystem.ensure(*epub, renderer,
-                        SETTINGS.readerRenderSpec(0, 0, normalizeRenderMode(SETTINGS.epubRenderMode)).publisherFonts !=
-                            PublisherFonts::Off);
-  // Sleep reconstruction owns this temporary provider until its page and section are released.
-  struct ScopedPublisherFonts {
-    ~ScopedPublisherFonts() { bookFontSystem.close(); }
-  } publisherFonts;
-#endif
+  StoredBookSettings bookSettings;
+  if (!bookSettings.open(*epub, renderer, "SLP")) return false;
 
   // Load saved spine index and page number
   int spineIndex = 0, pageNumber = 0;

@@ -42,8 +42,9 @@
 #include "AppCapabilities.h"
 #if FREEINK_DEVICE_PICCO
 #include "util/SlideSwitchToggle.h"
-#include "util/UsbSleepWakeToken.h"
 #endif
+#include "util/ChargingLayout.h"
+#include "util/UsbSleepWakeToken.h"
 
 #ifdef SIMULATOR
 using esp_reset_reason_t = int;
@@ -448,8 +449,9 @@ RTC_NOINIT_ATTR uint32_t silentReaderPageBuildMagic;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildBookHash;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildPackedTarget;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildFlags;
+// xteink-pokemon: every reader, not the Picco only: Power pressed while ChargingLayout ran restarts as a wake.
+RTC_NOINIT_ATTR UsbSleepWakeToken usbSleepWakeToken;
 #if FREEINK_DEVICE_PICCO
-RTC_NOINIT_ATTR UsbSleepWakeToken piccoUsbWakeToken;
 static SlideSwitchToggle piccoSlideSwitch;
 #endif
 constexpr uint32_t SILENT_REBOOT_MAGIC = 0xC1EAB007;
@@ -1476,6 +1478,24 @@ void enterDeepSleep(bool fromTimeout) {
 #if FREEINK_DEVICE_METALIO_PLUS
   plus_battery_history::onSleep();  // the battery page's history: the level as the screen goes off
 #endif
+#if !FREEINK_DEVICE_PICCO
+  // On a charger: lay out the books being read before the card goes down (PLAN 212, off by default). Nothing needs the
+  // frame buffer from here on.
+  bool wokenWhileCharging = false;
+  if (SETTINGS.layOutWhileCharging) {
+    Frontlight.setOn(false);  // the saved preference stays
+    storageSleepLock.reset();
+    const auto layoutEnd = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES);
+    wokenWhileCharging = layoutEnd == charging_layout::End::Woken;
+#ifndef SIMULATOR
+    if (layoutEnd == charging_layout::End::Stuck) {
+      usbSleepWakeToken.arm();
+      ESP.restart();
+    }
+#endif
+    if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
+  }
+#endif
   // Flush and stop SDMMC before cutting rails or isolating the bus pads.
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
   // Preserve writes before a potentially hours-long USB hold, then leave the
@@ -1520,11 +1540,24 @@ void enterDeepSleep(bool fromTimeout) {
   mirrorWakeShortPressToNvs();
   LOG_DBG("MAIN", "Entering deep sleep");
 
+#if !FREEINK_DEVICE_PICCO
+  if (wokenWhileCharging) {
+    // The press may be over by now: the token takes the wake through the restart.
+    LOG_INF("MAIN", "Woken while laying books out: restarting");
+#ifdef SIMULATOR
+    SimulatorLifecycle::rebootAsPowerWake();
+#else
+    usbSleepWakeToken.arm();
+    ESP.restart();
+#endif
+    return;
+  }
+#endif
 #if FREEINK_DEVICE_PICCO
   if (usbWakeRequested) {
     // A short press may already be released after display shutdown. Preserve
     // the accepted wake through reset instead of depending on its GPIO level.
-    piccoUsbWakeToken.arm();
+    usbSleepWakeToken.arm();
     ESP.restart();
     return;
   }
@@ -1696,12 +1729,8 @@ void setup() {
     ProgressBookIterator::resetLegacyLookups();
   }
   const esp_sleep_wakeup_cause_t rawWakeupCause = esp_sleep_get_wakeup_cause();
-#if FREEINK_DEVICE_PICCO
-  const bool usbSleepWake = piccoUsbWakeToken.consume(rawResetReason == ESP_RST_SW);
-#else
-  constexpr bool usbSleepWake = false;
-#endif
-  if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP)) library::restoreLibraryIndexAfterSleep();
+  const bool usbSleepWake = usbSleepWakeToken.consume(rawResetReason == ESP_RST_SW);
+  if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP || usbSleepWake)) library::restoreLibraryIndexAfterSleep();
 
 #ifdef ENABLE_SERIAL_LOG
 #ifdef CROSSPOINT_WAIT_FOR_USB_SERIAL
@@ -1885,7 +1914,7 @@ void setup() {
         }
 #endif
         if (buttonPressed) {
-          piccoUsbWakeToken.arm();
+          usbSleepWakeToken.arm();
           ESP.restart();
           return;
         }

@@ -852,6 +852,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t moveFinishedToReadFolder = 0;
   // Automatically write a dated global reading-stats backup before sleep when an RTC is available (0 = off, 1 = on).
   uint8_t autoBackupStats = 1;
+  // xteink-pokemon: lay out the books being read while the reader sleeps on a charger (src/util/ChargingLayout.h).
+  uint8_t layOutWhileCharging = 0;
   // Idle threshold for reading stats, stored in 10-second units to fit uint8_t.
   uint8_t readingIdleTimeThresholdUnits = 30;
   // Image rendering mode in EPUB reader

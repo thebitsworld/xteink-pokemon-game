@@ -23,6 +23,7 @@ struct SectionBuildOptions {
   uint16_t previewMaxPages = 0;
   // Full-section callers can stop between parser chunks without creating a
   // readable partial cache. The callback must remain valid for the build.
+  // startBuild() asks it only while it unpacks the chapter.
   bool (*shouldCancel)(void* context) = nullptr;
   void* cancelContext = nullptr;
   bool* cancellationObserved = nullptr;
