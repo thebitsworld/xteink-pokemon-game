@@ -2442,9 +2442,9 @@ void EpubReaderActivity::loadBookReaderSettings() {
   captureReaderSettings(initialBookReaderSettings.readerSettings);
 }
 
-void EpubReaderActivity::saveCurrentBookReaderSettings() {
+bool EpubReaderActivity::saveCurrentBookReaderSettings() {
   if (!epub) {
-    return;
+    return false;
   }
 
   ReaderSettingsSnapshot currentSettings;
@@ -2453,7 +2453,7 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   const bool renderModeEdited =
       currentSettings.epubRenderMode != initialBookReaderSettings.readerSettings.epubRenderMode;
   if (editedMask == 0 && !renderModeEdited) {
-    return;
+    return true;
   }
 
   if (section && section->isBuilding()) {
@@ -2496,7 +2496,7 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   data.autoPageTurnSeconds = lastAutoPageTurnIntervalSeconds;
   data.hasRenderModeOverride = currentSettings.epubRenderMode != static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
   data.renderMode = currentSettings.epubRenderMode;
-  if (!saveBookReaderSettingsFile(epub->getCachePath(), data)) return;
+  if (!saveBookReaderSettingsFile(epub->getCachePath(), data)) return false;
 
   bookHasCustomReaderSettings = data.hasCustomReaderSettings;
   bookHasRenderModeOverride = data.hasRenderModeOverride;
@@ -2508,6 +2508,37 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   initialBookReaderSettings.hasRenderModeOverride = data.hasRenderModeOverride;
   initialBookReaderSettings.renderMode = data.renderMode;
   initialBookReaderSettings.readerSettings = currentSettings;
+  return true;
+}
+
+// The book's own reader settings become the defaults, and the book follows the defaults again (its render mode, auto
+// page turn, dictionary font and word hold action stay its own).
+bool EpubReaderActivity::promoteBookReaderSettingsToGlobal() {
+  if (!epub || !restoreGlobalReaderSettingsOnExit || bookReaderSettingsSuspendedForGlobalEdit ||
+      !saveCurrentBookReaderSettings()) {
+    return false;
+  }
+  if (section && section->isBuilding()) section->releaseBuildFile();
+  BookReaderSettingsData data = loadBookReaderSettingsFile(epub->getCachePath());
+  if (!data.hasCustomReaderSettings) return false;
+
+  // The saved mask holds the reader's own choices, also in Safe Mode.
+  const ReaderSettingsSnapshot previousGlobals = globalReaderSettingsBeforeBook;
+  applyReaderSettingsOverrides(globalReaderSettingsBeforeBook, data.readerSettings, data.readerSettingsOverrideMask);
+  if (!saveGlobalSettingsPreservingBookOverrides()) {
+    globalReaderSettingsBeforeBook = previousGlobals;
+    return false;
+  }
+
+  // The book's copy goes only once the defaults are on the card; if that fails it stays and this can be tried again.
+  data.readerSettingsOverrideMask = 0;
+  data.hasCustomReaderSettings = false;
+  if (!saveBookReaderSettingsFile(epub->getCachePath(), data)) return false;
+  initialBookReaderSettings.readerSettingsOverrideMask = 0;
+  initialBookReaderSettings.hasCustomReaderSettings = false;
+  captureReaderSettings(initialBookReaderSettings.readerSettings);
+  bookHasCustomReaderSettings = false;
+  return true;
 }
 
 void EpubReaderActivity::saveDictionaryFontForBook(const char* familyName, const uint8_t pointSize) {
@@ -2636,11 +2667,11 @@ void EpubReaderActivity::endGlobalSettingsEdit() {
   }
 }
 
-void EpubReaderActivity::saveReaderOptionsForBook(void* ctx) {
-  if (!ctx) {
-    return;
-  }
-  static_cast<EpubReaderActivity*>(ctx)->saveCurrentBookReaderSettings();
+bool EpubReaderActivity::saveReaderOptionsForBook(void* ctx) {
+  if (!ctx) return false;
+  auto& reader = *static_cast<EpubReaderActivity*>(ctx);
+  reader.saveCurrentBookReaderSettings();
+  return reader.bookHasCustomReaderSettings;
 }
 
 void EpubReaderActivity::saveDictionaryFontForBookReader(void* ctx, const char* familyName, const uint8_t pointSize) {
@@ -3037,7 +3068,7 @@ void EpubReaderActivity::openReaderMenu() {
       saveGlobalSettingsForBookReader, this, beginGlobalSettingsEditForBookReader, this,
       endGlobalSettingsEditForBookReader, this, bookSettings.dictionarySdFontFamilyName,
       bookSettings.dictionaryFontPointSize, bookSettings.hasDictionaryFontOverride, saveDictionaryFontForBookReader,
-      this, touchReaderDrawerState, std::move(buttonPreviewModel));
+      this, touchReaderDrawerState, std::move(buttonPreviewModel), bookHasCustomReaderSettings);
   if (!menuActivity) {
     LOG_ERR("ERS", "Could not allocate reader drawer");
     resumeReadingPaceTimer("reader_menu_oom");
@@ -5078,6 +5109,46 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
           openReaderMenu();
         else
           requestUpdate();
+      });
+      break;
+    }
+    case EpubReaderMenuAction::SET_BOOK_READER_SETTINGS_AS_DEFAULT: {
+      pauseReadingPaceTimer("reader_defaults_confirm");
+      const auto back = [this, returnToReaderMenu] {
+        resumeReadingPaceTimer("reader_defaults_return");
+        if (returnToReaderMenu)
+          openReaderMenu();
+        else
+          requestUpdate();
+      };
+      auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(
+          renderer, mappedInput, confirmationHeading(StrId::STR_SET_BOOK_READER_SETTINGS_AS_DEFAULT),
+          epub ? epub->getTitle() : std::string{}, false, true);
+      if (!confirmation) {
+        LOG_ERR("ERS", "Could not allocate reader defaults confirmation");
+        back();
+        break;
+      }
+      startActivityForResult(std::move(confirmation), [this, back](const ActivityResult& result) {
+        if (result.isCancelled) {
+          back();
+          return;
+        }
+        bool saved = false;
+        {
+          RenderLock lock(*this);
+          saved = promoteBookReaderSettingsToGlobal();
+        }
+        if (!saved) LOG_ERR("ERS", "Could not finish saving the default reader settings");
+        drawToast(renderer,
+                  saved ? tr(STR_SAVED_AS_DEFAULT_READER_SETTINGS) : tr(STR_SAVE_DEFAULT_READER_SETTINGS_FAILED));
+        delay(1000);
+        if (!saved) {
+          back();
+          return;
+        }
+        resumeReadingPaceTimer("reader_defaults_return");
+        requestUpdate();
       });
       break;
     }
