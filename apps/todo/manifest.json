@@ -1,0 +1,8 @@
+{
+  "id": "todo",
+  "name": "To-do & Habits",
+  "version": "1.0.0",
+  "author": "xteink-pokemon-game",
+  "description": "One to-do list with days, which Desk also shows, and habits to tick day by day; both kept as plain text files on the SD card",
+  "entry": "main.lua"
+}

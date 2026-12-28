@@ -567,6 +567,53 @@
       ]
     },
     {
+      "id": "todo",
+      "name": "To-do & Habits",
+      "version": "1.0.0",
+      "author": "xteink-pokemon-game",
+      "description": "One to-do list with days, which Desk also shows, and habits to tick day by day; both kept as plain text files on the SD card",
+      "files": [
+        "manifest.json",
+        "main.lua",
+        "store.lua",
+        "list.lua",
+        "rowtask.lua",
+        "rowhabit.lua",
+        "tasks.lua",
+        "habits.lua",
+        "edit.lua",
+        "edithabit.lua",
+        "safefile.lua",
+        "days.lua",
+        "keyboard.lua",
+        "panel.lua",
+        "icon.raw",
+        "guide.md",
+        "guide.vi.md"
+      ]
+    },
+    {
+      "id": "vocab",
+      "name": "Word Review",
+      "version": "1.0.0",
+      "author": "xteink-pokemon-game",
+      "description": "Flashcards of the words you looked up while reading, asked again just before you would forget them (FSRS-6)",
+      "files": [
+        "manifest.json",
+        "main.lua",
+        "words.lua",
+        "load.lua",
+        "compact.lua",
+        "deck.lua",
+        "ui.lua",
+        "fsrs.lua",
+        "days.lua",
+        "icon.raw",
+        "guide.md",
+        "guide.vi.md"
+      ]
+    },
+    {
       "id": "dial",
       "name": "Mind Dial",
       "version": "1.0.2",
