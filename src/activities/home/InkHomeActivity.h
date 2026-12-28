@@ -82,6 +82,7 @@ class InkHomeActivity final : public Activity {
   bool longPressHandled_ = false;
   InkSidePager sidePager_;  // inkKeys(): a held key's page steps
   bool backSeen_ = false;
+  bool confirmHeld_ = false;  // ignore Confirm until it is let go: its hold opened the book menu, or began elsewhere
   bool thumbsPending_ = true;
   uint32_t enteredAt_ = 0;  // millis() at onEnter: the first render logs how long Today took to start drawing
   uint32_t coversSeen_ = 0;  // cover_worker::made() at the last repaint (X4 Pro, Plus)
@@ -123,6 +124,8 @@ class InkHomeActivity final : public Activity {
   bool isFocused(int target) const;
   void loadWeather();
   void openStats();
+  // The book on the card (or in the middle of the Carousel): its menu, as in the Library.
+  void openBookMenu();
   void drawContinue(int x, int y, int w, int h, int textH) const;
   void drawReading(int x, int y, int w, int h) const;
   // Card contents, drawn inside the card's padding.

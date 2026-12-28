@@ -184,7 +184,7 @@ void KOReaderSyncActivity::returnToSource() {
     activityManager.goToFileBrowser(resume.fileBrowserPath);
   } else if (resume.origin == PendingOverlayOrigin::Library && resume.valid()) {
     activityManager.goToLibrary();
-  } else if (epubPath.empty()) {
+  } else if (epubPath.empty() || resume.returnsToHomeAfterBookSync()) {
     activityManager.goHome();
   } else {
     activityManager.goToReader(epubPath, false, false, true);
@@ -957,9 +957,14 @@ void KOReaderSyncActivity::onExit() {
   }
   Activity::onExit();
 
+  const bool returnToHome = !folderSync && APP_STATE.pendingOverlayResume.returnsToHomeAfterBookSync();
+  if (returnToHome) {
+    APP_STATE.pendingOverlayResume.clear();
+    if (!APP_STATE.saveToFile()) LOG_ERR("KOSync", "Could not clear the return to Home");
+  }
   if (wifiActivated && !folderSync) {
     wifiOff();
-    if (APP_STATE.pendingOverlayResume.returnsToBookList()) {
+    if (returnToHome || APP_STATE.pendingOverlayResume.returnsToBookList()) {
       silentRestart();
     } else {
       silentRestartToReader(true);

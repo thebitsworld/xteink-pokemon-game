@@ -23,19 +23,16 @@
 #include "activities/ActivityManager.h"
 #include "library/LibraryScan.h"
 #include "activities/home/BookActions.h"
-#include "activities/home/FileBrowserActionActivity.h"
+#include "activities/home/BookMenu.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/home/SavedItemsHomeActivity.h"
 #include "activities/library/LibraryActivity.h"
 #include "activities/reader/BookStatsActivity.h"
 #include "activities/reader/GlobalReadingStats.h"
-#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
-#include "sync/BookSyncFile.h"
-#include "sync/SyncPending.h"
 #include "util/CoverCache.h"
 #include "util/CoverWorker.h"
 
@@ -579,115 +576,17 @@ void InkLibraryActivity::openTab(const int tab) {
 
 void InkLibraryActivity::showActions(const int slot) {
   if (slot < 0 || slot >= static_cast<int>(page.size())) return;
-  const RecentBook book = page[slot].book;
-  auto items = BookActions::buildBookActionItems(book.path, page[slot].opened);
-  if (BookActions::canSendNearby(book.path)) items.push_back({FileBrowserAction::SendNearby, StrId::STR_SEND_NEARBY_BOOK});
-  auto menu = makeUniqueNoThrow<FileBrowserActionActivity>(renderer, mappedInput, book.title, std::move(items), false);
-  if (!menu) return;
-  startActivityForResult(std::move(menu), [this, book](const ActivityResult& result) {
-    loadedPageStart = -1;
-    if (result.isCancelled) return;
-    const auto* action = std::get_if<FileBrowserActionResult>(&result.data);
-    if (!action) return;
-    const auto confirm = [this](const std::string& heading, const std::string& title,
-                                std::function<void()> onYes) {
-      auto dialog = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, heading, title);
-      if (!dialog) return;
-      startActivityForResult(std::move(dialog), [this, onYes = std::move(onYes)](const ActivityResult& answer) {
-        if (!answer.isCancelled) onYes();
-        loadReading();
-        invalidateFilters();
-        requestUpdate();
-      });
-    };
-    if (static_cast<FileBrowserAction>(action->action) == FileBrowserAction::ComicConvertStart) {
-      BookActions::chooseComicConversionOptions(*this, renderer, mappedInput, book.path, book.title,
-                                                [this](const char* message) {
-                                                  if (message) {
-                                                    {
-                                                      RenderLock lock(*this);
-                                                      BookActions::drawToast(renderer, message);
-                                                    }
-                                                    delay(1000);
-                                                  }
-                                                  requestUpdate();
-                                                });
-      return;
-    }
-    const char* comicMessage = nullptr;
-    if (BookActions::runComicConversionAction(static_cast<FileBrowserAction>(action->action), book.path,
-                                              comicMessage)) {
-      {
-        RenderLock lock(*this);
-        BookActions::drawToast(renderer, comicMessage);
-      }
-      delay(1000);
-      requestUpdate();
-      return;
-    }
-    switch (static_cast<FileBrowserAction>(action->action)) {
-      case FileBrowserAction::ToggleCompleted: {
-        bool completed = false;
-        BookActions::toggleBookCompleted(book.path, book.title, completed);
-        loadReading();
-        invalidateFilters();
-        return;
-      }
-      case FileBrowserAction::ToggleBookStatsTracking: {
-        bool enabled = false;
-        BookActions::toggleBookStatsTracking(book.path, enabled);
-        return;
-      }
-      case FileBrowserAction::ReadingStats: {
-        auto stats = BookActions::createReadingStatsActivity(renderer, mappedInput, book.path, book.title);
-        if (stats) startActivityForResult(std::move(stats), [this](const ActivityResult&) { requestUpdate(); });
-        return;
-      }
-      case FileBrowserAction::SyncProgress: {
-        PendingOverlayResume resume;
-        resume.origin = PendingOverlayOrigin::Library;
-        BookActions::syncProgress(renderer, mappedInput, book.path, std::move(resume));
-        return;
-      }
-      case FileBrowserAction::DeleteCache:
-        confirm(BookActions::confirmationHeading(StrId::STR_DELETE_CACHE), book.title,
-                [book] { BookActions::clearBookCache(book.path); });
-        return;
-      case FileBrowserAction::DeleteStats:
-        confirm(BookActions::confirmationHeading(StrId::STR_DELETE_BOOK_STATS), book.title,
-                [book] { BookActions::deleteBookStats(book.path); });
-        return;
-      case FileBrowserAction::ResetReaderSettings:
-        confirm(BookActions::confirmationHeading(StrId::STR_RESET_BOOK_READER_SETTINGS), book.title,
-                [book] { BookActions::resetBookReaderSettings(book.path); });
-        return;
-      case FileBrowserAction::RemoveFromRecents:
-        confirm(std::string(tr(STR_REMOVE_FROM_RECENTS_ACTION)) + "?", book.title,
-                [book] { RECENT_BOOKS.removeByPath(book.path); });
-        return;
-      case FileBrowserAction::Delete:
-        confirm(tr(STR_DELETE_ITEM_CONFIRM), book.title, [this, book] {
-          BookActions::clearFileMetadata(book.path);
-          if (!Storage.remove(book.path.c_str())) {
-            LOG_ERR("LIB", "Failed to delete file: %s", book.path.c_str());
-            return;
-          }
-          SyncPending::removePath(book.path);
-          BookSyncFile::onDeleted(book.path);
-          RECENT_BOOKS.removeByPath(book.path);
-          library_scan::bookRemoved(book.path);  // its row leaves the index without a scan
-          loadReading();
-          requestUpdate();
-        });
-        return;
-      case FileBrowserAction::SendNearby:
-        activityManager.goToNearbyBookSend(book.path, false);
-        return;
-      default:
-        // Rarer actions (render mode, bookmarks, ...) stay in the full Library screen.
-        return;
-    }
-  });
+  const RecentBook& book = page[slot].book;
+  book_menu::open(*this, renderer, mappedInput, book.path, book.title, page[slot].opened,
+                  PendingOverlayOrigin::Library, [this](const bool changed) {
+                    loadedPageStart = -1;
+                    confirmHeld = false;  // the menu saw the release
+                    if (changed) {
+                      loadReading();
+                      invalidateFilters();
+                    }
+                    requestUpdate();
+                  });
 }
 
 void InkLibraryActivity::loop() {

@@ -24,6 +24,7 @@
 #include "../reader/DailyReadingStats.h"
 #include "../reader/GlobalReadingStats.h"
 #include "../reader/ReadingStatsUtils.h"
+#include "BookMenu.h"
 #include "CrossPointSettings.h"
 #include "FeatureToggles.h"
 #include "MappedInputManager.h"
@@ -66,6 +67,10 @@
 #endif
 #endif
 
+namespace {
+constexpr unsigned long HOLD_MS = 600;  // Confirm held this long opens the book menu, as in the Library
+}  // namespace
+
 InkHomeActivity::InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                  HalDisplay::RefreshMode firstRefresh)
     : Activity("Home", renderer, mappedInput), firstRefresh_(firstRefresh) {}
@@ -74,6 +79,8 @@ void InkHomeActivity::onEnter() {
   Activity::onEnter();
   enteredAt_ = millis();
   longPressHandled_ = inkTabKeyStillHeld(mappedInput);
+  // Confirm held on the screen before (a hold in the reader that goes Home) is not a hold here.
+  confirmHeld_ = mappedInput.isPressed(MappedInputManager::Button::Confirm);
   pendingTab_ = takeInkPendingTab();
   carousel_ = SETTINGS.homeStyle == 1;
   line_ = {};  // laid out again on the first render (the note or the settings may have changed)
@@ -280,6 +287,20 @@ void InkHomeActivity::openStats() {
   if (stats) startActivityForResult(std::move(stats), [this](const ActivityResult&) { requestUpdate(); });
 }
 
+void InkHomeActivity::openBookMenu() {
+  if (books_.empty()) return;
+  const RecentBook& book = books_[carousel_ ? carouselIndex_ : 0].book;
+  book_menu::open(*this, renderer, mappedInput, book.path, book.title.empty() ? book.path : book.title, true,
+                  PendingOverlayOrigin::Home, [this](const bool changed) {
+                    if (changed) {
+                      loadData();
+                      buildTargets();
+                      thumbsPending_ = true;
+                    }
+                    requestUpdate();
+                  });
+}
+
 bool InkHomeActivity::isFocused(int target) const {
   return !inkTheme(renderer).touch && focus_ < static_cast<int>(targets_.size()) && targets_[focus_] == target;
 }
@@ -404,6 +425,21 @@ void InkHomeActivity::loop() {
     if (id != static_cast<int>(InkTab::Today)) openTab(static_cast<InkTab>(id));
     return;
   }
+  int heldX = 0, heldY = 0;
+  if (mappedInput.wasScreenLongPress(heldX, heldY)) {
+    // A held book opens its menu; anywhere else a hold does what a tap does.
+    const auto& touch = TouchRegistry::getInstance();
+    if (touch.hitTest(heldX, heldY, TouchRegistry::Tab, id)) {
+      if (id != static_cast<int>(InkTab::Today)) openTab(static_cast<InkTab>(id));
+    } else if (touch.hitTest(heldX, heldY, TouchRegistry::Item, id)) {
+      if (id == CONTINUE && !books_.empty()) {
+        openBookMenu();
+      } else {
+        activate(id);
+      }
+    }
+    return;
+  }
   if (mappedInput.wasItemTapped(id)) {
     activate(id);
     return;
@@ -430,6 +466,19 @@ void InkHomeActivity::loop() {
     } else {
       moveFocus(step);
     }
+    return;
+  }
+  // Holding Confirm on the book opens its menu; the release after it does nothing.
+  if (confirmHeld_) {
+    if (mappedInput.isPressed(Button::Confirm)) return;
+    confirmHeld_ = false;
+    mappedInput.wasReleased(Button::Confirm);  // asked once: a second call would get past a suppressed release
+    return;
+  }
+  if (mappedInput.isPressed(Button::Confirm) && mappedInput.getHeldTime() >= HOLD_MS && !books_.empty() &&
+      focus_ < static_cast<int>(targets_.size()) && targets_[focus_] == CONTINUE) {
+    confirmHeld_ = true;
+    openBookMenu();
     return;
   }
   if (mappedInput.wasReleased(Button::Confirm) && focus_ < static_cast<int>(targets_.size())) {
