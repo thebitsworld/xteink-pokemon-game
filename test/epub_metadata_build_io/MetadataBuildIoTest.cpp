@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "../../lib/Utf8/Utf8.h"
+
 constexpr size_t MAX_BUILD_ENTRY_STRING_BYTES = 16 * 1024;
 constexpr char bookBinFile[] = "/book.bin";
 

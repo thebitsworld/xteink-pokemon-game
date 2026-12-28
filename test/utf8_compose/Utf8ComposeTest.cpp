@@ -189,3 +189,12 @@ TEST(Utf8LookupWord, TrimsUnicodePunctuationWithoutDamagingWords) {
 TEST(Utf8LookupWord, ComposesRetainedCombiningMarks) {
   EXPECT_EQ(utf8CleanLookupWord("(cafe" + kCombAcute + ")"), "caf\xC3\xA9");
 }
+
+TEST(Utf8StripSoftHyphens, RemovesEveryOneAndNothingElse) {
+  std::string title = "\xC2\xAD" "Ge\xC2\xAD\xC2\xADschich\xC2\xADte \xC2\xAE \xC4\x83\xC2\xAD";
+  utf8StripSoftHyphens(title);
+  EXPECT_EQ(title, "Geschichte \xC2\xAE \xC4\x83");
+  std::string plain = "Ch\xC6\xB0\xC6\xA1ng 1";
+  utf8StripSoftHyphens(plain);
+  EXPECT_EQ(plain, "Ch\xC6\xB0\xC6\xA1ng 1");
+}

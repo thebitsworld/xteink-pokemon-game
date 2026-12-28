@@ -145,6 +145,11 @@ inline char* utf8AppendCodepoint(char* output, const uint32_t codepoint) {
   return output;
 }
 
+// Removes soft hyphens (U+00AD): titles are drawn in one piece, where they would show or count as letters.
+inline void utf8StripSoftHyphens(std::string& text) {
+  for (size_t at = text.find("\xC2\xAD"); at != std::string::npos; at = text.find("\xC2\xAD", at)) text.erase(at, 2);
+}
+
 // Returns true for Unicode combining diacritical marks that should not advance the cursor.
 inline bool utf8IsCombiningMark(const uint32_t cp) {
   return (cp >= 0x0300 && cp <= 0x036F)      // Combining Diacritical Marks

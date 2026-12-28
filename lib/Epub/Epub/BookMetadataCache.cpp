@@ -986,6 +986,7 @@ BookMetadataCache::TocEntry BookMetadataCache::getTocEntry(const int index) {
     invalidateReadCache(!ioFailure);
     return {};
   }
+  utf8StripSoftHyphens(entry.title);  // on reading, so books indexed before need no new index
   return entry;
 }
 
