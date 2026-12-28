@@ -801,7 +801,8 @@ void centered(const GfxRenderer& renderer, const int font, const int y, const ch
     char first[64];
     snprintf(first, sizeof(first), "%.*s", static_cast<int>(newline - text), text);
     centered(renderer, font, y, first, style);
-    centered(renderer, font, y + 28, newline + 1, style);
+    // 28 px on the X3/X4; the Plus's bold line is taller and the two lines ran into each other.
+    centered(renderer, font, y + std::max(28, renderer.getLineHeight(font)), newline + 1, style);
     return;
   }
   // Word-wrap instead of running off both edges of the screen: prompts like
@@ -4363,8 +4364,10 @@ void PokemonActivity::renderFocused() {
                                                              : tr(STR_POKEMON_RESET_CONFIRM);
     centered(renderer, UI_12_FONT_ID, contentTop + 18, prompt, EpdFontFamily::BOLD);
     if (screen_ == Screen::NicknameQuestion) {
+      // Under the prompt's two lines (taller than the 82 px on the Plus).
+      const int artY = contentTop + std::max(82, 18 + 2 * renderer.getLineHeight(UI_12_FONT_ID) + 4);
       pokemon::drawPokemonSpeciesArt(renderer, nicknamePrompt_.speciesId, true,
-                                     Rect{(renderer.getScreenWidth() - heroW()) / 2, contentTop + 82, heroW(), heroH()});
+                                     Rect{(renderer.getScreenWidth() - heroW()) / 2, artY, heroW(), heroH()});
     }
     return;
   }
@@ -4433,8 +4436,7 @@ void PokemonActivity::renderFocused() {
       const int barX = textX + renderer.getTextWidth(UI_10_FONT_ID, tr(STR_POKEMON_STAT_HP), EpdFontFamily::BOLD) + 8;
       const int barRight = valueRight - hpTextW - 10;
       const int barH = A(10);
-      // Centred on the text line on the Plus; 2 px down on the X3/X4 as before.
-      const int barY = plus ? y + (renderer.getLineHeight(UI_10_FONT_ID) - barH) / 2 : y + 2;
+      const int barY = y + (renderer.getLineHeight(UI_10_FONT_ID) - barH) / 2;  // on the text's centre
       if (barRight > barX) {
         renderer.drawRect(barX, barY, barRight - barX, barH, true);
         const int filled = maxHp == 0 ? 0 : (barRight - barX - 2) * std::min<uint16_t>(entry.currentHp, maxHp) / maxHp;
@@ -4720,7 +4722,11 @@ void PokemonActivity::drawGridButton(const Rect& cell, bool selected, const char
   } else {
     renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, t.border, t.radius, true);
   }
-  const ink::Font f{t.body.id, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+  // A long label ("Thẻ huấn luyện viên") takes the smaller face, in both states so it does not change size with the
+  // cursor.
+  const bool fits =
+      ink::textWidth(renderer, ink::Font{t.body.id, EpdFontFamily::BOLD}, label) <= cell.width - t.pad;
+  const ink::Font f{fits ? t.body.id : t.secondary.id, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
   ink::textCentred(renderer, f, cell.x + t.pad / 2, cell.width - t.pad, cell.y + cell.height / 2, label, !selected);
 }
 
@@ -4865,7 +4871,7 @@ void PokemonActivity::renderMenuPityBars() {
     const int textY = y + std::max(0, (rowHeight - lineHeight) / 2);
     renderer.drawText(UI_10_FONT_ID, labelX, textY, row.label);
 
-    const int barY = y + std::max(0, (rowHeight - barHeight) / 2);
+    const int barY = textY + (lineHeight - barHeight) / 2;  // on the text's centre
     renderer.drawRect(trackX, barY, barWidth, barHeight, true);
     const uint8_t misses = std::min(row.misses, row.threshold);
     const int filled = row.threshold == 0 ? 0 : (barWidth - 2) * misses / row.threshold;
@@ -5445,7 +5451,12 @@ void PokemonActivity::renderBattleHud() {
   const int panelHeight = compact ? std::max(40, compactRowHeight - dotRowHeight) : A(92);
   constexpr int spriteGapMin = 16;
   constexpr int messageGap = 12;
-  const int messageHeight = compact ? std::max(36, available - compactRowHeight - messageGap) : A(160);
+  // The classic message box gives way to the two zones: on the X3 (header, key hints and a five-command menu) its full
+  // height ran over the player's HP box. Never under the 70 px classicMinRequired counts on.
+  const int classicMessageRoom =
+      available - 2 * std::max(spriteH, dotRowHeight + panelHeight) - spriteGapMin - messageGap;
+  const int messageHeight = compact ? std::max(36, available - compactRowHeight - messageGap)
+                                    : std::clamp(classicMessageRoom, 70, A(160));
   const int barHeight = compact ? 10 : A(12);
   const int pad = compact ? 8 : A(8);  // text inset inside an HP panel
 
@@ -5478,7 +5489,7 @@ void PokemonActivity::renderBattleHud() {
     // The HP row's text is centred on the bar (the label and numbers are taller than the bar).
     const int textH = renderer.getLineHeight(UI_10_FONT_ID);
     const int rowY = nameRowBottom + std::max(0, (panelY + panelHeight - pad - nameRowBottom - barHeight) / 2);
-    const int hpTextY = big ? rowY + (barHeight - textH) / 2 : rowY - 1;
+    const int hpTextY = compact ? rowY - 1 : rowY + (barHeight - textH) / 2;
     const char* hpLabel = tr(STR_POKEMON_STAT_HP);
     renderer.drawText(UI_10_FONT_ID, panelX + pad, hpTextY, hpLabel, true, EpdFontFamily::BOLD);
     const int barX = panelX + pad + renderer.getTextWidth(UI_10_FONT_ID, hpLabel, EpdFontFamily::BOLD) + 6;

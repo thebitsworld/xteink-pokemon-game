@@ -351,10 +351,15 @@ void statusBar(const GfxRenderer& r, const Theme& t, const char* left, const cha
   if (right) text(r, t.caption, r.getScreenWidth() - t.margin - textWidth(r, t.caption, right), y, right);
 }
 
-// A title wider than its room drops to the card-title size, then is cut with an ellipsis (never past the edge).
+Font titleFont(const GfxRenderer& r, const Theme& t, const char* title, const int room) {
+  if (textWidth(r, t.title, title) <= room) return t.title;
+  if (textWidth(r, t.cardTitle, title) <= room) return t.cardTitle;
+  return Font{t.body.id, t.title.style};
+}
+
+// A title wider than its room steps down (titleFont), then is cut with an ellipsis (never past the edge).
 static void fittedTitle(const GfxRenderer& r, const Theme& t, int x, int cy, const char* title, int room) {
-  Font f = t.title;
-  if (textWidth(r, f, title) > room) f = t.cardTitle;
+  const Font f = titleFont(r, t, title, room);
   textFit(r, f, x, textTopForCentre(r, f, cy), title, room, true);
 }
 
