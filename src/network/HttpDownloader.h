@@ -115,6 +115,8 @@ class HttpDownloader {
     size_t expectedBytes = 0;
     // Number of redirects after the initial request; zero prohibits redirects.
     uint8_t maxRedirects = 4;
+    // ESP_HTTP: how long connecting and the response headers may each take. Zero keeps the default (60 s).
+    uint32_t connectTimeoutMs = 0;
     // Optional fixed endpoint policy. Checked before contacting the initial
     // URL and every redirect target, with an absolute URL. This is a routing
     // restriction, not TLS authentication (WOLFSSL currently uses insecure TLS).

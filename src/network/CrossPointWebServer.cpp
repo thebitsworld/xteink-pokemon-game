@@ -2176,7 +2176,8 @@ void CrossPointWebServer::handleGetSettings() const {
         // Passwords are write-only in the web UI. Returning the KOReader
         // value can expose credentials and, for legacy invalid data, emit
         // binary bytes that make the whole JSON response unparsable.
-        if (strcmp(s.key, "koPassword") == 0) {
+        // The calendar address (deskCalendarUrl) is a secret of the same kind.
+        if (strcmp(s.key, "koPassword") == 0 || s.obfuscated) {
           doc["value"] = "";
         } else if (s.stringGetter) {
           doc["value"] = s.stringGetter();

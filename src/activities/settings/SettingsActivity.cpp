@@ -35,6 +35,9 @@
 #include "activities/desk/RemindersActivity.h"
 #endif
 #include "PlusHeadsetActivity.h"
+#if CROSSINK_DESK
+#include "activities/desk/DeskAgendaService.h"
+#endif
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
@@ -1151,6 +1154,10 @@ void SettingsActivity::openStringEditor(const SettingInfo& setting) {
   } else if (setting.stringMaxLen > 0) {
     initialText = reinterpret_cast<const char*>(&SETTINGS) + setting.stringOffset;
   }
+#if CROSSINK_DESK
+  // A private calendar's address is as good as a password: it is typed anew, not shown.
+  if (setting.nameId == StrId::STR_DESK_CALENDAR_ADDRESS) initialText.clear();
+#endif
   if (setting.nameId == StrId::STR_DEVICE_NAME && initialText.empty()) {
     initialText = SETTINGS.getEffectiveDeviceName();
   }
@@ -2072,6 +2079,7 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
       // Empty Desk fields mean "automatic": say so instead of an empty value.
       if (text[0] == '\0' && setting.nameId == StrId::STR_DESK_CITY) return tr(STR_DESK_CITY_AUTO);
       if (text[0] == '\0' && setting.nameId == StrId::STR_DESK_PC_ADDRESS) return tr(STR_DESK_PC_AUTO);
+      if (setting.nameId == StrId::STR_DESK_CALENDAR_ADDRESS) return deskagenda::addressText();
 #endif
       return text;
     }
