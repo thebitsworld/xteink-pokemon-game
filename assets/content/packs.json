@@ -1,0 +1,62 @@
+{
+  "dictionaries": [
+    {
+      "id": "Wiktionary-Viet-Viet",
+      "folder": "vi-vi",
+      "name": "Việt - Việt (Wiktionary)",
+      "license": "CC BY-SA 4.0",
+      "source": "vi.wiktionary.org"
+    },
+    {
+      "id": "Wiktionary-Anh-Viet",
+      "folder": "en-vi",
+      "name": "Anh - Việt (Wiktionary)",
+      "license": "CC BY-SA 4.0",
+      "source": "vi.wiktionary.org"
+    }
+  ],
+  "voices": [
+    {
+      "id": "vi-en-s",
+      "name": "Tiếng Việt + English (S)",
+      "license": "Apache-2.0, BSD-2",
+      "source": "vtts, cmudict",
+      "files": ["vtts-vien-nuen-s-v0.13.q8.vtts", "lex_en.bin", "LICENSE-vtts.txt", "NOTICE-vtts.txt", "cmudict.txt"]
+    },
+    {
+      "id": "vi-en-m",
+      "name": "Tiếng Việt + English (M)",
+      "license": "Apache-2.0, BSD-2",
+      "source": "vtts, cmudict",
+      "files": ["vtts-vien-nuen-m-v0.13.q8.vtts", "lex_en.bin", "LICENSE-vtts.txt", "NOTICE-vtts.txt", "cmudict.txt"]
+    },
+    {
+      "id": "vi-s",
+      "name": "Tiếng Việt (S)",
+      "license": "Apache-2.0",
+      "source": "vtts",
+      "files": ["vtts-vien-nu10-s-v0.11.q8.vtts", "LICENSE-vtts.txt", "NOTICE-vtts.txt"]
+    },
+    {
+      "id": "vi-m",
+      "name": "Tiếng Việt (M)",
+      "license": "Apache-2.0",
+      "source": "vtts",
+      "files": ["vtts-vien-nu10-m-v0.11.q8.vtts", "LICENSE-vtts.txt", "NOTICE-vtts.txt"]
+    },
+    {
+      "id": "en-s",
+      "name": "English (S)",
+      "license": "Apache-2.0, BSD-2",
+      "source": "vtts, cmudict",
+      "files": ["vtts-en-nuen-s-v0.11.q8.vtts", "lex_en.bin", "LICENSE-vtts.txt", "NOTICE-vtts.txt", "cmudict.txt"]
+    },
+    {
+      "id": "en-m",
+      "name": "English (M)",
+      "license": "Apache-2.0, BSD-2",
+      "source": "vtts, cmudict",
+      "files": ["vtts-en-nuen-m-v0.11.q8.vtts", "lex_en.bin", "LICENSE-vtts.txt", "NOTICE-vtts.txt", "cmudict.txt"]
+    }
+  ]
+}

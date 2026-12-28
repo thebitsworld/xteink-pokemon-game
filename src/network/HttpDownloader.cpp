@@ -875,6 +875,7 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
   sink.cancelFlag = cancelFlag;
   sink.shouldCancel = std::move(options.shouldCancel);
   sink.resumeOffset = resumeOffset;
+  sink.diagnostics = options.diagnostics;
 
   if (options.useServerFilename) {
     sink.prepareDestination = [&](std::string_view disposition) {

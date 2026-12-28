@@ -892,7 +892,7 @@ inline void addSettingByKey(std::vector<SettingInfo>& target, const std::vector<
 
 inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> readerSettings;
-  readerSettings.reserve(12);
+  readerSettings.reserve(13);
   readerSettings.push_back(SettingInfo::Submenu(StrId::STR_READER_FONT_OPTIONS, SettingAction::ReaderFontOptions));
   readerSettings.push_back(SettingInfo::Submenu(StrId::STR_READER_PAGE_LAYOUT, SettingAction::ReaderPageLayout));
   readerSettings.push_back(SettingInfo::Action(StrId::STR_STATUS_BARS, SettingAction::CustomiseStatusBar));
@@ -905,6 +905,7 @@ inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<
   addSettingByKey(readerSettings, allSettings, "plusPageAnimation");
 #endif
   addSettingByName(readerSettings, allSettings, StrId::STR_DICTIONARY);
+  readerSettings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_DICTIONARIES, SettingAction::DownloadDictionaries));
   addSettingByKey(readerSettings, allSettings, "saveVocabulary");
   addSettingByName(readerSettings, allSettings, StrId::STR_INDEXING_METHOD);
   return readerSettings;
@@ -917,6 +918,7 @@ inline std::vector<SettingInfo> buildBookReaderSettingsParentList(const std::vec
                      [](const SettingInfo& setting) {
                        // A reader-wide choice, not one of the book's own settings.
                        return setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
+                              setting.nameId == StrId::STR_DOWNLOAD_DICTIONARIES ||
                               setting.nameId == StrId::STR_SAVE_VOCABULARY;
                      }),
       settings.end());
@@ -1320,7 +1322,7 @@ inline std::vector<SettingInfo> buildConnectionsSettingsList(const std::vector<S
 // plugins.
 inline std::vector<SettingInfo> buildAppsSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(10);
+  settings.reserve(13);
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_SYSTEM_FEATURES));
 #if defined(CROSSINK_ENABLE_POKEMON)
   addSettingByName(settings, allSettings, StrId::STR_POKEMON);
@@ -1346,6 +1348,7 @@ inline std::vector<SettingInfo> buildAppsSettingsList(const std::vector<SettingI
 #endif
 #if CROSSINK_TTS
   settings.push_back(SettingInfo::Action(StrId::STR_TTS_SETTINGS, SettingAction::ReadAloudSettings));
+  settings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_VOICES, SettingAction::DownloadVoices));
 #endif
   settings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
   return settings;
