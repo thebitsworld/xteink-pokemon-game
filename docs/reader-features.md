@@ -132,6 +132,14 @@ hide it for a moment (see [Controls](./controls.md#tap-to-hide-status-bar)).
 Dark Mode reverses the display colors so text is shown light on dark in the
 reader and menus. Turn it on from **Settings > Display > Dark Mode**.
 
+**Dark Mode Schedule**, the row below it, switches Dark Mode on and off by itself
+every day: at 10 PM and 7 AM until you change **Dark Mode on at** and **Dark Mode
+off at**. Turning Dark Mode on or off yourself holds until the next of the two
+times. A switch time that passes while the reader sleeps is caught up when it
+wakes; the Desk screen and a computer using the card (USB Drive) keep their
+colors until you leave them. The schedule needs a clock that has been set: the
+row is grayed out until then, and on a reader without a clock.
+
 Pictures in EPUB books keep their own light and dark. On the X4 Pro they also
 keep their gray shades when [**Images**](#images-and-grayscale) is **Display**;
 on the other readers they are drawn in black and white dots in Dark Mode. The

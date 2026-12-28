@@ -436,6 +436,8 @@ Every reader shows a setting the same way, by the kind of choice it is:
 
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
+- **Dark Mode Schedule** (off by default): Turn Dark Mode on and off by itself every day, at **Dark Mode on at** and **Dark Mode off at** (10 PM and 7 AM to start with). Switching Dark Mode yourself holds until the next of these times. Needs a reader with a clock that has been set; see [Dark Reader Mode](./reader-features.md#dark-reader-mode).
+
 - The menus have one look on every device (the Inkdex UI, sized for each screen), so CrossInk's **UI Theme**, its **UI Scale** (see **UI text size** above), menu **Status Bar** and **Swap Library/File Browser** settings are gone. The time and battery show at the top of every menu.
 
 - **Sunlight Fading Fix** (button devices): A software fix for white X4 models that may fade in direct sunlight. "OFF" (default) or "ON".
