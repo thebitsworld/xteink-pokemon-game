@@ -4,6 +4,16 @@
 
 - **Read aloud with the screen off** (Metalio Plus): pressing Power to sleep while a book is read aloud turns off only
   the light and the page; the voice goes on. Power again returns to the page at the sentence being read.
+- **Dark Mode Schedule** (Settings > Display, off by default): Dark Mode turns on and off by itself at two times you
+  choose. A change made by hand holds until the next of them. Needs a reader with a clock.
+- **UI font** (Settings > Display; X4 Pro, X4 Classic and Metalio Plus): show the menus in a font from the SD card.
+- **Five clock faces for Desk** (Desk Settings > Clock Face): large digits as before, a dial with hands, flip cards,
+  segment digits and a calendar sheet.
+- **Set as Default Reader Settings** (reader menu > Settings): use this book's reader settings for every book without its
+  own.
+- **Hold the book on Today**, or hold Confirm on it, to open its menu.
+- **Words per minute** for EPUB books: an item for the status bar and a figure in the book's stats.
+- **No Hyphenation in Headings** (Settings > Reader > Page Layout, off by default).
 
 ### Changed
 
@@ -34,6 +44,11 @@
 - A chapter that cannot be prepared to its end (a full card, for example) no longer makes the page redraw without end.
 - **Wi-Fi gives its memory back** when it is switched off, so a reader used online for long keeps more free memory.
 - **The Library opens faster after reading**: only the book you just read is looked up on the card again.
+- **Long page titles** get smaller before they are cut, and several Pokémon screens no longer have overlapping bars, boxes
+  and text or cut button labels.
+- **Reading Stats on touch readers**: the line under the title no longer runs through the name of the book.
+- **EPUB Render Mode** in the Library's book menu works; before, choosing it did nothing.
+- Soft hyphens no longer show in chapter lists, and a line of a TXT file is no longer cut short at a control character.
 - Enlarged JPEG pictures no longer read outside the picture at their edges, and a crash report is no longer lost when a
   new one cannot be written.
 
