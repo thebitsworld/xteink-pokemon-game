@@ -863,6 +863,65 @@ void SettingsActivity::openFilenameFontPicker() {
 #endif
 }
 
+#if CROSSINK_SCALABLE_FONTS
+void SettingsActivity::openUiFontPicker() {
+  RenderLock lock(*this);
+  optionPopup.clear();
+  uiFontSystem.listFamilies(uiFontNames);
+  uiFontNames.insert(uiFontNames.begin(), {tr(STR_DEFAULT_VALUE), true});
+  int selected = 0;
+  for (size_t i = 1; i < uiFontNames.size(); ++i) {
+    if (uiFontNames[i].name == SETTINGS.uiFontFamily) selected = static_cast<int>(i);
+  }
+  optionPopup.showBorrowed(
+      StrId::STR_UI_FONT,
+      OptionLabels(&uiFontNames, uiFontNames.size(),
+                   [](const void* owner, size_t i) {
+                     return (*static_cast<const std::vector<UiFontSystem::Family>*>(owner))[i].name.c_str();
+                   }),
+      selected,
+      [this](int index) {
+        if (index < 0 || static_cast<size_t>(index) >= uiFontNames.size()) return;
+        std::snprintf(pendingUiFont, sizeof(pendingUiFont), "%s", index ? uiFontNames[index].name.c_str() : "");
+        uiFontSelectionPending = true;
+      },
+      OptionPopup::Note("", tr(STR_UI_FONT_HINT)));
+  std::vector<OptionPopup::Note> notes;
+  notes.reserve(uiFontNames.size());
+  for (const auto& family : uiFontNames) {
+    notes.emplace_back(family.usable ? "" : tr(STR_UI_FONT_NO_SIZE), family.usable ? tr(STR_UI_FONT_HINT) : "");
+  }
+  optionPopup.setOptionNotes(std::move(notes));
+  requestUpdate();
+}
+
+void SettingsActivity::applyUiFontSelection() {
+  RenderLock lock(*this);
+  char previous[sizeof(SETTINGS.uiFontFamily)];
+  std::strcpy(previous, SETTINGS.uiFontFamily);
+  if (pendingUiFont[0]) GUI.drawPopup(renderer, tr(STR_LOADING), true);
+  auto error = uiFontSystem.select(renderer, pendingUiFont);
+  StrId message = error == UiFontSystem::Error::Size     ? StrId::STR_UI_FONT_NO_SIZE
+                  : error == UiFontSystem::Error::Memory ? StrId::STR_UI_FONT_MEMORY_ERROR
+                  : error == UiFontSystem::Error::Save   ? StrId::STR_UI_FONT_SAVE_ERROR
+                                                         : StrId::STR_FONT_DATA_UNREADABLE;
+  if (error == UiFontSystem::Error::None) {
+    std::strcpy(SETTINGS.uiFontFamily, pendingUiFont);
+    if (!SETTINGS.saveToFile()) {
+      message = StrId::STR_UI_FONT_SAVE_ERROR;
+      error = UiFontSystem::Error::Read;
+      std::strcpy(SETTINGS.uiFontFamily, previous);
+      uiFontSystem.select(renderer, previous);
+    }
+  }
+  if (error != UiFontSystem::Error::None) {
+    optionPopup.show(
+        StrId::STR_UI_FONT, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); }, OptionPopup::Note(I18N.get(message), ""));
+  }
+  requestUpdate();
+}
+#endif
+
 void SettingsActivity::openLanguagePicker() {
   RenderLock lock(*this);
   optionPopup.clear();
@@ -1211,6 +1270,11 @@ void SettingsActivity::finishToParent() {
 
 void SettingsActivity::loop() {
 #if CROSSINK_SCALABLE_FONTS
+  if (uiFontSelectionPending) {
+    uiFontSelectionPending = false;
+    applyUiFontSelection();
+    return;
+  }
   if (filenameFontSelectionPending) {
     filenameFontSelectionPending = false;
     RenderLock lock(*this);
@@ -1748,6 +1812,11 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::FilenameFallbackFont:
         openFilenameFontPicker();
         break;
+      case SettingAction::UiFont:
+#if CROSSINK_SCALABLE_FONTS
+        openUiFontPicker();
+#endif
+        break;
       case SettingAction::ManageHyphenation:
         if (auto manager = makeUniqueNoThrow<HyphenationManagerActivity>(renderer, mappedInput)) {
           startActivityForResult(std::move(manager), [](const ActivityResult&) {});
@@ -1959,6 +2028,14 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (setting.type == SettingType::ACTION && setting.action == SettingAction::FilenameFallbackFont) {
     return SETTINGS.filenameFallbackFont[0] ? SETTINGS.filenameFallbackFont : tr(STR_NONE_OPT);
   }
+#if CROSSINK_SCALABLE_FONTS
+  if (setting.type == SettingType::ACTION && setting.action == SettingAction::UiFont) {
+    if (!SETTINGS.uiFontFamily[0]) return tr(STR_DEFAULT_VALUE);
+    if (uiFontSystem.active()) return SETTINGS.uiFontFamily;
+    // Chosen, but its prepared copy is not on this card: the menus are in the built-in font.
+    return std::string(SETTINGS.uiFontFamily) + " · " + tr(STR_UI_FONT_CHOOSE_AGAIN);
+  }
+#endif
   if (setting.type == SettingType::ACTION && setting.action == SettingAction::Language) {
     return I18N.getName();
   }

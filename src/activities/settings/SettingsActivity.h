@@ -12,6 +12,7 @@
 
 #include "CrossPointSettings.h"
 #include "FilenameFontSystem.h"
+#include "UiFontSystem.h"
 #include "activities/Activity.h"
 #include "components/InkTheme.h"
 #include "components/MenuNavigationNote.h"
@@ -60,6 +61,7 @@ enum class SettingAction {
   DownloadLanguages,
   ManageHyphenation,
   FilenameFallbackFont,
+  UiFont,
   KeyboardLayouts,
   DownloadFonts,
   TtfRendering,
@@ -345,6 +347,9 @@ class SettingsActivity final : public Activity {
 #if CROSSINK_SCALABLE_FONTS
   std::vector<FilenameFontSystem::Family> filenameFontNames;
   char pendingFilenameFont[64] = {};
+  std::vector<UiFontSystem::Family> uiFontNames;
+  char pendingUiFont[64] = {};
+  bool uiFontSelectionPending = false;
   bool filenameFontSelectionPending = false;
 #endif
   MenuNavigationNote menuNavigationNote;
@@ -386,6 +391,10 @@ class SettingsActivity final : public Activity {
   void startLanguageDownload();
   int languageSourceIndex(const char* code) const;
   void openFilenameFontPicker();
+#if CROSSINK_SCALABLE_FONTS
+  void openUiFontPicker();
+  void applyUiFontSelection();
+#endif
   void applyLanguage(const I18n::Option& selected);
   void openIdleTimeThresholdPicker();
   void toggleCurrentSetting();

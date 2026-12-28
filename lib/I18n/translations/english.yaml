@@ -2957,3 +2957,7 @@ STR_VQ_SAVE_NOT_RECEIVED: "Vạn Quyển is switched off here, so its save is no
 STR_NEARBY_SYNC_START_COPY_GAMES: "Sync (keep the saves here too)"
 STR_NEARBY_SYNC_START_MOVE_GAMES: "Sync and move the game saves"
 STR_WHOLE_HEADINGS: "No Hyphenation in Headings"
+STR_UI_FONT: "UI font"
+STR_UI_FONT_HINT: "Menus only. Fonts: /.fonts"
+STR_UI_FONT_NO_SIZE: "No size of this font fits the menus."
+STR_UI_FONT_CHOOSE_AGAIN: "choose again"

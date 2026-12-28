@@ -11,6 +11,7 @@
 #include "AppCapabilities.h"
 #include "DeviceCapabilities.h"
 #include "CrossPointSettings.h"
+#include "UiFontSystem.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "FeatureToggles.h"
@@ -32,6 +33,7 @@ namespace {
 ink::Theme theme;
 bool built = false;
 int builtStep = 0;  // the font step the theme was built with
+bool builtUiFont = false;  // and whether an SD card UI font was on
 
 // Settings > Display > UI text size (PLAN 177): Small = every UI text a size down.
 int wantedFontStep() {
@@ -52,13 +54,21 @@ const ink::Theme& inkUiTheme() { return theme; }
 const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   // Built once, and again when the UI text size changes (the next screen drawn takes the new sizes).
   const int step = wantedFontStep();
-  if (built && step == builtStep) return theme;
+  const bool uiFont = uiFontSystem.usesThemeIds();
+  if (built && step == builtStep && uiFont == builtUiFont) return theme;
   ink::FontIds fonts;
   fonts.step = step;
   fonts.size10 = NOTOSANS_10_FONT_ID;
   fonts.size12 = NOTOSANS_12_FONT_ID;
   fonts.size14 = NOTOSANS_14_FONT_ID;
   fonts.size16 = NOTOSANS_16_FONT_ID;
+  if (uiFont) {
+    // The built-in ids belong to the reader too: the theme moves to copies that carry the chosen font.
+    fonts.size10 = INK_UI_10_FONT_ID;
+    fonts.size12 = INK_UI_12_FONT_ID;
+    fonts.size14 = INK_UI_14_FONT_ID;
+    fonts.size16 = INK_UI_16_FONT_ID;
+  }
   ink::Device device = ink::Device::X4;
   const int longSide = std::max(renderer.getScreenWidth(), renderer.getScreenHeight());
   if (longSide >= 1200) {
@@ -77,6 +87,7 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
   built = true;
   builtStep = step;
+  builtUiFont = uiFont;
   // Screens drawn through the theme layer (GUI.*) take the same sizes.
   UITheme::getInstance().useInkMetrics(InkdexTheme::metricsFor(theme, renderer));
   return theme;

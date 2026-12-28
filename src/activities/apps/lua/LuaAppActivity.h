@@ -7,6 +7,7 @@
 #include "BluetoothInput.h"
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "UiFontSystem.h"
 #include "activities/Activity.h"
 #include "activities/apps/GuideViewerActivity.h"
 #include "activities/apps/lua/AppMemoryLog.h"
@@ -38,6 +39,10 @@ class LuaAppActivity : public Activity {
     plus_clean::suspend(true);  // Metalio Plus: no automatic clean pass in the middle of a game
     openMemory_ = app_memory_log::takeOpenSnapshot();
     orientationOnEnter_ = renderer.getOrientation();
+    {
+      RenderLock lock(*this);
+      uiFontSystem.pause(renderer, true);  // apps are laid out for the built-in font's widths
+    }
     runner_ = std::make_unique<ink::LuaRunner>(renderer, mappedInput, appDir_, appId_);
 
     if (!runner_->init()) {
@@ -210,6 +215,7 @@ class LuaAppActivity : public Activity {
       }
     }
     renderer.setOrientation(orientationOnEnter_);  // smudge.set_orientation() may have turned it
+    uiFontSystem.pause(renderer, false);
     bt::resumeAfterMemory();
     Activity::onExit();
   }

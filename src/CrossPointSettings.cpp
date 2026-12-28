@@ -582,6 +582,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["quickPanelHidden"] = quickPanelHidden;
   if (panelTrials != 0) doc["panelTrials"] = panelTrials;
   doc["filenameFallbackFont"] = filenameFallbackFont;
+  if (uiFontFamily[0]) doc["uiFontFamily"] = uiFontFamily;
   doc["language"] = languageCode;
   doc["languageCacheGeneration"] = languageCacheGeneration;
   if (keyboardLayouts != 0) doc["keyboardLayouts"] = keyboardLayouts;
@@ -1085,6 +1086,9 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       !std::strchr(filenameFont, '\\') && std::strcmp(filenameFont, ".") != 0 && std::strcmp(filenameFont, "..") != 0) {
     std::strcpy(filenameFallbackFont, filenameFont);
   }
+  const char* uiFont = doc["uiFontFamily"] | "";
+  uiFontFamily[0] = '\0';
+  if (std::strlen(uiFont) < sizeof(uiFontFamily)) std::strcpy(uiFontFamily, uiFont);
   if (doc["keyboardLayouts"].is<uint16_t>()) {
     keyboardLayouts = doc["keyboardLayouts"].as<uint16_t>();
   }

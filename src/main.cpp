@@ -125,6 +125,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "HyphenationPackStore.h"
 #include "LanguageBundle.h"
 #include "LanguageFontStore.h"
+#include "UiFontSystem.h"
 #ifndef SIMULATOR
 #include <esp_heap_caps.h>
 #endif
@@ -1661,6 +1662,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   LanguageFontStore::attach(renderer, I18N.getCode());
   // Startup notices and minimal-network screens use translated UI text too.
   filenameFontSystem.ensureLoaded(renderer);
+  // Settings > Display > UI font: its prepared copy, over the faces registered above.
+  uiFontSystem.begin(renderer);
   // The UI's sizes for this panel, ready before the first screen draws.
   inkTheme(renderer);
 }

@@ -2996,3 +2996,7 @@ STR_VQ_SAVE_NOT_RECEIVED: "Vạn Quyển đang tắt trên máy này nên không
 STR_NEARBY_SYNC_START_COPY_GAMES: "Đồng bộ (giữ save ở máy này)"
 STR_NEARBY_SYNC_START_MOVE_GAMES: "Đồng bộ và chuyển save game"
 STR_WHOLE_HEADINGS: "Không ngắt từ trong tiêu đề"
+STR_UI_FONT: "Phông giao diện"
+STR_UI_FONT_HINT: "Chỉ cho menu. Thư mục: /.fonts"
+STR_UI_FONT_NO_SIZE: "Không có cỡ chữ vừa với menu."
+STR_UI_FONT_CHOOSE_AGAIN: "hãy chọn lại"

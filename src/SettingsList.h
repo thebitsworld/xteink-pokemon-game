@@ -1181,6 +1181,10 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   displaySettings.push_back(SettingInfo::Submenu(StrId::STR_TAB_BAR, SettingAction::DisplayTabBar));
   addDisplaySetting(StrId::STR_LIBRARY_VIEW);
   addDisplaySetting(StrId::STR_UI_TEXT_SIZE);
+#if CROSSINK_SCALABLE_FONTS
+  // Readers with PSRAM only: the X3 / X4 have no room for the letters (docs/sd-card-fonts.md).
+  displaySettings.push_back(SettingInfo::Action(StrId::STR_UI_FONT, SettingAction::UiFont));
+#endif
 #if FREEINK_DEVICE_METALIO_PLUS
   // xteink-pokemon: the screen sweep (src/platform/PlusScreenWipe).
   addDisplaySetting(StrId::STR_PLUS_SCREEN_ANIMATION);

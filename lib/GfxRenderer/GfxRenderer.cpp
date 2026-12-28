@@ -432,6 +432,24 @@ bool GfxRenderer::setLanguageFallback(const int fontId, const EpdFont* regular, 
   return true;
 }
 
+bool GfxRenderer::setUiFonts(const int fontId, const EpdFont* regular, const EpdFont* bold) {
+  const auto it = fontMap.find(fontId);
+  if (it == fontMap.end()) return false;
+  it->second = it->second.withUiFonts(regular, bold);
+  const auto composite = fontMap.find(filenameFontId(fontId));
+  if (composite != fontMap.end()) composite->second = composite->second.withUiFonts(regular, bold);
+  ruledFontCached_ = false;
+  return true;
+}
+
+bool GfxRenderer::copyFont(const int fromFontId, const int toFontId) {
+  if (fontMap.count(toFontId)) return true;
+  const auto it = fontMap.find(fromFontId);
+  if (it == fontMap.end()) return false;
+  insertFont(toFontId, it->second.withSize(0, 0));
+  return true;
+}
+
 bool GfxRenderer::setFilenameFallback(const int primaryFontId, const int compositeFontId, const EpdFont* regular,
                                       const EpdFont* bold) {
   const auto it = fontMap.find(primaryFontId);
