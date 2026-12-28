@@ -12,7 +12,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   [docs/development/handoff-history.md](docs/development/handoff-history.md) - read the part about an area before
   working on it again.
 - **v2.19.2 (2026-12-28):** 2.19.1 plus the Settings memory fix only (PLAN 221), tagged on `hotfix/2.19.2`, not on main;
-  the branch is merged in `integration/batch-5`. On no unit yet. 2.19.1 or older in the sync notes means 2.19.2 too.
+  the branch is merged in main. On no unit yet. 2.19.1 or older in the sync notes means 2.19.2 too.
 - **On main since v2.19.1 (2026-12-28, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
   206, 208, 209, 211, and batch 2, PLAN 188, 207, 210, rest of 208 (section cache 163 / 0xB3), and batch 3, PLAN 214, 168, 169,
   170, 66, 216, 218. Later batches: PLAN
@@ -26,13 +26,13 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   - Batches 1-4 are merged in main (batch 4 on 2026-12-28) and pushed (fd69abe5c). Checked at 98161a43c: 3183 host tests
     without a failure (13 skipped), 14 simulator routes, four firmwares built (`~/.cache/xteink-firmware/98161a43c`).
     On no real reader.
-  - v2.19.2 (2026-12-28, X3 crash entering Settings) came from `hotfix/2.19.2`; that branch is in `integration/batch-5`.
-  - **Batch 5 (125, 172, 124, 126, 127, 59, 60, 122, with 220) is done on `integration/batch-5`** (`.worktrees/system`),
-    waiting for the owner's yes to go into main. Checked at ea7eaf704: 3244 host tests without a failure, 14 simulator
-    routes (X4 Pro `--clipping-selection` fails now and then, PLAN 219), firmwares in `~/.cache/xteink-firmware/ea7eaf704`. On no real reader. Pushing main then publishes the App
-    Store catalog (two new apps) and the flasher site.
+  - v2.19.2 (2026-12-28, X3 crash entering Settings) came from `hotfix/2.19.2`; that branch is in main.
+  - **Batch 5 (125, 172, 124, 126, 127, 59, 60, 122, 220, 222) is merged in main** (7ba6848d7, 2026-12-28), not pushed. Checked
+    at ea7eaf704: 3244 host tests without a failure, 14 simulator routes (X4 Pro `--clipping-selection` fails now and then,
+    PLAN 219), firmwares in `~/.cache/xteink-firmware/ea7eaf704`. On no real reader. Pushing main publishes the App Store
+    catalog (two new apps) and the flasher site.
   - Dictionaries and voices are published: release `content-1` of thebitsworld/xteink-pokemon-fonts (owner's yes).
-  - Next: 212, last of the owner's list. 222 is fixed on the same branch; 123 and 61 were dropped (owner, 2026-12-28).
+  - Next: 212, last of the owner's list. 123 and 61 were dropped (owner, 2026-12-28).
   - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
     nor that worktree. The other worktrees' branches are merged.
