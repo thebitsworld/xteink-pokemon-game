@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-28, v2.19.2 released; main is ahead of it)
+## Where things stand (2026-12-29, v2.19.2 released; main is ahead of it)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -32,7 +32,13 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     PLAN 219), firmwares in `~/.cache/xteink-firmware/ea7eaf704`. On no real reader. Pushing main publishes the App Store
     catalog (two new apps) and the flasher site.
   - Dictionaries and voices are published: release `content-1` of thebitsworld/xteink-pokemon-fonts (owner's yes).
-  - Next: 212, last of the owner's list. 123 and 61 were dropped (owner, 2026-12-28).
+  - **PLAN 212 is merged in main** (2026-12-29, the last of the owner's list): `src/util/ChargingLayout.*`, setting
+    `layOutWhileCharging`, off by default. Checked at 7b544fece: 3250 host tests without a failure (13 skipped), 16
+    simulator routes (new: `--charging-layout`), four firmwares in `~/.cache/xteink-firmware/7b544fece`. On no real
+    reader. The layout task takes the RenderLock: a caller holding it hangs the S3 readers and the Plus at sleep.
+    123 and 61 were dropped (owner, 2026-12-28).
+  - Next: push main (the owner said yes on 2026-12-28; GitHub refuses it until they run
+    `gh auth refresh -h github.com -s workflow`), then the one session of on-unit checks.
   - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
     nor that worktree. The other worktrees' branches are merged.

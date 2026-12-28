@@ -19,7 +19,7 @@ mục ở nhóm của nó. Thứ tự các đợt do Claude đề xuất, đổi
 - **Đợt 4, giao diện:** đã làm, gộp vào main 2026-12-28 (213, 215, 171, 173, 130, 134), chờ thử trên máy.
 - **Đợt 5, mạng và nội dung:** đã làm, gộp vào main 2026-12-28 (125, 172, 124, 126, 127, 59, 60, 122, thêm 220, 222),
   chờ thử trên máy. 123 và 61 bỏ (chủ quyết).
-- **Cuối cùng:** 212 đã viết xong 2026-12-28 ở nhánh `feat/layout-on-charge`, chờ chủ duyệt gộp và thử trên máy.
+- **Cuối cùng:** đã làm, gộp vào main 2026-12-29 (212), chờ thử trên máy.
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
@@ -807,7 +807,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
-- 2026-12-28 (nhánh `feat/layout-on-charge`, chờ thử trên máy, xem "Thử trên máy một thể"):
+- 2026-12-29, mục cuối (gộp vào main, chờ thử trên máy, xem "Thử trên máy một thể"):
   - **212** Dàn trang sẵn khi ngủ và cắm sạc (`src/util/ChargingLayout.*`, `EpubReaderActivity::layOutBook`; tắt sẵn): sách
     đang đọc rồi các EPUB chưa đọc xong trong danh sách gần đây, không quét thư mục. Bấm nguồn (khởi động lại như thức máy)
     hoặc rút dây thì dừng, giữ các trang đã dàn. X3 / X4 Pro cắm cục sạc: dừng khi pin đầy. Desk nhận lúc ngủ thì không chạy.
