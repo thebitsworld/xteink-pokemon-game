@@ -114,7 +114,8 @@ Reader Menu's **Settings** tab, then **Status Bars**.
 - Each bar has three left slots, one center slot, and three right slots. Fill
   each with an item such as the book or chapter title, chapter page count,
   book progress percentage, Time Left, clock, date, battery, or
-  [Stable Page Numbers](#stable-page-numbers), or leave it **Empty**.
+  [Stable Page Numbers](#stable-page-numbers), your [reading
+  speed](#reading-stats), or leave it **Empty**.
 - Each bar can show a progress bar for the book or chapter, and you can hide a
   bar without losing the items you chose for it.
 - **Status Bar Text Size** can be **Small**, **Medium**, or **Large** for the
@@ -398,6 +399,10 @@ Tracked stats include:
 - Number of sessions
 - Pages turned
 - Average session time
+- **Words/Min** for an EPUB, once you have read a few pages of it. Pages you
+  turn yourself count; pages left open past the idle time, leafed through, or
+  with a table do not, nor do texts written without spaces between words
+  (Chinese, Japanese, Thai). Vietnamese is counted by syllables
 - All-time totals, including total books read
 - Reading time for each day, with today's total and a 7-day average on the
   **This Device** stats page
@@ -408,6 +413,10 @@ Newer versions add reading-streak and time charts, editable stat dates, idle-tim
 filtering, reset controls, and backups. Reading stats can also be shown as a
 sleep screen (**Reading Stats**, and on the X3 **Book card + stats**). The
 **Today** tab shows your reading minutes, streak and last 7 days.
+
+Put **Reading speed** in a [status bar](#reader-status-bars) to see the words a
+minute of the current reading while you read. It stays empty for the first few
+pages.
 
 > [!NOTE]
 > Date-based stats need a device with a real-time clock (RTC). The X4 does not
