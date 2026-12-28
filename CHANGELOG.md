@@ -22,6 +22,11 @@
 
 ### Fixed
 
+- **Library filters no longer go through every book again** each time you change them: the first visit to Unread or
+  Finished looks at the books once, after that only books that changed are looked at. On X3 and X4 with more than 1,024
+  books this lasts until you leave the Library.
+- **The Library list with Hide Finished Books on** opens at once and shows how many books it has looked at; before, it
+  could stand still for as long as that took.
 - **Sync with Nearby Reader** brings the reading stats and your place in the book over again (missing since 2.2.0).
   A book's reading time, pages and sessions stay each reader's own, so a stats server does not count them twice. A
   receiver with 2.19.1 or older gets everything but the book position, and the sender says so.
