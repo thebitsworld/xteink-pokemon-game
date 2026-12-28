@@ -11,7 +11,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
   [docs/development/handoff-history.md](docs/development/handoff-history.md) - read the part about an area before
   working on it again.
-- **Since v2.19.1 (2026-12-27, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
+- **On main since v2.19.1 (2026-12-28, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
   206, 208, 209, 211, and batch 2, PLAN 188, 207, 210, rest of 208 (section cache 163 / 0xB3), and batch 3, PLAN 214, 168, 169,
   170, 66, 216, 218. Later batches: PLAN
   "Việc đã chọn"; the on-unit checks wait for one session at the end ("Thử trên máy một thể"). Bisecting: e15f8452e and 51c2ca679 alone fail `ChapterHtmlSlimParserTest`.
