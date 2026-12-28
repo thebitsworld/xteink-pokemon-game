@@ -173,6 +173,8 @@ Controls > Key style > Front keys move** swaps that for 2.10.0's keys (see
   or a swipe left or right pick the book; **Confirm** or a tap on the middle cover
   opens it; a tap on a side cover moves to it; **Back** returns to the latest
   book. A cover the reader has no memory to make shows the book's title.
+  Hold the book on **Today** (the middle cover in the Carousel), or hold
+  **Confirm** on it with buttons, for its menu: the same one as in the Library.
   Covers are made once and kept on the card; the first time, a large cover can
   take a few seconds on the X3 and X4, and any button stops it (it is made again
   later) so the reader always answers.
