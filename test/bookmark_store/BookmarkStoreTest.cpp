@@ -336,6 +336,31 @@ void migrationFailuresPreserveBothBooks() {
     }
   }
 }
+
+size_t removedCount = 0;
+void syncedChangesAndRemovals() {
+  reset();
+  Storage.files[storePath(BOOK)] = fixture(BOOK, 4);
+  BookmarkStore::removeHook = [](const BookmarkStore&, const Bookmark*, size_t count) { removedCount += count; };
+  // A copy of the store, as sync uses: neither addition nor removal reports back.
+  BookmarkStore store;
+  assert(store.loadForBook(BOOK, "Title", "Author", "epub"));
+  const Bookmark gone = store.getBookmarks()[1];
+  Bookmark incoming = gone;
+  incoming.spineIndex = 900;
+  assert(store.applySynced({gone}, {incoming, store.getBookmarks()[0]}));
+  assert(removedCount == 0);
+  assert(BOOKMARKS.loadForBook(BOOK, "Title", "Author", "epub"));
+  assert(BOOKMARKS.getBookmarks().size() == 4);  // one gone, one new, one already there
+  // Applied twice (the record of it was not saved): nothing changes.
+  assert(store.loadForBook(BOOK, "Title", "Author", "epub"));
+  assert(store.applySynced({gone}, {incoming}));
+  assert(store.getBookmarks().size() == 4);
+  // By hand, on the shared store: reported.
+  assert(BOOKMARKS.removeBookmarkAt(0));
+  assert(removedCount == 1);
+  BookmarkStore::removeHook = nullptr;
+}
 }  // namespace
 int main() {
   largeLoadFailureAndRetry();
@@ -346,6 +371,7 @@ int main() {
   addFailurePreservesLoadedRecords();
   migrationFailuresPreserveBothBooks();
   recordBufferAndMigrationSuccess();
+  syncedChangesAndRemovals();
   reset();
   std::puts(
       "PASS: bookmark loading, legacy versions/merges, short reads, retry and migration survive allocation failure "

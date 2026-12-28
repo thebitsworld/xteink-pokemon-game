@@ -10,6 +10,7 @@
 class ConfirmationActivity : public Activity {
  private:
   std::string popupTitle;
+  std::string details;
   OptionPopup confirmPopup;
   std::string customCancelLabel, customConfirmLabel;
   bool ignoreConfirmRelease = false;
@@ -32,6 +33,9 @@ class ConfirmationActivity : public Activity {
     customCancelLabel = cancel;
     customConfirmLabel = confirm;
   }
+
+  // A paragraph under the question, whole; the question itself is cut after two lines.
+  void setDetails(std::string text) { details = std::move(text); }
 
   void onEnter() override;
   void onExit() override;

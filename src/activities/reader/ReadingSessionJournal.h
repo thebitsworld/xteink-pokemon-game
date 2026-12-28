@@ -17,6 +17,8 @@ struct Record {
 using Upload = bool (*)(void*, const Record&);
 bool uploadPending(Upload upload, void* context);
 bool save(const Record& record);
+// The reader's clock as Unix seconds; false while it has not been set.
+bool clockUtc(uint64_t& out);
 
 class Session {
   Record pending{};

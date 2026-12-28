@@ -1,5 +1,6 @@
 #include <HalStorage.h>
 #include <KOReaderCredentialStore.h>
+#include <KOReaderSyncClient.h>
 #include <Memory.h>
 #include <SecureHttpClient.h>
 #include <SyncLog.h>
@@ -48,6 +49,20 @@ TEST_F(ClippingDownloadTransport, UploadsAndRequiresCompleteAcknowledgment) {
   shortReadAfter = 512;
   EXPECT_EQ(client.putFile("/clippings", "/upload.tmp", 1), Result::Network);
   shortReadAfter = -1;
+}
+
+TEST_F(ClippingDownloadTransport, AutomaticSyncsUseTheirOwnTimeLimitAndCanStop) {
+  testHttp.body = "{}";
+  StatsUploadClient client;
+  EXPECT_EQ(client.get("/bookmarks", PATH, LIMIT), Result::Ok);
+  EXPECT_EQ(testHttp.timeoutMs, 15000U);
+  KOReaderSyncClient::limits = {6000, [] { return false; }};
+  EXPECT_EQ(client.get("/bookmarks", PATH, LIMIT), Result::Ok);
+  EXPECT_EQ(testHttp.timeoutMs, 6000U);
+  KOReaderSyncClient::limits.cancelled = [] { return true; };
+  EXPECT_EQ(client.get("/bookmarks", PATH, LIMIT), Result::Cancelled);
+  EXPECT_EQ(client.put("/bookmarks", "{}", 1), Result::Cancelled);
+  KOReaderSyncClient::limits = {};
 }
 
 #ifdef CROSSINK_TEST_UPSTREAM_SDK

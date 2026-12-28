@@ -43,8 +43,8 @@ int sendFileBody(HttpClient& http, FsFile& source, const Receive& receive, bool&
     const int count = file.read(data, length);
     return count < 0 ? 0 : static_cast<size_t>(count);
   };
-  if constexpr (requires { http.sendRequestStream("PUT", source.size(), read, &source, receive); }) {
-    return http.sendRequestStream("PUT", source.size(), read, &source, receive);
+  if constexpr (requires { http.sendRequestStream("PUT", source.size(), read, &source, receive, nullptr); }) {
+    return http.sendRequestStream("PUT", source.size(), read, &source, receive, KOReaderSyncClient::limits.cancelled);
   } else {
     // Upstream SDK accepts only a contiguous request body. This upload-scoped
     // buffer prefers PSRAM; C3 must retain the normal TLS headroom throughout.
@@ -70,7 +70,7 @@ int sendFileBody(HttpClient& http, FsFile& source, const Receive& receive, bool&
       LOG_ERR("StatsSync", "Cannot read complete upload body");
       return -1;
     }
-    return http.sendRequest("PUT", payload.get(), length, receive);
+    return http.sendRequest("PUT", payload.get(), length, receive, KOReaderSyncClient::limits.cancelled);
   }
 }
 }  // namespace
@@ -131,6 +131,7 @@ StatsUploadClient::Result StatsUploadClient::putBody(const char* endpoint, const
                                       sizeof(relay->response), nullptr);
     return request.finish(acceptUpload(endpoint, bookCount, daily, sessionId, status, status > 0, relay->response));
   }
+  if (KOReaderSyncClient::cancelled()) return request.finish(Result::Cancelled);
   if (!impl) {
     LOG_ERR("StatsSync", "Cannot allocate HTTP client");
     return request.finish(Result::LowMemory);
@@ -146,7 +147,7 @@ StatsUploadClient::Result StatsUploadClient::putBody(const char* endpoint, const
   // Do not follow redirects or send Basic credentials: this API only needs
   // the x-auth headers. Reuse the existing KOReader TLS policy.
   http.setInsecure();
-  http.setTimeout(15000);
+  http.setTimeout(KOReaderSyncClient::limits.timeoutMs);
   if (!http.begin(KOREADER_STORE.getBaseUrl() + endpoint)) {
     LOG_ERR("StatsSync", "Invalid server URL");
     http.end();
@@ -191,7 +192,8 @@ StatsUploadClient::Result StatsUploadClient::putBody(const char* endpoint, const
   };
   const int status = filePath
                          ? sendFileBody(http, source, receive, uploadLowMemory)
-                         : http.sendRequest("PUT", reinterpret_cast<const uint8_t*>(payload), strlen(payload), receive);
+                         : http.sendRequest("PUT", reinterpret_cast<const uint8_t*>(payload), strlen(payload), receive,
+                                            KOReaderSyncClient::limits.cancelled);
   complete = http.responseComplete();
 #endif
   // File-backed uploads release TLS and the SD reader before parsing acknowledgment.
@@ -257,6 +259,7 @@ StatsUploadClient::Result StatsUploadClient::get(const char* endpoint, const cha
     if (status == 404 || status == 405) return request.finish(Result::Unsupported);
     return request.finish(status == 200 ? Result::Ok : Result::Server);
   }
+  if (KOReaderSyncClient::cancelled()) return request.finish(Result::Cancelled);
   if (!impl) {
     LOG_ERR("StatsSync", "Cannot allocate download HTTP client");
     return request.finish(Result::LowMemory);
@@ -268,7 +271,7 @@ StatsUploadClient::Result StatsUploadClient::get(const char* endpoint, const cha
     return request.finish(Result::LowMemory);
   }
   http.setInsecure();
-  http.setTimeout(15000);
+  http.setTimeout(KOReaderSyncClient::limits.timeoutMs);
   if (!http.begin(KOREADER_STORE.getBaseUrl() + endpoint)) return request.finish(Result::Network);
   http.addHeader("Accept", "application/json");
   applyCustomHttpHeaders(http, KOREADER_STORE.getCustomHeaders());
@@ -298,7 +301,7 @@ StatsUploadClient::Result StatsUploadClient::get(const char* endpoint, const cha
   const auto& body = http.getString();
   complete = store(reinterpret_cast<const uint8_t*>(body.c_str()), body.length());
 #else
-  const int status = http.GET(store);
+  const int status = http.GET(store, KOReaderSyncClient::limits.cancelled);
   complete = http.responseComplete();
 #endif
   http.end();
@@ -330,7 +333,7 @@ StatsUploadClient::Result StatsUploadClient::probe(const bool trustHtml) {
     return request.finish(Result::LowMemory);
   }
   http.setInsecure();
-  http.setTimeout(15000);
+  http.setTimeout(KOReaderSyncClient::limits.timeoutMs);
   if (!http.begin(KOREADER_STORE.getBaseUrl() + "/api/v1/stats/summary")) {
     LOG_ERR("StatsSync", "Invalid server URL");
     http.end();
@@ -389,6 +392,7 @@ StatsUploadClient::Result StatsUploadClient::downloadStreak() {
                                       sizeof(relay->response), nullptr);
     return request.finish(acceptStreak(status, status > 0, relay->response));
   }
+  if (KOReaderSyncClient::cancelled()) return request.finish(Result::Cancelled);
   if (!impl) {
     LOG_ERR("StatsSync", "Cannot allocate streak HTTP client");
     return request.finish(Result::LowMemory);
@@ -404,7 +408,7 @@ StatsUploadClient::Result StatsUploadClient::downloadStreak() {
   const int tz = -(int(SETTINGS.clockUtcOffsetQ) - 48) * 15;
   snprintf(endpoint, sizeof(endpoint), "/api/v1/stats/streak?tz=%d", tz);
   http.setInsecure();
-  http.setTimeout(15000);
+  http.setTimeout(KOReaderSyncClient::limits.timeoutMs);
   if (!http.begin(KOREADER_STORE.getBaseUrl() + endpoint)) {
     LOG_ERR("StatsSync", "Invalid streak server URL");
     http.end();
@@ -423,12 +427,14 @@ StatsUploadClient::Result StatsUploadClient::downloadStreak() {
   complete = size < sizeof(impl->response);
   if (complete) memcpy(impl->response, body.c_str(), size);
 #else
-  const int status = http.GET([&](const uint8_t* data, size_t length) {
-    if (length >= sizeof(impl->response) - size) return false;
-    memcpy(impl->response + size, data, length);
-    size += length;
-    return true;
-  });
+  const int status = http.GET(
+      [&](const uint8_t* data, size_t length) {
+        if (length >= sizeof(impl->response) - size) return false;
+        memcpy(impl->response + size, data, length);
+        size += length;
+        return true;
+      },
+      KOReaderSyncClient::limits.cancelled);
   complete = http.responseComplete();
 #endif
   http.end();

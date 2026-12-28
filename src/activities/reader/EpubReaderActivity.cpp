@@ -115,7 +115,10 @@
 #include "pokemon/PokemonService.h"
 #endif
 #include "ReadingCompanions.h"
+#include "sync/AutoSync.h"
+#include "sync/AutoSyncDecision.h"
 #include "sync/BookSyncFile.h"
+#include "sync/BookmarkSync.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookMoveUtils.h"
 #include "util/CoverCache.h"
@@ -2791,6 +2794,7 @@ void EpubReaderActivity::onEnter() {
   // Activate reader-specific front button mapping (if configured).
   mappedInput.setReaderMode(true);
 
+  BookmarkSync::applyIncoming(epub);  // what the last sync brought
   BOOKMARKS.loadForBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), "epub");
   CLIPPINGS.loadForBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), "epub");
   showOpeningFeedback();
@@ -2843,6 +2847,10 @@ void EpubReaderActivity::onEnter() {
     if (textSpineIndex != 0) {
       currentSpineIndex = textSpineIndex;
     }
+  }
+  if (progressLoaded) {
+    openedSpine = currentSpineIndex;
+    openedPage = nextPageNumber;
   }
   coverPageAvailable = epub->hasCoverImage();
   // A first open starts on the virtual cover page; a forward turn shows the page chosen above.
@@ -3014,6 +3022,7 @@ void EpubReaderActivity::onExit() {
     LOG_ERR("ERS", "Failed to save link return stack on exit");
   }
 
+  std::string closedPath = epub ? epub->getPath() : std::string{};
   if (pendingReadFolderMove && epub) {
     const std::string srcPath = epub->getPath();
     const std::string oldCachePath = epub->getCachePath();
@@ -3022,9 +3031,11 @@ void EpubReaderActivity::onExit() {
     const std::string dstPath = BookMoveUtils::buildReadFolderDestination(srcPath);
     epub.reset();  // release the Epub (and any open handles) before renaming on the SD card
     moveFinishedBookToReadFolder(srcPath, dstPath, oldCachePath, title, author);
+    if (!Storage.exists(srcPath.c_str())) closedPath = dstPath;
   } else {
     epub.reset();
   }
+  if (!closedPath.empty()) autosync::bookClosed(closedPath);
 
   restoreGlobalReaderSettings();
 }
@@ -3687,7 +3698,6 @@ bool EpubReaderActivity::checkHyphenationPack() {
 }
 
 bool EpubReaderActivity::offerKeptPosition() {
-  static constexpr float SAME_PROGRESS_EPSILON = 0.001f;  // as Sync Book: 0.1 percentage points
   float local = 0.0f;
   {
     RenderLock lock(*this, RenderLock::Mode::Try);
@@ -3696,17 +3706,25 @@ bool EpubReaderActivity::offerKeptPosition() {
   }
   keptOfferShown = true;
   const float remote = keptOffer->entry.percentage;
-  if (remote - local <= SAME_PROGRESS_EPSILON) {
+  const auto action = AutoSyncDecision::onOpen(local, keptOffer->bothMoved, remote);
+  if (action == AutoSyncDecision::Action::InSync || action == AutoSyncDecision::Action::Upload) {
     // This reader is already there or further along: nothing to offer. When
     // ahead, queue its position so the next sync sends it.
-    KeptPosition::resolve(epub->getPath(), *keptOffer, local - remote > SAME_PROGRESS_EPSILON);
+    KeptPosition::resolve(epub->getPath(), *keptOffer, action == AutoSyncDecision::Action::Upload);
     keptOffer.reset();
     return false;
   }
 
-  char body[128];
+  char body[128] = "";
+  char details[256] = "";
   const char* device = keptOffer->entry.device[0] ? keptOffer->entry.device : tr(STR_SYNC_REMOTE_TITLE);
-  snprintf(body, sizeof(body), tr(STR_KEPT_POSITION_FORMAT), static_cast<int>(remote * 100.0f + 0.5f), device);
+  const int remotePercent = static_cast<int>(remote * 100.0f + 0.5f);
+  if (keptOffer->bothMoved) {
+    snprintf(details, sizeof(details), tr(STR_BOTH_MOVED_FORMAT), device, static_cast<int>(local * 100.0f + 0.5f),
+             remotePercent);
+  } else {
+    snprintf(body, sizeof(body), tr(STR_KEPT_POSITION_FORMAT), remotePercent, device);
+  }
   auto confirmation =
       makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_PROGRESS_FOUND), body, false, true);
   if (!confirmation) {
@@ -3715,6 +3733,7 @@ bool EpubReaderActivity::offerKeptPosition() {
     keptOffer.reset();
     return false;
   }
+  confirmation->setDetails(details);
   confirmation->setOptionLabels(StrId::STR_STAY_HERE, StrId::STR_CONTINUE);
   {
     RenderLock lock(*this);
@@ -3788,11 +3807,27 @@ void EpubReaderActivity::applyKeptPosition(const KeptPosition::Offer& offer) {
   requestUpdate();
 }
 
+void EpubReaderActivity::pollAutoSync() {
+  if (!KOREADER_STORE.getSyncOnOpenClose() || !epub || keptOffer) return;
+  if (!autoSyncAsked) {
+    RenderLock lock(*this, RenderLock::Mode::Try);
+    if (!lock.ownsLock() || !section || activeFootnotePreview || pageShownAtMs == 0) return;
+    autoSyncAsked = true;
+    autosync::bookOpened(epub->getPath(), getCurrentBookProgressPercent() / 100.0f);
+    return;
+  }
+  // The question comes between two page turns, not on top of one.
+  if (mappedInput.hasPendingActivity() || millis() - pageShownAtMs < 1500) return;
+  keptOffer = autosync::takeOffer(epub->getPath());
+  if (keptOffer) keptOfferShown = false;
+}
+
 void EpubReaderActivity::flushPendingSyncMark() {
   if (!pendingSyncDue.exchange(false, std::memory_order_relaxed) || !epub) return;
   // Reading moves the position and, only with tracking on, the book's stats.
-  pendingSync.mark(epub->getPath(),
-                   SyncPending::PROGRESS_BIT | (statsTrackingActive ? SyncPending::STATS_BIT : uint8_t{0}));
+  const uint8_t bits = (positionMoved.load(std::memory_order_relaxed) ? SyncPending::PROGRESS_BIT : 0) |
+                       (statsTrackingActive ? SyncPending::STATS_BIT : 0);
+  if (bits) pendingSync.mark(epub->getPath(), bits);
 }
 
 // Main loop: one step of the chapter build behind the reader. True when loop() must end this pass here.
@@ -3925,6 +3960,7 @@ void EpubReaderActivity::loop() {
   }
 #endif
   if (keptOffer && !keptOfferShown && offerKeptPosition()) return;
+  pollAutoSync();
   if (!hyphenationPackChecked && checkHyphenationPack()) return;
   syncStatsTrackingState();
   if (pendingTtfRenderRelayout && epub) {
@@ -8778,6 +8814,11 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
     RecentBookProgress::saveCachedEpubPercent(*epub, spineIndex, currentPage, pageCount);
     const uint32_t positionKey = (static_cast<uint32_t>(spineIndex) << 16) | static_cast<uint16_t>(currentPage);
     progressSaveDebouncer.markPersisted(positionKey, static_cast<uint32_t>(pageCount));
+    // Not the page count: it is an estimate while the chapter is being laid out.
+    if (spineIndex != openedSpine || currentPage != openedPage) {
+      openedSpine = -1;
+      positionMoved.store(true, std::memory_order_relaxed);
+    }
     pendingSyncDue.store(true, std::memory_order_relaxed);
   }
   return saved;

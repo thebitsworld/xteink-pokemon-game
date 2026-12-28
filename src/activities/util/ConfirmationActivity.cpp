@@ -34,6 +34,7 @@ void ConfirmationActivity::onEnter() {
     finish();
   });
   confirmPopup.setPrimaryOptionIndex(1);
+  confirmPopup.setDetails(std::move(details));
 
   requestUpdate(true);
 }

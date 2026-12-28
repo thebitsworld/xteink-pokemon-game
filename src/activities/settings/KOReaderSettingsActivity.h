@@ -2,10 +2,12 @@
 
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
+#include <I18n.h>
 
 #include <atomic>
 #include <string>
 
+#include "KOReaderCredentialStore.h"
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
 #include "util/ButtonNavigator.h"
@@ -52,4 +54,6 @@ class KOReaderSettingsActivity final : public Activity {
   void buildListScreen(UiApp::ScreenType& screen);
 
   void handleSelection();
+  // Turning on what sends something by itself says first what goes where.
+  void toggleAfterQuestion(StrId question, bool enabled, void (KOReaderCredentialStore::*set)(bool));
 };

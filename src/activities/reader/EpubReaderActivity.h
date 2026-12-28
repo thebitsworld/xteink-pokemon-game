@@ -232,6 +232,7 @@ class EpubReaderActivity final : public Activity {
   // once the first page is on screen. Allocated only when one is found.
   std::unique_ptr<KeptPosition::Offer> keptOffer;
   bool keptOfferShown = false;
+  bool autoSyncAsked = false;  // the server was asked about this book since it opened (sync/AutoSync)
   bool offerKeptPosition();
   void applyKeptPosition(const KeptPosition::Offer& offer);
   unsigned long pageShownAtMs = 0UL;
@@ -446,7 +447,10 @@ class EpubReaderActivity final : public Activity {
   // flags the mark; the main loop and onExit() write it.
   SyncPending::SessionMarker pendingSync;
   std::atomic<bool> pendingSyncDue{false};
+  std::atomic<bool> positionMoved{false};  // not just opened again at the place it was closed
+  int openedSpine = -1, openedPage = -1;
   void flushPendingSyncMark();
+  void pollAutoSync();
   bool progressSaveRequiredAfterRelayout = false;
   // Adapted from Sichroteph/YACP commit 3f3c5fc42e794c021edb9832856ef98c2d2065b9
   // (MIT): retain one render-only strip instead of reallocating it on every

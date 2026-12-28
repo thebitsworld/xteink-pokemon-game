@@ -20,6 +20,7 @@
 #include "network/ClippingsUpload.h"
 #include "network/ReadingSyncUpload.h"
 #include "network/UsbSerialFileTransfer.h"
+#include "sync/BookSyncFile.h"
 #include "sync/ProgressBookIterator.h"
 #include "sync/SyncParked.h"
 #include "sync/SyncPending.h"
@@ -51,6 +52,7 @@ void settle(JsonVariantConst request, JsonDocument& response, const std::string&
     response["settlement_error"] = true;
     return;
   }
+  BookSyncFile::forgetRemote(path);
   response["settled"] = true;
 }
 

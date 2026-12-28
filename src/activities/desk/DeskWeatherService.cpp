@@ -21,6 +21,7 @@
 #include "WifiCredentialStore.h"
 #include "network/HttpDownloader.h"
 #include "network/WifiUtils.h"
+#include "sync/AutoSync.h"
 
 namespace deskweather {
 
@@ -79,6 +80,7 @@ Result wifiUp(bool& started) {
 #ifdef SIMULATOR
   return Result::Ok;  // the simulator uses the host's network directly
 #endif
+  autosync::stop();
   if (hasActiveStationWifiConnection()) return Result::Ok;
   if (!wifictl::allowed()) return Result::WifiFailed;  // switched off in Settings
   const auto credential = wifictl::beginSavedNetwork();

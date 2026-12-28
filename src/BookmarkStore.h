@@ -168,6 +168,10 @@ class BookmarkStore {
   const std::string& loadedAuthor() const { return bookAuthor; }
   bool isWritable() const { return writable; }
   static void (*changeHook)(const BookmarkStore& store);
+  // xteink-pokemon: bookmarks deleted by hand from the shared store, for bookmark sync (sync/BookmarkSync).
+  static void (*removeHook)(const BookmarkStore& store, const Bookmark* removed, size_t count);
+  // Changes that came from the sync server, in one write; calls neither hook. Bookmarks already there are skipped.
+  bool applySynced(const std::vector<Bookmark>& remove, const std::vector<Bookmark>& add);
 
  private:
   static BookmarkStore instance;
@@ -186,6 +190,7 @@ class BookmarkStore {
   bool readFromFile(const std::string& path, BookmarkRecords& out, bool& needsRewrite) const;
   bool writeToFile() const;
   void notifyChange() const;
+  void notifyRemoved(const Bookmark* removed, size_t count) const;
 };
 
 #define BOOKMARKS BookmarkStore::getInstance()

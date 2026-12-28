@@ -293,6 +293,7 @@ add_test(NAME SharedBuiltinFontTables
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_shared_builtin_font_tables.py)
 add_subdirectory(gif_support)
 add_subdirectory(clipping_sync)
+add_subdirectory(auto_sync)
 add_subdirectory(progress_slots)
 add_subdirectory(desk)
 add_subdirectory(ai_core)

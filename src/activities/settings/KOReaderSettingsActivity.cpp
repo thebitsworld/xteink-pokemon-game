@@ -17,6 +17,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "sync/AutoSync.h"
 #include "sync/DocumentMatching.h"
 #include "sync/SyncPending.h"
 #include "sync/SyncState.h"
@@ -37,6 +38,9 @@ enum Row : uint8_t {
   ROW_AUTHENTICATE,
   ROW_INCLUDE_STATS,
   ROW_INCLUDE_CLIPPINGS,
+  ROW_INCLUDE_BOOKMARKS,
+  ROW_SYNC_OPEN_CLOSE,
+  ROW_SYNC_ON_SLEEP,
   ROW_SYNC_BEHAVIOR,
   ROW_DOCUMENT_MATCHING,
   ROW_SEND_METADATA,
@@ -45,14 +49,32 @@ enum Row : uint8_t {
 constexpr StrId ROW_LABELS[ROW_COUNT] = {
     StrId::STR_USERNAME,        StrId::STR_PASSWORD,        StrId::STR_SYNC_SERVER_URL, StrId::STR_SERVER_TYPE,
     StrId::STR_CUSTOM_HEADER_1, StrId::STR_CUSTOM_HEADER_2, StrId::STR_SIGN_UP,         StrId::STR_AUTHENTICATE,
-    StrId::STR_READING_STATS,   StrId::STR_CLIPPINGS,       StrId::STR_SYNC_BEHAVIOR,   StrId::STR_DOCUMENT_MATCHING,
-    StrId::STR_SEND_METADATA};
+    StrId::STR_READING_STATS,   StrId::STR_CLIPPINGS,       StrId::STR_BOOKMARKS,       StrId::STR_SYNC_ON_OPEN_CLOSE,
+    StrId::STR_SYNC_ON_SLEEP,   StrId::STR_SYNC_BEHAVIOR,   StrId::STR_DOCUMENT_MATCHING, StrId::STR_SEND_METADATA};
 constexpr StrId SERVER_TYPES[] = {StrId::STR_CROSSPOINT, StrId::STR_KOSYNC_SERVER, StrId::STR_OTHER};
 constexpr fui::ActionId ACTION_ROW = 1;
 
 bool serverLacksExtensions() { return KOREADER_STORE.getServerSupport() == SyncServerSupport::UNSUPPORTED; }
 
-bool isExtensionRow(const int row) { return row == ROW_INCLUDE_STATS || row == ROW_INCLUDE_CLIPPINGS; }
+bool isExtensionRow(const int row) {
+  return row == ROW_INCLUDE_STATS || row == ROW_INCLUDE_CLIPPINGS || row == ROW_INCLUDE_BOOKMARKS;
+}
+
+// The address without its scheme, for the questions and the default server's row.
+std::string serverName() {
+  std::string url = KOREADER_STORE.getBaseUrl();
+  const auto schemeEnd = url.find("://");
+  if (schemeEnd != std::string::npos) url.erase(0, schemeEnd + 3);
+  return url;
+}
+
+// The question with the server in place of %s (the texts hold other percent signs).
+std::string askAbout(const char* text) {
+  std::string body = text;
+  const auto at = body.find("%s");
+  if (at != std::string::npos) body.replace(at, 2, serverName());
+  return body;
+}
 }  // namespace
 
 KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -262,6 +284,20 @@ void KOReaderSettingsActivity::handleSelection() {
       requestUpdate();
       break;
     }
+    case ROW_INCLUDE_BOOKMARKS:
+      toggleAfterQuestion(StrId::STR_SYNC_BOOKMARKS_WARNING, KOREADER_STORE.getSyncBookmarks(),
+                          &KOReaderCredentialStore::setSyncBookmarks);
+      break;
+    case ROW_SYNC_OPEN_CLOSE:
+      if (!autosync::backgroundSupported() || !KOREADER_STORE.hasCredentials()) return;
+      toggleAfterQuestion(StrId::STR_SYNC_ON_OPEN_CLOSE_WARNING, KOREADER_STORE.getSyncOnOpenClose(),
+                          &KOReaderCredentialStore::setSyncOnOpenClose);
+      break;
+    case ROW_SYNC_ON_SLEEP:
+      if (!KOREADER_STORE.hasCredentials()) return;
+      toggleAfterQuestion(StrId::STR_SYNC_ON_SLEEP_WARNING, KOREADER_STORE.getSyncOnSleep(),
+                          &KOReaderCredentialStore::setSyncOnSleep);
+      break;
     case ROW_SYNC_BEHAVIOR: {
       const auto current = KOREADER_STORE.getSyncBehavior();
       KOREADER_STORE.setSyncBehavior(current == KOReaderSyncBehavior::ASK_EVERY_TIME
@@ -298,6 +334,30 @@ void KOReaderSettingsActivity::handleSelection() {
   }
 }
 
+void KOReaderSettingsActivity::toggleAfterQuestion(const StrId question, const bool enabled,
+                                                   void (KOReaderCredentialStore::*set)(bool)) {
+  if (enabled) {
+    (KOREADER_STORE.*set)(false);
+    KOREADER_STORE.saveToFile();
+    requestUpdate();
+    return;
+  }
+  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, std::string{},
+                                                              I18N.get(ROW_LABELS[selectedIndex]));
+  if (!confirmation) {
+    LOG_ERR("KOSync", "OOM: sync question");
+    return;
+  }
+  confirmation->setDetails(askAbout(I18N.get(question)));
+  confirmation->setOptionLabels(StrId::STR_CANCEL, StrId::STR_ON);
+  startActivityForResult(std::move(confirmation), [this, set](const ActivityResult& result) {
+    if (result.isCancelled) return;
+    (KOREADER_STORE.*set)(true);
+    KOREADER_STORE.saveToFile();
+    requestUpdate();
+  });
+}
+
 void KOReaderSettingsActivity::listScreen(UiApp::ScreenType& screen, void* user) {
   static_cast<KOReaderSettingsActivity*>(user)->buildListScreen(screen);
 }
@@ -325,10 +385,7 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       rowValue = KOREADER_STORE.getServerUrl();
       if (rowValue.empty()) {
         // Show which server the default actually is, scheme stripped for space
-        std::string defaultUrl = KOREADER_STORE.getBaseUrl();
-        const auto schemeEnd = defaultUrl.find("://");
-        if (schemeEnd != std::string::npos) defaultUrl.erase(0, schemeEnd + 3);
-        rowValue = std::string(tr(STR_DEFAULT_VALUE)) + ": " + defaultUrl;
+        rowValue = std::string(tr(STR_DEFAULT_VALUE)) + ": " + serverName();
       }
       break;
     case ROW_SERVER_TYPE:
@@ -345,16 +402,34 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       break;
     case ROW_INCLUDE_STATS:
     case ROW_INCLUDE_CLIPPINGS:
+    case ROW_INCLUDE_BOOKMARKS:
       item.sectionHeading = row == ROW_INCLUDE_STATS ? tr(STR_WHAT_TO_SYNC) : nullptr;
       if (noExtensions) {
         rowValue = tr(STR_REQUIRES_CROSSPOINT_SYNC);
         item.enabled = false;
       } else {
         item.toggle = true;
-        item.toggleChecked =
-            row == ROW_INCLUDE_STATS ? KOREADER_STORE.getSyncStats() : KOREADER_STORE.getSyncClippings();
+        item.toggleChecked = row == ROW_INCLUDE_STATS       ? KOREADER_STORE.getSyncStats()
+                             : row == ROW_INCLUDE_CLIPPINGS ? KOREADER_STORE.getSyncClippings()
+                                                            : KOREADER_STORE.getSyncBookmarks();
       }
       break;
+    case ROW_SYNC_OPEN_CLOSE:
+    case ROW_SYNC_ON_SLEEP: {
+      const bool opening = row == ROW_SYNC_OPEN_CLOSE;
+      if (opening) item.sectionHeading = tr(STR_AUTOMATIC_SYNC);
+      if (opening && !autosync::backgroundSupported()) {
+        rowValue = tr(STR_SYNC_NEEDS_PSRAM);
+        item.enabled = false;
+      } else if (needsCredentials) {
+        rowValue = std::string("[") + tr(STR_SET_CREDENTIALS_FIRST) + "]";
+        item.enabled = false;
+      } else {
+        item.toggle = true;
+        item.toggleChecked = opening ? KOREADER_STORE.getSyncOnOpenClose() : KOREADER_STORE.getSyncOnSleep();
+      }
+      break;
+    }
     case ROW_SYNC_BEHAVIOR:
       item.sectionHeading = tr(STR_SYNC_OPTIONS);
       rowValue =
