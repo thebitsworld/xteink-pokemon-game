@@ -145,6 +145,14 @@ inline char* utf8AppendCodepoint(char* output, const uint32_t codepoint) {
   return output;
 }
 
+// Turns control bytes, NUL included, into spaces and keeps every byte offset: a NUL in a damaged text file would
+// otherwise end its line early. Bad UTF-8 itself is drawn as U+FFFD by utf8NextCodepoint.
+inline void utf8BlankControls(std::string& text) {
+  for (char& c : text) {
+    if (static_cast<unsigned char>(c) < 0x20 && c != '\t') c = ' ';
+  }
+}
+
 // Removes soft hyphens (U+00AD): titles are drawn in one piece, where they would show or count as letters.
 inline void utf8StripSoftHyphens(std::string& text) {
   for (size_t at = text.find("\xC2\xAD"); at != std::string::npos; at = text.find("\xC2\xAD", at)) text.erase(at, 2);

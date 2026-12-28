@@ -198,3 +198,9 @@ TEST(Utf8StripSoftHyphens, RemovesEveryOneAndNothingElse) {
   utf8StripSoftHyphens(plain);
   EXPECT_EQ(plain, "Ch\xC6\xB0\xC6\xA1ng 1");
 }
+
+TEST(Utf8BlankControls, KeepsTheTextAfterANulAndEveryOffset) {
+  std::string line("a\0b\x01\tc\xC4\x83\xFF", 9);
+  utf8BlankControls(line);
+  EXPECT_EQ(line, "a b \tc\xC4\x83\xFF");
+}
