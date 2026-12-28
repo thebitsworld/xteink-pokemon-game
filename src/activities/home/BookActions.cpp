@@ -370,6 +370,7 @@ ListReadState readStateForList(const std::string& fullPath, bool* unsure) {
   } else {
     return ListReadState::Unread;
   }
+  if (!BookReadingStats::peekOpened(cachePath)) return ListReadState::Unread;  // only its cover was made
   return BookReadingStats::peekCompleted(cachePath, unsure) ? ListReadState::Finished : ListReadState::Opened;
 }
 
