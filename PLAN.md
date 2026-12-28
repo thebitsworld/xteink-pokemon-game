@@ -137,11 +137,17 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      `--file-browser-sync-return`, `--filename-font-dir`; X3 `--page-ahead` (chạy xong nhưng không thấy kết quả);
      X4 Pro `--clipping-selection` lúc đạt lúc không ("Saved highlight was not drawn"). Chưa biết lỗi ở test hay ở máy.
 
-220. [vừa] **Thư viện đếm lại mọi sách mỗi lần đổi bộ lọc** (người dùng X4 Pro báo 2026-12-24,
-     [issue 8](https://github.com/thebitsworld/xteink-pokemon-game/issues/8), 253 sách; đọc code 2026-12-28: main vẫn vậy).
-     `InkLibraryActivity` chỉ giữ kết quả của một bộ lọc nên Chưa đọc > Đã xong > Chưa đọc là ba lượt quét; bỏ khi rời
-     Thư viện. Mỗi sách tốn vài lần tìm trên thẻ. Ẩn sách đã xong hoặc một loại tệp thì Tất cả cũng quét lại mỗi lần vào.
-     Họ còn báo màn Tìm đứng hơn 10 giây khi ẩn sách đã xong (chưa tái hiện). 188 chỉ sửa phần sách gần đây.
+220. **(máy)** [vừa] **Thư viện đếm lại mọi sách mỗi lần đổi bộ lọc** (người dùng X4 Pro báo 2026-12-24,
+     [issue 8](https://github.com/thebitsworld/xteink-pokemon-game/issues/8), 253 sách). Sửa 2026-12-28 trên
+     `fix/library-filter-cache`, đã vào `integration/batch-5`, chờ chủ duyệt vào main: trạng thái từng sách giữ trong RAM (2 byte
+     một sách), một lượt trả lời mọi bộ lọc, sau đó chỉ xem lại sách có thay đổi. Giả lập X4 Pro, 253 sách, lượt truy cập thẻ
+     khi đổi bộ lọc: ~1.500 -> 0-24 (lượt đầu sau khi khởi động vẫn ~1.500). Màn Tìm khi ẩn sách đã xong: tái hiện được, thẻ
+     giả lập chậm thì đứng 51 giây; nay 0,17 giây là vào, vừa đếm vừa nhận phím. X3 / X4 trên 1.024 sách: bỏ bảng khi rời Thư
+     viện. Thử: X4 Pro và X3, thẻ nhiều sách, Chưa đọc > Đã xong > Chưa đọc, đọc xong một cuốn rồi vào lại: chỉ đếm một lần,
+     số đúng; X3 với ~10.000 sách: không crash.
+
+222. [nhỏ] **Sách chưa đọc rơi khỏi mục Chưa đọc khi máy tạo bìa** (thấy lúc làm 220, có từ trước): bìa tạo ra thư mục cache của
+     sách, mà bộ lọc coi có thư mục là đã mở. Giả lập: xem một trang 6 bìa thì mục Chưa đọc bớt 6 cuốn. Chờ chủ quyết.
 
 221. **(máy)** [nhỏ] **X3 crash khi vào Cài đặt** (chủ báo 2026-12-28, v2.19.1; lúc đầu tưởng là khi mở sách, chủ xác nhận là
      vào Cài đặt). **Đã sửa** (5baa6769c), phát hành trong v2.19.2; X4 dùng chung bản nên cũng có thể bị,
