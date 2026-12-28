@@ -322,7 +322,11 @@ xem "Đã bỏ" / "Đã xong".)
     của OperationStatus (0x3A, chỉ đọc; TI SLUUBD4A 1.1.3, 2.27). Chip đang ở cấu hình mặc định TI (Tenor chỉ ghi
     Design / Learned FCC 1871 khi chip mang 3000 mặc định), EDV2 tự bù (mặc định 3501 mV cố định), nên lần xả chỉ được
     tính khi xả từ đầy tới EDV2 (~7%) không sạc, và dòng lúc chạm EDV2 >= 3C/32 ~176 mA (bật đèn nền / Wi-Fi lúc cuối).
-    Chờ chủ thử một chu kỳ: dòng có giữ "Đủ chuẩn" tới cuối không, Tình trạng pin có đổi khỏi 1871/1871 không.
+    **Chủ thử 2026-12-28:** xả 100% -> 7%, dòng ghi "Không đủ chuẩn", Độ khỏe pin **2872 / 3000** (ngày 8/12 là 1871 / 1871): chip
+    đã về mặc định 3000 của TI, chưa rõ từ lúc nào; % pin và thời gian còn lại đang sai. Không học lại bằng cách xả: mỗi lần giảm
+    tối đa 256 mAh, và cần ~282 mA lúc chạm EDV2.
+    **Làm sau (chủ quyết 2026-12-28), chờ chủ cho phép ghi chip pin:** ghi Design Capacity và Learned FCC 1871 chỉ khi chip đang ở
+    3000, như Tenor (`lib/hal/Bq27220Capacity.cpp`). Cách khác, không ghi chip: tính % theo điện áp khi Design Capacity là 3000.
 
 ## D. Plus: phần cứng, độ bền
 
