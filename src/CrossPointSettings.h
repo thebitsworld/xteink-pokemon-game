@@ -865,6 +865,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t quickActionsTrigger = 0;
   // xteink-pokemon: the swipe-down panel's hidden tiles, one bit per QuickTileKind (touch readers).
   uint8_t quickPanelHidden = 0;
+  // xteink-pokemon: hyphenation leaves headings (h1-h6) alone.
+  uint8_t wholeHeadings = 0;
   // xteink-pokemon: untried ways of driving the panel, one bit each (src/util/PanelTrials.h); hidden, all off.
   uint8_t panelTrials = 0;
   // Tilt-based page turning on devices with a supported IMU (X3 and Sticky).
@@ -894,6 +896,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint16_t frontlightScheduleEnd = 0xFFFF;
   // Language setting (Language enum index, default 0 = EN)
   char filenameFallbackFont[64] = "";  // Folder name under /.crossink/languages/fonts; empty disables fallback.
+  // xteink-pokemon: the menus' font, a family of /.fonts (src/UiFontSystem.h); empty = the built-in one.
+  char uiFontFamily[64] = "";
   char languageCode[32] = "EN";        // Preferred identity survives temporary English fallback.
   uint64_t languageCacheGeneration = 0;
   // Enabled keyboard layouts. Zero derives a default from the UI language;

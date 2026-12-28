@@ -271,6 +271,30 @@ TEST_F(ChapterHtmlSlimParserTest, NestedQuotationKeepsPrecedingWordOutsideQuote)
   EXPECT_GT(parser.currentPage->elements[1]->yPos, introductionLine.yPos);
 }
 
+TEST_F(ChapterHtmlSlimParserTest, WholeHeadingsAreNotHyphenated) {
+  const XML_Char* none[] = {nullptr};
+  for (const bool whole : {false, true}) {
+    renewParser();
+    parser.hyphenationEnabled = true;
+    parser.setWholeHeadings(whole);
+    ChapterHtmlSlimParser::startElement(&parser, "h2", none);
+    ChapterHtmlSlimParser::characterData(&parser, "Title ", 6);
+    ASSERT_NE(parser.currentTextBlock, nullptr);
+    EXPECT_EQ(parser.currentTextBlock->isHyphenationEnabled(), !whole);
+    // A line break inside the heading starts another block of the same heading.
+    ChapterHtmlSlimParser::startElement(&parser, "br", none);
+    ChapterHtmlSlimParser::endElement(&parser, "br");
+    ChapterHtmlSlimParser::characterData(&parser, "More ", 5);
+    EXPECT_EQ(parser.currentTextBlock->isHyphenationEnabled(), !whole);
+    ChapterHtmlSlimParser::endElement(&parser, "h2");
+    ChapterHtmlSlimParser::startElement(&parser, "p", none);
+    ChapterHtmlSlimParser::characterData(&parser, "Body ", 5);
+    ASSERT_NE(parser.currentTextBlock, nullptr);
+    EXPECT_TRUE(parser.currentTextBlock->isHyphenationEnabled());
+    ChapterHtmlSlimParser::endElement(&parser, "p");
+  }
+}
+
 TEST_F(ChapterHtmlSlimParserTest, NestedHeadingDoesNotAbsorbSingleBufferedWord) {
   ChapterHtmlSlimParser::startElement(&parser, "div", nullptr);
   ChapterHtmlSlimParser::characterData(&parser, "Before", 6);

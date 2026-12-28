@@ -172,6 +172,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_HYPHENATION, &CrossPointSettings::hyphenationEnabled, "hyphenationEnabled",
                           StrId::STR_CAT_READER));
+  add(SettingInfo::Toggle(StrId::STR_WHOLE_HEADINGS, &CrossPointSettings::wholeHeadings, "wholeHeadings",
+                          StrId::STR_CAT_READER));
   // Page Background (pageBackground:: in Epub/PageBackground.h): Off, then lines, grid, dots.
   add(SettingInfo::Enum(StrId::STR_RULED_LINES, &CrossPointSettings::ruledLines,
                         {StrId::STR_OFF, StrId::STR_BG_LINES_LIGHT, StrId::STR_BG_LINES_MEDIUM, StrId::STR_BG_LINES_DARK,

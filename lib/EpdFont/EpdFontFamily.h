@@ -50,6 +50,14 @@ class EpdFontFamily {
     family.languageBold = boldFont;
     return family;
   }
+  // The menu font chosen from the SD card (PLAN 173): its letters come first, everything it lacks from the family as
+  // before. Line metrics stay the family's own, so no layout moves. nullptr takes it off.
+  EpdFontFamily withUiFonts(const EpdFont* regularFont, const EpdFont* boldFont = nullptr) const {
+    auto family = *this;
+    family.uiRegular = regularFont;
+    family.uiBold = boldFont;
+    return family;
+  }
   bool hasLanguageFonts() const { return languageRegular != nullptr; }
   // Optional ink bounds use font coordinates, increasing upward from the baseline.
   void getTextDimensions(const char* string, int* w, int* h, Style style = REGULAR, int* inkMinY = nullptr,
@@ -83,6 +91,9 @@ class EpdFontFamily {
   const EpdFont* fallbackBold = nullptr;
   const EpdFont* languageRegular = nullptr;
   const EpdFont* languageBold = nullptr;
+  const EpdFont* uiRegular = nullptr;
+  const EpdFont* uiBold = nullptr;
+  const EpdFont* getUiFont(Style style) const { return (style & BOLD) && uiBold ? uiBold : uiRegular; }
   const EpdFont* getLanguageFont(Style style) const {
     return (style & BOLD) && languageBold ? languageBold : languageRegular;
   }

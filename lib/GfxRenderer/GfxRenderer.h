@@ -291,6 +291,11 @@ class GfxRenderer {
   // Attach before the filename fallback: its composites copy the family as it is then.
   bool setLanguageFallback(int fontId, const EpdFont* regular, const EpdFont* bold);
   int filenameFontId(int primaryFontId) const;
+  // The menu font from the SD card (EpdFontFamily::withUiFonts) on one registered family and its filename composite;
+  // regular = nullptr takes it off. False when fontId is not registered.
+  bool setUiFonts(int fontId, const EpdFont* regular, const EpdFont* bold);
+  // Registers a second id for a family (theme fonts that share their faces with the reader). Again is harmless.
+  bool copyFont(int fromFontId, int toFontId);
   bool setFilenameFallback(int primaryFontId, int compositeFontId, const EpdFont* regular, const EpdFont* bold);
   void clearFilenameFallbacks();
   // Ensure SD card font glyph data is loaded for the given text. Called from layout code

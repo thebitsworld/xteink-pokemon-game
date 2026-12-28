@@ -196,6 +196,9 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
 const EpdFontData* EpdFontFamily::getData(const Style style) const { return getFont(style)->data; }
 
 EpdFontFamily::GlyphData EpdFontFamily::findGlyphData(const uint32_t cp, const Style style) const {
+  if (const auto ui = getUiFont(style)) {
+    if (const auto glyph = ui->findGlyph(cp)) return {ui->data, glyph};
+  }
   const EpdFont* font = getFont(style);
   if (const EpdGlyph* glyph = font->findGlyph(cp)) {
     return {font->data, glyph};
@@ -289,7 +292,8 @@ uint32_t EpdFontFamily::getFallbackCodepoint(const uint32_t cp, const Style styl
 bool EpdFontFamily::hasCodepoint(const uint32_t cp, const Style style) const {
   const auto extra = getFallbackFont(style);
   const auto language = getLanguageFont(style);
-  return getFont(style)->hasCodepoint(cp) || regular->hasCodepoint(cp) || (fallback && fallback->hasCodepoint(cp)) ||
+  const auto ui = getUiFont(style);
+  return (ui && ui->hasCodepoint(cp)) || getFont(style)->hasCodepoint(cp) || regular->hasCodepoint(cp) || (fallback && fallback->hasCodepoint(cp)) ||
          (language && language->hasCodepoint(cp)) || (languageRegular && languageRegular->hasCodepoint(cp)) ||
          (extra && extra->hasCodepoint(cp)) || (fallbackRegular && fallbackRegular->hasCodepoint(cp));
 }
@@ -297,9 +301,11 @@ bool EpdFontFamily::hasCodepoint(const uint32_t cp, const Style style) const {
 int8_t EpdFontFamily::getKerning(const uint32_t leftCp, const uint32_t rightCp, const Style style) const {
   if (syntheticGlyph::isSpaceFallback(leftCp) || syntheticGlyph::isSpaceFallback(rightCp)) return 0;
   const auto primary = getFont(style);
-  if (!fallbackRegular && !languageRegular) return primary->getKerning(leftCp, rightCp);
+  const auto ui = getUiFont(style);
+  if (!fallbackRegular && !languageRegular && !ui) return primary->getKerning(leftCp, rightCp);
   // Never apply a kerning pair across different faces in a mixed-script filename.
   const auto owner = [&](uint32_t cp) -> const EpdFont* {
+    if (ui && ui->hasCodepoint(cp)) return ui;
     if (primary->hasCodepoint(cp)) return primary;
     if (regular->hasCodepoint(cp)) return regular;
     if (fallback && fallback->hasCodepoint(cp)) return fallback;
@@ -315,5 +321,7 @@ int8_t EpdFontFamily::getKerning(const uint32_t leftCp, const uint32_t rightCp, 
 }
 
 uint32_t EpdFontFamily::applyLigatures(const uint32_t cp, const char*& text, const Style style) const {
+  // The menu font has no ligatures; a built-in one would stand out among its letters.
+  if (const auto ui = getUiFont(style); ui && ui->hasCodepoint(cp)) return cp;
   return getFont(style)->applyLigatures(cp, text);
 }

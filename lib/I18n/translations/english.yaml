@@ -2973,3 +2973,8 @@ STR_SAVE_DEFAULT_READER_SETTINGS_FAILED: "Could not save the default reader sett
 STR_READING_SPEED: "Reading speed"
 STR_WPM: "wpm"
 STR_WORDS_PER_MIN: "Words/Min"
+STR_WHOLE_HEADINGS: "No Hyphenation in Headings"
+STR_UI_FONT: "UI font"
+STR_UI_FONT_HINT: "Menus only. Fonts: /.fonts"
+STR_UI_FONT_NO_SIZE: "No size of this font fits the menus."
+STR_UI_FONT_CHOOSE_AGAIN: "choose again"

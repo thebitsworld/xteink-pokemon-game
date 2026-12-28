@@ -164,6 +164,10 @@ If a pack installs but doesn't seem to do anything, check that the EPUB's
 language matches the pack and that **Hyphenation** is enabled under **Page
 Layout** or in the book's **Layout** menu.
 
+**No Hyphenation in Headings**, below it under **Page Layout**, keeps the words
+of chapter headings whole while body text is still hyphenated. It is off by
+default; turning it on lays hyphenated books out again.
+
 ### Make a pack for another language
 
 Start with a compiled trie from [Typst Hypher's `tries/` directory](https://github.com/typst/hypher/tree/main/tries).

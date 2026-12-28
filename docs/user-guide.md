@@ -431,6 +431,8 @@ Every reader shows a setting the same way, by the kind of choice it is:
 - **UI text size**: **Default** or **Small**. Small sets the text of the menus, tabs, Today and the Library one
   size smaller (more fits on a line, rows get shorter). It takes effect on the next screen drawn. The reader's
   page text (Reader > Font Options), Lua apps and a few older screens keep their size.
+- **UI font** (X4 Classic, X4 Pro, Metalio Plus): the menus in a font family of your SD card; **Default** is the
+  built-in one. See [Menu Font](./sd-card-fonts.md#menu-font).
 - **Screen transition** (Metalio Plus only, off by default): a new screen comes in as one sweep across the screen
   instead of all at once: **Top to bottom**, **Diagonal** (from the top-left corner) or **Right to left**. The screen it ends on is the same; a screen change takes a little longer.
 

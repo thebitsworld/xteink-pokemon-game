@@ -3012,3 +3012,8 @@ STR_SAVE_DEFAULT_READER_SETTINGS_FAILED: "Không lưu được cài đặt đọ
 STR_READING_SPEED: "Tốc độ đọc"
 STR_WPM: "từ/phút"
 STR_WORDS_PER_MIN: "Từ/phút"
+STR_WHOLE_HEADINGS: "Không ngắt từ trong tiêu đề"
+STR_UI_FONT: "Phông giao diện"
+STR_UI_FONT_HINT: "Chỉ cho menu. Thư mục: /.fonts"
+STR_UI_FONT_NO_SIZE: "Không có cỡ chữ vừa với menu."
+STR_UI_FONT_CHOOSE_AGAIN: "hãy chọn lại"

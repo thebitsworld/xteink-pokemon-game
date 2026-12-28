@@ -563,6 +563,23 @@ TEST_F(SectionPersistenceTest, PatternChangesDoNotInvalidateDisabledHyphenation)
   EXPECT_TRUE(reopened.loadSectionFile(harness.spec));
 }
 
+TEST_F(SectionPersistenceTest, WholeHeadingsInvalidateOnlyHyphenatedSections) {
+  for (const bool hyphenated : {false, true}) {
+    Storage.reset();
+    testTocEntries.clear();
+    SectionHarness harness;
+    harness.spec.hyphenationEnabled = hyphenated;
+    harness.begin();
+    harness.appendPages(1);
+    ASSERT_TRUE(harness.commit(kFullVersion));
+    harness.finishSuccessfulCommit();
+    Section reopened(harness.epub, 0, harness.renderer);
+    EXPECT_TRUE(reopened.loadSectionFile(harness.spec));
+    harness.spec.wholeHeadings = true;
+    EXPECT_EQ(reopened.loadSectionFile(harness.spec), !hyphenated);
+  }
+}
+
 TEST_F(SectionPersistenceTest, CharacterSpacingInvalidatesCompleteAndPartialSections) {
   for (const auto version : {kFullVersion, kPartialVersion}) {
     Storage.reset();
