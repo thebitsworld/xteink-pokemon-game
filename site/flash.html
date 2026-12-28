@@ -53,6 +53,13 @@
         <label class="choice"><input type="radio" name="source" id="source-release" value="release"><span><strong>Bản phát hành mới nhất</strong><small id="release-note">Đang tìm bản phát hành mới nhất…</small></span></label>
         <label class="choice"><input type="radio" name="source" id="source-files" value="files"><span><strong>Tệp của tôi</strong><small>Một tệp <code>.bin</code> tải từ <a id="releases-link" href="#">GitHub Releases</a> hoặc do bạn tự dựng.</small></span></label>
       </div>
+      <div id="release-details" hidden>
+        <details id="release-notes"><summary>Có gì mới trong bản này</summary><div id="release-notes-body" class="release-notes" lang="en"></div></details>
+        <details id="release-files"><summary>Tệp và mã kiểm tra SHA-256</summary>
+          <ul id="release-files-body"></ul>
+          <p class="muted">Trang tự kiểm tra các mã này trước khi ghi. Bạn chỉ cần chúng khi tự tải tệp về.</p>
+        </details>
+      </div>
       <div id="own-files" hidden>
         <div class="file-row"><label for="file-app">Firmware (<code>.bin</code>)</label><input type="file" id="file-app" accept=".bin"></div>
         <div class="file-row" id="file-boot-row"><label for="file-boot"><code>bootloader.bin</code></label><input type="file" id="file-boot" accept=".bin"></div>
@@ -103,14 +110,26 @@
     </details>
   </section>
 
-  <h2 id="trouble">Máy đọc không hiện ra</h2>
+  <h2 id="trouble">Khắc phục sự cố</h2>
+  <h3>Máy đọc không hiện ra trong danh sách</h3>
   <ul>
     <li><b>Đánh thức máy.</b> Máy đang ngủ thì không xuất hiện trên USB. Bấm nút nguồn, chờ màn hình chính, rồi bấm nút kết nối lần nữa.</li>
     <li><b>Thử cáp khác và cổng USB khác</b>, cắm thẳng vào máy tính thay vì qua hub.</li>
-    <li><b>Đóng các chương trình khác</b> đang dùng cổng serial: Arduino, PlatformIO, phần mềm theo dõi cổng serial, một tab nạp firmware khác.</li>
     <li><b>X4 Pro / X4 Classic đang ở chế độ Ổ USB</b> sẽ hiện ra như một ổ đĩa, không phải cổng serial: hãy tháo ổ (eject) trước.</li>
     <li><b>Linux:</b> thêm tài khoản của bạn vào nhóm <code>dialout</code> (hoặc <code>uucp</code> trên Arch) rồi đăng nhập lại.</li>
     <li><b>Máy Xteink vẫn không hiện?</b> Có thể máy bị khoá USB: trên máy bị khoá, cổng không xuất hiện, hoặc có xuất hiện nhưng trang dừng lại với thông báo bảo mật. Khi đó hãy <a href="locked.html">cài bằng thẻ SD</a>.</li>
+  </ul>
+  <h3 id="port-recovery">Khôi phục cổng USB khi máy treo</h3>
+  <ol>
+    <li>Rút cáp USB và đóng các tab khác đang mở trang này.</li>
+    <li><b>Máy Xteink:</b> bấm rồi thả nút <b>Reset</b> (trong lỗ nhỏ), sau đó giữ nút <b>nguồn</b> vài giây. <b>Metalio Plus:</b> giữ nút <b>nguồn</b> 10 giây, thả ra rồi bấm một lần.</li>
+    <li>Chờ màn hình chính, cắm cáp lại rồi bấm nút kết nối lần nữa.</li>
+  </ol>
+  <h3 id="port-busy">Cổng hiện ra nhưng không mở được, hoặc ghi giữa chừng thì đứt</h3>
+  <ul>
+    <li><b>Đóng Serial Monitor</b> và mọi chương trình khác đang dùng cổng serial: Arduino, PlatformIO, một tab nạp firmware khác. Mỗi lúc chỉ một chương trình giữ được cổng, nên đừng mở Serial Monitor trong lúc trang đang ghi.</li>
+    <li><b>Giữ trang này mở và máy tính không ngủ</b> cho tới khi có thông báo xong.</li>
+    <li><b>Ghi bị đứt giữa chừng?</b> Làm các bước khôi phục cổng ở trên rồi chạy lại từ đầu: trang ghi lại toàn bộ và kiểm tra từng phần đã ghi.</li>
   </ul>
   <h2>Sau khi cài</h2>
   <ul>

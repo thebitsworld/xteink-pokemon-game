@@ -19,6 +19,10 @@ struct BookSyncFile {
   uint32_t clippingsStamp = 0;
   uint32_t walkStamp = 0;      // first walk (sync scope) that finished this book
   uint32_t idsGeneration = 0;  // SyncIds::generation() it was recorded under; 0 = not recorded
+  // The server's position when this reader last synced the book by itself or with Sync Book: tells a sync the reader
+  // starts by itself whether the server has moved since (AutoSyncDecision).
+  bool hasSeen = false;
+  float seenPercentage = 0;
 
   // The book's cache folder, or empty for formats without one. Never creates it.
   static std::string cachePathFor(const std::string& bookPath);
@@ -46,5 +50,8 @@ struct BookSyncFile {
   static bool onFileChanged(const std::string& bookPath);
   // First-walk stamps: the walk with this id already finished the book.
   static void stampWalk(const std::string& bookPath, uint32_t walkId);
+  static void rememberRemote(const std::string& bookPath, float percentage);
+  // Another way of syncing sent the book: what the server holds now is not known here.
+  static void forgetRemote(const std::string& bookPath);
   static bool walkStamped(const std::string& bookPath, uint32_t walkId);
 };

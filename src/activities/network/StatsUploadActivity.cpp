@@ -977,6 +977,7 @@ void StatsUploadActivity::flushProgressBatch() {
         failBook(bookPath, SyncPending::PROGRESS_BIT, KOReaderSyncClient::errorString(single));
         continue;
       }
+      BookSyncFile::forgetRemote(bookPath);
       SyncPending::clear(bookPath, SyncPending::PROGRESS_BIT);
       RenderLock lock(*this);
       ++uploaded;
@@ -984,6 +985,7 @@ void StatsUploadActivity::flushProgressBatch() {
   } else if (result == KOReaderSyncClient::OK) {
     LOG_INF("StatsSync", "Batch progress upload: %u books", static_cast<unsigned>(count));
     SyncPending::clearPaths(progressBatchPaths, SyncPending::PROGRESS_BIT);
+    for (const auto& bookPath : progressBatchPaths) BookSyncFile::forgetRemote(bookPath);
     RenderLock lock(*this);
     uploaded += count;
   } else {

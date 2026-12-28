@@ -354,6 +354,12 @@ class OptionPopup {
 
   bool isActive() const { return active; }
 
+  // A wrapped paragraph between the title and the options. Call after show().
+  void setDetails(std::string text) {
+    details = std::move(text);
+    layoutValid = false;
+  }
+
   void dismiss(MappedInputManager& input, const std::function<void()>& requestUpdate) {
     if (active) cancel(input, requestUpdate, false);
   }
@@ -390,7 +396,14 @@ class OptionPopup {
     const int titleH = static_cast<int>(titleLines.size()) * renderer.getLineHeight(t.cardTitle.id);
     const auto& note = selectedNote();
     const int noteLines = note.visible() ? (note.secondBoldLabel && note.secondBody ? 2 : 1) : 0;
-    const int noteH = noteLines * renderer.getLineHeight(t.secondary.id) + (noteLines ? t.gap / 2 : 0);
+    int noteH = noteLines * renderer.getLineHeight(t.secondary.id) + (noteLines ? t.gap / 2 : 0);
+    if (!details.empty()) {
+      noteH += t.gap + renderer.getLineHeight(t.secondary.id) *
+                           static_cast<int>(renderer
+                                                .wrappedText(t.secondary.id, details.c_str(), contentW,
+                                                             MAX_DETAIL_LINES, t.secondary.style)
+                                                .size());
+    }
     const int footerH = confirmationMode ? t.controlH + t.gap : 0;
     const int top = t.pad * 2 + titleH + t.gap / 2 + noteH;
     const int fixedH = top + footerH + t.pad;
@@ -449,6 +462,14 @@ class OptionPopup {
       y += renderer.getLineHeight(t.cardTitle.id);
     }
     y += t.gap / 2;
+    if (!details.empty()) {
+      for (const auto& line :
+           renderer.wrappedText(t.secondary.id, details.c_str(), contentW, MAX_DETAIL_LINES, t.secondary.style)) {
+        ink::text(renderer, t.secondary, left, y, line.c_str());
+        y += renderer.getLineHeight(t.secondary.id);
+      }
+      y += t.gap;
+    }
     const auto& note = selectedNote();
     const auto drawNote = [&](const char* label, const char* body) {
       if (!label || !body) return;
@@ -538,6 +559,8 @@ class OptionPopup {
   bool confirmationMode = false;
   bool footerFocused = false;
   std::string title;
+  std::string details;
+  static constexpr int MAX_DETAIL_LINES = 10;
   std::vector<std::string> ownedStrings;
   OptionLabels borrowedLabels;
   OptionLabels labels() const {
@@ -569,6 +592,7 @@ class OptionPopup {
 
   void activate(int currentIndex) {
     inertOptionIndex = -1;
+    details.clear();
     optionNotes.clear();
     layoutValid = false;
     firstOptionIndex = -1;

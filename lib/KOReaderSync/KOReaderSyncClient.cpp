@@ -46,6 +46,7 @@
 extern "C" void wolfSSL_Arduino_Serial_Print(const char* const msg) { LOG_DBG("WOLFSSL", "%s", msg); }
 #endif
 
+KOReaderSyncClient::Limits KOReaderSyncClient::limits;
 int KOReaderSyncClient::lastHttpCode = 0;
 int KOReaderSyncClient::lastTransportError = 0;
 
@@ -184,6 +185,7 @@ constexpr const char* RESPONSE_PATH = "/.crosspoint/progress-sync.tmp";
 
 KOReaderSyncClient::Error readProgressResponse(const std::string& url, JsonDocument& doc, const JsonDocument& filter) {
   using Client = KOReaderSyncClient;
+  if (Client::cancelled()) return Client::NETWORK_ERROR;
   if (filter.overflowed() || insufficientHeap()) return Client::LOW_MEMORY;
   if (!Storage.exists("/.crosspoint") && !Storage.mkdir("/.crosspoint")) {
     LOG_ERR("KOSync", "Cannot create response directory");
@@ -238,8 +240,9 @@ KOReaderSyncClient::Error readProgressResponse(const std::string& url, JsonDocum
       LOG_ERR("KOSync", "Bad response URL");
       return Client::NETWORK_ERROR;
     }
+    http.setTimeout(Client::limits.timeoutMs);
     applyAuthHeaders(http);
-    const int status = http.GET(store);
+    const int status = http.GET(store, Client::limits.cancelled);
     complete = http.responseComplete();
 #endif
     Client::lastHttpCode = status;
@@ -575,6 +578,10 @@ void fillProgressJson(JsonObject item, const KOReaderProgress& progress) {
 
 // PUT `body` as JSON with the account headers; returns the HTTP code (<= 0 on transport errors).
 int putJson(const std::string& url, const std::string& body) {
+  if (KOReaderSyncClient::cancelled()) {
+    KOReaderSyncClient::lastHttpCode = -1;
+    return -1;
+  }
 #ifdef SIMULATOR
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
@@ -601,6 +608,7 @@ int putJson(const std::string& url, const std::string& body) {
     KOReaderSyncClient::lastTransportError = -1;
     return -1;
   }
+  http.setTimeout(KOReaderSyncClient::limits.timeoutMs);
   applyAuthHeaders(http);
   http.addHeader("Content-Type", "application/json");
   size_t received = 0;
@@ -609,7 +617,8 @@ int putJson(const std::string& url, const std::string& body) {
                                         if (length > MAX_AUTH_RESPONSE_BYTES - received) return false;
                                         received += length;
                                         return true;
-                                      });
+                                      },
+                                      KOReaderSyncClient::limits.cancelled);
   // HTTP 204 has no body even without Content-Length. The transport may
   // otherwise wait for connection close and report an incomplete empty body.
   const bool complete = http.responseComplete() || (status == 204 && received == 0);

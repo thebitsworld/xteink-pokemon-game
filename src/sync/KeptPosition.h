@@ -7,11 +7,14 @@
 // A remote position kept in sync_parked.bin, offered when its book is opened:
 // "Continue from 45% (Phone)?". Only books inside a folder (or the whole card)
 // whose first bulk sync has finished are offered one, so a book deliberately
-// kept out of synced folders is never prompted.
+// kept out of synced folders is never prompted; or any book, once the reader
+// syncs by itself (sync/AutoSync), which is what kept the position then.
 namespace KeptPosition {
 struct Offer {
   std::string document;  // the book's id under the configured match method
   SyncParked::Entry entry;
+  // This reader's position moved too since the last sync: always asked, whichever is further.
+  bool bothMoved = false;
 };
 
 // The kept position for an EPUB, if any. Nothing kept (the common case) costs

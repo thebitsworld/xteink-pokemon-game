@@ -16,8 +16,9 @@
 #include "activities/reader/BookReadingStats.h"
 
 namespace {
-// Version 2 adds walkStamp and idsGeneration after the version 1 fields.
-constexpr uint8_t VERSION = 2;
+// Version 2 adds walkStamp and idsGeneration after the version 1 fields, version 3 hasSeen and seenPercentage.
+constexpr uint8_t VERSION = 3;
+constexpr uint8_t VERSION_2 = 2;
 constexpr uint8_t VERSION_1 = 1;
 constexpr const char* FILE_NAME = "/sync.bin";
 
@@ -48,14 +49,17 @@ bool BookSyncFile::read(const std::string& cachePath, BookSyncFile& out) {
   uint8_t version = 0;
   uint8_t hasId = 0;
   uint8_t method = 0;
-  if (!reader.pod(version) || (version != VERSION && version != VERSION_1) || !reader.pod(hasId) ||
+  uint8_t hasSeen = 0;
+  if (!reader.pod(version) || version < VERSION_1 || version > VERSION || !reader.pod(hasId) ||
       !reader.pod(method) || !reader.read(out.id, sizeof(out.id)) || !reader.pod(out.fileSize) ||
       !reader.pod(out.statsStamp) || !reader.pod(out.clippingsStamp) ||
-      (version == VERSION && !(reader.pod(out.walkStamp) && reader.pod(out.idsGeneration)))) {
+      (version >= VERSION_2 && !(reader.pod(out.walkStamp) && reader.pod(out.idsGeneration))) ||
+      (version >= VERSION && !(reader.pod(hasSeen) && reader.pod(out.seenPercentage)))) {
     out = {};
     return false;
   }
   out.hasId = hasId != 0;
+  out.hasSeen = hasSeen != 0;
   out.method = static_cast<DocumentMatchMethod>(method);
   return true;
 }
@@ -66,10 +70,12 @@ bool BookSyncFile::write(const std::string& cachePath, const BookSyncFile& recor
   SyncFiles::Writer writer(path.c_str());
   const uint8_t hasId = record.hasId ? 1 : 0;
   const auto method = static_cast<uint8_t>(record.method);
+  const uint8_t hasSeen = record.hasSeen ? 1 : 0;
   const bool ok = writer.open() && writer.pod(VERSION) && writer.pod(hasId) && writer.pod(method) &&
                   writer.write(record.id, sizeof(record.id)) && writer.pod(record.fileSize) &&
                   writer.pod(record.statsStamp) && writer.pod(record.clippingsStamp) && writer.pod(record.walkStamp) &&
-                  writer.pod(record.idsGeneration) && writer.commit();
+                  writer.pod(record.idsGeneration) && writer.pod(hasSeen) && writer.pod(record.seenPercentage) &&
+                  writer.commit();
   if (!ok) LOG_ERR("SYNC", "Cannot save book sync record: %s", path.c_str());
   return ok;
 }
@@ -164,6 +170,7 @@ bool BookSyncFile::onFileChanged(const std::string& bookPath) {
     memset(record.id, 0, sizeof(record.id));
     record.fileSize = 0;
     record.idsGeneration = 0;
+    record.hasSeen = false;
     // Refresh both the main record and its backup so recovery cannot bring
     // back the old file's id. Keep the catch-up and first-walk stamps intact.
     if (!write(cachePath, record) || !write(cachePath, record)) return false;
@@ -193,6 +200,24 @@ void BookSyncFile::stampWalk(const std::string& bookPath, const uint32_t walkId)
   BookSyncFile record;
   read(cachePath, record);
   record.walkStamp = walkId;
+  write(cachePath, record);
+}
+
+void BookSyncFile::rememberRemote(const std::string& bookPath, const float percentage) {
+  const std::string cachePath = cachePathFor(bookPath);
+  BookSyncFile record;
+  read(cachePath, record);
+  if (record.hasSeen && record.seenPercentage == percentage) return;
+  record.hasSeen = true;
+  record.seenPercentage = percentage;
+  write(cachePath, record);
+}
+
+void BookSyncFile::forgetRemote(const std::string& bookPath) {
+  const std::string cachePath = cachePathFor(bookPath);
+  BookSyncFile record;
+  if (!read(cachePath, record) || !record.hasSeen) return;
+  record.hasSeen = false;
   write(cachePath, record);
 }
 

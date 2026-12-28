@@ -20,22 +20,25 @@ inline struct TestHttp {
   std::string url;
   bool validUrl = true, connected = false;
   size_t streamedBytes = 0;
+  unsigned timeoutMs = 0;
 } testHttp;
 namespace freeink {
 class SecureHttpClient {
  public:
   using Callback = std::function<bool(const uint8_t*, size_t)>;
+  using Abort = std::function<bool()>;
   ~SecureHttpClient() { end(); }
   void end() { testHttp.connected = false; }
   void setInsecure() {}
-  void setTimeout(unsigned) {}
+  void setTimeout(unsigned ms) { testHttp.timeoutMs = ms; }
   bool begin(const std::string& url) {
     testHttp.url = url;
     return testHttp.validUrl;
   }
   template <class Value>
   void addHeader(const char*, const Value&) {}
-  int GET(const Callback& callback) {
+  int GET(const Callback& callback, const Abort& abort = nullptr) {
+    if (abort && abort()) return -1;
     const size_t i = testHttp.urls.size();
     testHttp.urls.push_back(testHttp.url);
     const auto& reply = testHttp.replies.at(std::min(i, testHttp.replies.size() - 1));
@@ -54,7 +57,9 @@ class SecureHttpClient {
   }
   // Unbounded GET/sendRequest overloads intentionally absent: the device code
   // must use response sinks rather than silently accumulate a body.
-  int sendRequest(const char*, const uint8_t*, size_t, const Callback& callback) { return GET(callback); }
+  int sendRequest(const char*, const uint8_t*, size_t, const Callback& callback, const Abort& abort = nullptr) {
+    return GET(callback, abort);
+  }
   int sendRequest(const char*, const std::string&) { return 201; }  // existing account-creation path
   int getStatus() const { return status; }
   bool responseComplete() const { return complete; }

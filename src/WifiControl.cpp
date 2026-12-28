@@ -10,6 +10,7 @@
 #include "BluetoothInput.h"
 #include "CrossPointSettings.h"
 #include "WifiCredentialStore.h"
+#include "sync/AutoSync.h"
 
 namespace {
 bool g_stayConnected = false;
@@ -73,6 +74,7 @@ bool stayConnected() { return g_stayConnected; }
 void forgetStayConnected() { g_stayConnected = false; }
 
 std::string toggleStayConnected() {
+  autosync::stop();
 #ifdef SIMULATOR
   g_stayConnected = !g_stayConnected;
   return g_stayConnected ? tr(STR_WIFI_STAYS_CONNECTED) : tr(STR_WIFI_TURNED_OFF);

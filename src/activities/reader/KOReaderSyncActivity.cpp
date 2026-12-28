@@ -36,10 +36,12 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/BookmarksUpload.h"
 #include "network/ClippingsUpload.h"
 #include "network/ReadingSyncUpload.h"
 #include "network/WifiUtils.h"
 #include "sync/BookSyncFile.h"
+#include "sync/BookmarkSync.h"
 #include "sync/PreparedProgress.h"
 #include "sync/SyncParked.h"
 #include "sync/SyncPending.h"
@@ -131,6 +133,8 @@ bool KOReaderSyncActivity::ensureLocalProgressLoaded() {
   const int tocIdx = epub->getTocIndexForSpineIndex(currentSpineIndex);
   localChapterName = tocIdx >= 0 ? epub->getTocItem(tocIdx).title : "";
   localProgressDeferred = false;
+  // The other half that needs the EPUB open and is best done before Wi-Fi.
+  if (syncsBookmarks()) BookmarkSync::prepare(epub, BookSyncFile::documentId(epubPath));
   return localProgress.valid;
 }
 
@@ -162,6 +166,7 @@ void KOReaderSyncActivity::saveProgressAndReturn(const CrossPointPosition& posit
   }
   RecentBookProgress::saveCachedEpubPercent(*epub, position.spineIndex, position.pageNumber, pageCount);
   progressSucceeded = true;
+  serverPercentage = remoteProgress.percentage;
   if (!uploadExtras()) return;
   syncSucceeded = true;
   returnToSource();
@@ -278,6 +283,7 @@ void KOReaderSyncActivity::markAutoReturn() { autoReturnAt = millis() + AUTO_RET
 
 void KOReaderSyncActivity::completeAlreadySynced() {
   progressSucceeded = true;
+  serverPercentage = remoteProgress.percentage;
   if (!uploadExtras()) return;
   syncSucceeded = true;
   if (folderSync) {
@@ -689,6 +695,7 @@ void KOReaderSyncActivity::performUpload(const bool explicitChoice) {
 
   if (result == KOReaderSyncClient::OK) {
     progressSucceeded = true;
+    serverPercentage = localProgress.percentage;
     if (!uploadExtras()) return;
   }
 
@@ -754,17 +761,31 @@ void KOReaderSyncActivity::drawExtrasResults(const Rect textArea, int y, const b
                                                                 extrasResult.statsHttpCode));
   drawRow(tr(STR_CLIPPINGS), ReadingSyncUpload::statusLabel(detail, sizeof(detail), extrasResult.clippings, true,
                                                             extrasResult.clippingsHttpCode));
+  if (syncsBookmarks()) {
+    drawRow(tr(STR_BOOKMARKS),
+            StatsUploadClient::formatResult(detail, sizeof(detail), bookmarksResult, bookmarksHttpCode));
+  }
+}
+
+bool KOReaderSyncActivity::syncsBookmarks() const {
+  return !folderSync && !progressOnly && KOREADER_STORE.getSyncBookmarks() &&
+         primaryMatchMethod == KOREADER_STORE.getMatchMethod();
+}
+
+bool KOReaderSyncActivity::extrasSucceeded() const {
+  return !StatsUploadClient::failed(globalStatsResult) && !StatsUploadClient::failed(bookmarksResult) &&
+         extrasResult.success();
 }
 
 bool KOReaderSyncActivity::uploadExtras() {
   if (progressOnly) return true;  // the bulk sync's push sends stats and clippings
-  if (extrasAttempted) return !StatsUploadClient::failed(globalStatsResult) && extrasResult.success();
+  if (extrasAttempted) return extrasSucceeded();
   if (batchExitRequested()) {
     exitBatch();
     return false;
   }
   extrasAttempted = true;
-  if (!KOREADER_STORE.getSyncStats() && !KOREADER_STORE.getSyncClippings()) return true;
+  if (!KOREADER_STORE.getSyncStats() && !KOREADER_STORE.getSyncClippings() && !syncsBookmarks()) return true;
   {
     RenderLock lock(*this);
     state = UPLOADING;
@@ -782,21 +803,27 @@ bool KOReaderSyncActivity::uploadExtras() {
     globalStatsHttpCode = StatsUploadClient::lastHttpCode;
     globalStatsFailedStep = failedStep;
   }
-  extrasResult = ReadingSyncUpload::extras(
-      epubPath, documentHash,
-      [](void* context) {
-        auto& self = *static_cast<KOReaderSyncActivity*>(context);
-        self.mappedInput.update();
-        return self.mappedInput.isPressed(MappedInputManager::Button::Back) ||
-               self.mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-               TouchHeaderBackButton::wasTapped(self.mappedInput, self.renderer);
-      },
-      this);
-  if (extrasResult.clippings == StatsUploadClient::Result::Cancelled) {
+  const auto cancel = [](void* context) {
+    auto& self = *static_cast<KOReaderSyncActivity*>(context);
+    self.mappedInput.update();
+    return self.mappedInput.isPressed(MappedInputManager::Button::Back) ||
+           self.mappedInput.wasPressed(MappedInputManager::Button::Back) ||
+           TouchHeaderBackButton::wasTapped(self.mappedInput, self.renderer);
+  };
+  if (syncsBookmarks()) {
+    const auto result = BookmarksUpload::sync(epubPath, documentHash, cancel, this);
+    RenderLock lock(*this);
+    bookmarksResult = result;
+    bookmarksHttpCode = StatsUploadClient::lastHttpCode;
+  }
+  if (bookmarksResult != StatsUploadClient::Result::Cancelled)
+    extrasResult = ReadingSyncUpload::extras(epubPath, documentHash, cancel, this);
+  if (bookmarksResult == StatsUploadClient::Result::Cancelled ||
+      extrasResult.clippings == StatsUploadClient::Result::Cancelled) {
     exitBatch();
     return false;
   }
-  if (!StatsUploadClient::failed(globalStatsResult) && extrasResult.success()) return true;
+  if (extrasSucceeded()) return true;
   if (!folderSync) wifiOff();
   {
     RenderLock lock(*this);
@@ -806,6 +833,8 @@ bool KOReaderSyncActivity::uploadExtras() {
     statusMessage = StatsUploadClient::formatResult(
         detail, sizeof(detail), statsFailed ? extrasResult.stats : extrasResult.clippings,
         statsFailed ? extrasResult.statsHttpCode : extrasResult.clippingsHttpCode);
+    if (extrasResult.success() && StatsUploadClient::failed(bookmarksResult))
+      statusMessage = StatsUploadClient::formatResult(detail, sizeof(detail), bookmarksResult, bookmarksHttpCode);
     if (StatsUploadClient::failed(globalStatsResult))
       statusMessage = ReadingSyncUpload::globalStatusLabel(detail, sizeof(detail), globalStatsResult,
                                                            globalStatsFailedStep, globalStatsHttpCode);
@@ -949,7 +978,10 @@ void KOReaderSyncActivity::onExit() {
   if (extrasAttempted && StatsUploadClient::settled(extrasResult.clippings)) settled |= SyncPending::CLIPPINGS_BIT;
   if (settled) SyncPending::clear(epubPath, settled);
   // Reconciled with the server: a remote position parked for this book is settled too.
-  if (progressSucceeded && !documentHash.empty()) SyncParked::remove(documentHash);
+  if (progressSucceeded && !documentHash.empty()) {
+    SyncParked::remove(documentHash);
+    BookSyncFile::rememberRemote(epubPath, serverPercentage);
+  }
 
   if (touchOverrideActive) {
     mappedInput.setReaderTouchscreenOverride(false);

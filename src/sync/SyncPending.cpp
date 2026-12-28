@@ -206,6 +206,20 @@ uint32_t count(bool (*keep)(const std::string& path, void* context), void* conte
   return total;
 }
 
+uint8_t bitsFor(const std::string& path) {
+  SyncFiles::Reader reader(PATH);
+  uint8_t version = 0;
+  if (reader.open() == SyncFiles::Reader::Source::None || !reader.pod(version) || version != VERSION) return 0;
+  std::string entryPath;
+  entryPath.reserve(128);
+  while (!reader.atEnd()) {
+    uint8_t mask = 0;
+    if (!reader.pod(mask) || !reader.string16(entryPath, MAX_PATH_LENGTH)) break;
+    if (entryPath == path) return mask;
+  }
+  return 0;
+}
+
 bool Cursor::begin() {
   end();
   // Copy the current list; clear() and mark() keep working on the live one.

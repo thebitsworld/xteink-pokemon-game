@@ -51,10 +51,11 @@ jobs:
             exit 0
           fi
           published=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json publishedAt -q .publishedAt)
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body -q .body > release-notes.md
           mkdir -p release-assets
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release-assets \
             --pattern 'firmware-*.bin' --pattern 'metalio-plus-*.bin'
-          node site/tools/build-manifest.mjs release-assets site/firmware "$tag" "$published"
+          node site/tools/build-manifest.mjs release-assets site/firmware "$tag" "$published" release-notes.md
 
       - name: Copy the font catalogs into the site
         env:

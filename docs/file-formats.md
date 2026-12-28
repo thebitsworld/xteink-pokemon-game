@@ -893,7 +893,7 @@ web settings expose the combined choices in display order.
 
 ## Sync files
 
-`sync_pending.bin`, `sync_state.bin` and each book's `sync.bin` share one
+`sync_pending.bin`, `sync_state.bin` and each book's `sync.bin` and `bookmark-sync.bin` share one
 crash-safe pattern (`src/sync/SyncFiles.cpp`). A change writes `<name>.tmp`,
 closes it, renames the current file to `<name>.bak`, then renames the temp file
 into place. When there is no current file (first write, or recovering from the
@@ -948,6 +948,30 @@ base URL or username reads as a fresh state (catch-ups and first walks run
 again). Scopes are streamed one at a time, so RAM use does not grow with the
 list.
 
+### `<book cache>/bookmark-sync.bin` (version 1)
+
+What this reader knows about an EPUB's bookmarks on the sync server
+(`src/sync/BookmarkSyncState.h`). Written only once **What to Sync > Bookmarks**
+has been on for the book.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| version | `uint8` | `1` |
+| scope | 16 bytes | hash of server, username and document id; another scope sends everything again and drops queued deletions |
+| count | `uint16` | at most 128 |
+| entry.state | `uint8` | `0` to be sent, `1` on both sides, `2` deleted here and still to be told, `3` / `4` to be added / removed when the book next opens |
+| entry.spine | `uint16` | |
+| entry.progress | `float` | within the chapter, as the bookmark file; `-1` = to be looked up in the text, `-2` = not found in this book |
+| entry.percentage | `float` | within the book, 0 to 1 |
+| entry.id | 16 bytes | first 16 hex digits of SHA-256(xpath) |
+| entry.xpath | `uint16` length + bytes | at most 512 bytes |
+| entry.summary | `uint16` length + bytes | |
+| crc | `uint32` | |
+
+A bookmark that is missing from the bookmark file without an entry in state `2`
+counts as lost, not deleted: it is fetched again. An unreadable file starts
+fresh, and nothing is deleted on the server.
+
 ### `/.crosspoint/sync_ids.bin` (version 1)
 
 Document id -> book path for books with saved progress, stats or clippings on
@@ -1001,7 +1025,7 @@ opening a book with nothing kept stops at the missing file.
 | 126 | xpath | 252 bytes | |
 | 380 | crc | `uint32` | CRC32 of bytes 0-379 |
 
-### `<book cache>/sync.bin` (version 2)
+### `<book cache>/sync.bin` (version 3)
 
 In the book's `epub_<hash>/` or `xtc_<hash>/` folder; only written when that
 folder already exists.
@@ -1017,6 +1041,8 @@ folder already exists.
 | clippingsStamp | `uint32` | clippings catch-up id that last sent this book |
 | walkStamp | `uint32` | version 2: first-walk id that finished this book |
 | idsGeneration | `uint32` | version 2: `sync_ids.bin` generation the book was recorded in; 0 = not recorded |
+| hasSeen | `uint8` | version 3: `1` when `seenPercentage` is valid |
+| seenPercentage | `float` | version 3: the server's position (0 to 1) when this reader last synced the book; tells an automatic sync whether the server moved since |
 | crc | `uint32` | |
 
 Version 1 records are read with both new fields 0.

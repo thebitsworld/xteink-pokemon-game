@@ -53,6 +53,13 @@
         <label class="choice"><input type="radio" name="source" id="source-release" value="release"><span><strong>Latest release</strong><small id="release-note">Looking for the latest release…</small></span></label>
         <label class="choice"><input type="radio" name="source" id="source-files" value="files"><span><strong>My own files</strong><small>A <code>.bin</code> from <a id="releases-link" href="#">GitHub Releases</a> or your own build.</small></span></label>
       </div>
+      <div id="release-details" hidden>
+        <details id="release-notes"><summary>What is new in this release</summary><div id="release-notes-body" class="release-notes"></div></details>
+        <details id="release-files"><summary>Files and SHA-256 checksums</summary>
+          <ul id="release-files-body"></ul>
+          <p class="muted">The page checks these itself before writing. You need them only for files you download yourself.</p>
+        </details>
+      </div>
       <div id="own-files" hidden>
         <div class="file-row"><label for="file-app">Firmware (<code>.bin</code>)</label><input type="file" id="file-app" accept=".bin"></div>
         <div class="file-row" id="file-boot-row"><label for="file-boot"><code>bootloader.bin</code></label><input type="file" id="file-boot" accept=".bin"></div>
@@ -103,14 +110,26 @@
     </details>
   </section>
 
-  <h2 id="trouble">The reader does not show up</h2>
+  <h2 id="trouble">Troubleshooting</h2>
+  <h3>The reader does not show up in the list</h3>
   <ul>
     <li><b>Wake it.</b> A sleeping reader is not on USB. Press Power, wait for Home, then press the button again.</li>
     <li><b>Try another cable and another USB port</b>, directly on the computer rather than through a hub.</li>
-    <li><b>Close other programs</b> that use serial ports: Arduino, PlatformIO, a serial monitor, another flasher tab.</li>
     <li><b>X4 Pro / X4 Classic in USB Drive mode</b> show up as a disk, not as a serial port: eject the drive first.</li>
     <li><b>Linux:</b> add yourself to the <code>dialout</code> group (or <code>uucp</code> on Arch) and log in again.</li>
     <li><b>Still nothing on an Xteink reader?</b> It may be USB-locked: on a locked reader the port is missing, or it appears and the page stops with a security message. Use the <a href="locked.html">SD-card way</a> instead.</li>
+  </ul>
+  <h3 id="port-recovery">Getting the USB port back when the reader hangs</h3>
+  <ol>
+    <li>Unplug the USB cable and close other tabs with this page.</li>
+    <li><b>Xteink readers:</b> press and release <b>Reset</b> (the small hole), then hold <b>Power</b> for a few seconds. <b>Metalio Plus:</b> hold <b>Power</b> for 10 seconds, let go, then press it once.</li>
+    <li>Wait for Home, plug the cable in again and press the connect button once more.</li>
+  </ol>
+  <h3 id="port-busy">The port shows up but does not open, or writing stops halfway</h3>
+  <ul>
+    <li><b>Close the Serial Monitor</b> and every other program that uses serial ports: Arduino, PlatformIO, another flasher tab. Only one program can hold the port at a time, so do not open a Serial Monitor while this page is writing.</li>
+    <li><b>Keep this page open and the computer awake</b> until it says it is done.</li>
+    <li><b>Writing stopped halfway?</b> Follow the steps above to get the port back, then start again: the page writes everything anew and checks each part it wrote.</li>
   </ul>
   <h2>After the install</h2>
   <ul>
