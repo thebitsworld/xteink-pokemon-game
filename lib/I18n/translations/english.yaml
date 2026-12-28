@@ -2956,3 +2956,8 @@ STR_VQ_TRANSFER_PENDING_NEWER: "A Vạn Quyển game received earlier is waiting
 STR_VQ_SAVE_NOT_RECEIVED: "Vạn Quyển is switched off here, so its save is not received."
 STR_NEARBY_SYNC_START_COPY_GAMES: "Sync (keep the saves here too)"
 STR_NEARBY_SYNC_START_MOVE_GAMES: "Sync and move the game saves"
+STR_DARK_MODE_SCHEDULE: "Dark Mode Schedule"
+STR_DARK_MODE_ON_AT: "Dark Mode on at"
+STR_DARK_MODE_OFF_AT: "Dark Mode off at"
+STR_NO_CLOCK: "This reader has no clock"
+STR_CLOCK_NOT_SET: "Set the clock first: System > Date & time"

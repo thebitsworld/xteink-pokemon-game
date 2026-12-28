@@ -134,6 +134,11 @@ void formatFrontlightScheduleTime(const uint16_t timeOfDay, char* const buf, con
            I18N.get(time.isPm ? StrId::STR_PM : StrId::STR_AM));
 }
 
+bool isDarkScheduleTime(const SettingInfo& setting) {
+  return setting.value16Ptr == &CrossPointSettings::darkModeOnAt ||
+         setting.value16Ptr == &CrossPointSettings::darkModeOffAt;
+}
+
 const char* settingsHeaderTitle(const bool fileBrowser) {
   return fileBrowser ? tr(STR_FILE_BROWSER_SETTINGS) : tr(STR_SETTINGS_TITLE);
 }
@@ -249,6 +254,11 @@ std::string formatSettingValue(const SettingInfo& setting) {
     if (SETTINGS.frontlightScheduleEnabled == 0 || !FrontlightSchedule::isTimeOfDayValid(timeOfDay)) return "--";
     char valueBuffer[16];
     formatFrontlightScheduleTime(timeOfDay, valueBuffer, sizeof(valueBuffer));
+    return valueBuffer;
+  }
+  if (isDarkScheduleTime(setting)) {
+    char valueBuffer[16];
+    formatFrontlightScheduleTime(SETTINGS.*(setting.value16Ptr), valueBuffer, sizeof(valueBuffer));
     return valueBuffer;
   }
   if (setting.nameId == StrId::STR_TIME_TO_SLEEP) {
@@ -1478,11 +1488,11 @@ void SettingsActivity::toggleCurrentSetting() {
   }
 
   const auto& setting = (*currentSettings)[selectedSetting];
-  if (isPageGestureSettingDisabled(setting)) {
+  if (isSettingDisabled(setting)) {
     // A greyed row: say where it is turned back on instead of doing nothing.
-    if (inkDisabledReason(setting, inkNoteText, sizeof(inkNoteText))) {
+    if (const char* reason = inkDisabledReason(setting, inkNoteText, sizeof(inkNoteText))) {
       optionPopup.show(setting.nameId, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); },
-                       OptionPopup::Note(inkNoteText, ""));
+                       OptionPopup::Note(reason, ""));
       requestUpdate();
     }
     return;
@@ -1506,7 +1516,7 @@ void SettingsActivity::toggleCurrentSetting() {
     return;
   }
   if (setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
-      setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd) {
+      setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd || isDarkScheduleTime(setting)) {
     openFrontlightScheduleTimePicker(setting.value16Ptr, setting.nameId);
     return;
   }
@@ -1940,7 +1950,7 @@ void SettingsActivity::openIdleTimeThresholdPicker() {
 }
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
-  if (isPageGestureSettingDisabled(setting)) return tr(STR_DISABLED);
+  if (isSettingDisabled(setting)) return tr(STR_DISABLED);
   if (setting.action == SettingAction::Plugins) return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);
   if (settingShowsNavigationCaret(setting)) return ">";
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
@@ -2315,7 +2325,7 @@ void SettingsActivity::renderInk() {
         const std::string value = settingValueText(setting);
         // Every row that is neither a switch nor a two-way control opens a page, a picker or a popup: all of them get
         // a chevron (owner's choice, 2026-12-03), which also lines up the value column.
-        const bool opens = !isPageGestureSettingDisabled(setting);
+        const bool opens = !isSettingDisabled(setting);
         ink::row(renderer, t, x, rowY, w, label, value == ">" ? nullptr : value.c_str(), {selected, opens, true});
         break;
       }
@@ -2378,8 +2388,9 @@ bool SettingsActivity::inkBarOf(const SettingInfo& setting, InkBar& bar) {
     return true;
   }
   if (setting.type != SettingType::VALUE) return false;
-  // The frontlight schedule's times keep their clock picker (they can also be unset).
-  if (setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
+  // The schedules' times keep their clock picker (the frontlight's can also be unset).
+  if (isDarkScheduleTime(setting) ||
+      setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
       setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd ||
       setting.valuePtr == &CrossPointSettings::clockUtcOffsetQ) {
     return false;
@@ -2406,7 +2417,7 @@ bool SettingsActivity::inkBarOf(const SettingInfo& setting, InkBar& bar) {
 }
 
 SettingsActivity::InkRowKind SettingsActivity::inkRowKind(const SettingInfo& setting, const int width) const {
-  if (isPageGestureSettingDisabled(setting)) return InkRowKind::Disabled;
+  if (isSettingDisabled(setting)) return InkRowKind::Disabled;
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) return InkRowKind::Toggle;
   InkBar bar;
   if (inkBarOf(setting, bar)) return InkRowKind::Bar;
@@ -2556,7 +2567,10 @@ bool SettingsActivity::handleInkBarEditing() {
 }
 
 const char* SettingsActivity::inkDisabledReason(const SettingInfo& setting, char* buffer, const size_t size) const {
-  if (!isPageGestureSettingDisabled(setting)) return nullptr;
+  if (!isSettingDisabled(setting)) return nullptr;
+  if (setting.valuePtr == &CrossPointSettings::darkModeScheduleEnabled) {
+    return halClock.isAvailable() ? tr(STR_CLOCK_NOT_SET) : tr(STR_NO_CLOCK);
+  }
   std::snprintf(buffer, size, I18N.get(StrId::STR_SETTING_OFF_WHILE), tr(STR_DISABLE_PAGE_TURN_GESTURES));
   return buffer;
 }

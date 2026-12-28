@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "CrossPointSettings.h"
+#include "DarkModeScheduler.h"
 #include "DeviceCapabilities.h"
 #include "KOReaderCredentialStore.h"
 #include "QuickActions.h"
@@ -90,6 +91,16 @@ inline bool isTiltPageTurnSetting(const SettingInfo& setting) {
 inline bool isPageGestureSettingDisabled(const SettingInfo& setting) {
   return SETTINGS.disablePageTurnGestures && (setting.valuePtr == &CrossPointSettings::pageTurnGesture ||
                                               setting.valuePtr == &CrossPointSettings::previousPageGesture);
+}
+
+// Dark Mode Schedule without a clock to go by.
+inline bool isDarkScheduleDisabled(const SettingInfo& setting) {
+  return setting.valuePtr == &CrossPointSettings::darkModeScheduleEnabled &&
+         dark_schedule::clockState() != dark_schedule::Clock::Ready;
+}
+
+inline bool isSettingDisabled(const SettingInfo& setting) {
+  return isPageGestureSettingDisabled(setting) || isDarkScheduleDisabled(setting);
 }
 
 inline bool isSideButtonActionSetting(const SettingInfo& setting) {
@@ -668,11 +679,11 @@ inline constexpr size_t SD_FONT_RANGE_SETTINGS_COUNT = 0;
 inline constexpr size_t SD_FONT_RANGE_SETTINGS_COUNT = 1;
 #endif
 #if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 132 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 135 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
                                                  BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT +
                                                  TTS_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 131 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 134 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
                                                  BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT +
                                                  TTS_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
 #endif
@@ -1160,7 +1171,7 @@ inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::v
 
 inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> displaySettings;
-  displaySettings.reserve(14);
+  displaySettings.reserve(17);
 
   auto addDisplaySetting = [&](StrId nameId) {
     const auto it = std::find_if(allSettings.begin(), allSettings.end(),
@@ -1186,6 +1197,11 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
 #endif
   addDisplaySetting(StrId::STR_REFRESH_FREQ);
   addDisplaySetting(StrId::STR_READER_DARK_MODE);
+  addDisplaySetting(StrId::STR_DARK_MODE_SCHEDULE);
+  if (SETTINGS.darkModeScheduleEnabled && dark_schedule::clockState() == dark_schedule::Clock::Ready) {
+    addDisplaySetting(StrId::STR_DARK_MODE_ON_AT);
+    addDisplaySetting(StrId::STR_DARK_MODE_OFF_AT);
+  }
   addDisplaySetting(StrId::STR_SUNLIGHT_FADING_FIX);
 
   return displaySettings;

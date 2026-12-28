@@ -124,6 +124,9 @@ SUPPORT_PREF(frontlightRestoreOnWake)
 SUPPORT_PREF(frontlightScheduleEnabled)
 SUPPORT_PREF(frontlightScheduleStart)
 SUPPORT_PREF(frontlightScheduleEnd)
+SUPPORT_PREF(darkModeScheduleEnabled)
+SUPPORT_PREF(darkModeOnAt)
+SUPPORT_PREF(darkModeOffAt)
 #ifdef SUPPORT_LANGUAGE_CODE
 SUPPORT_LANGUAGE_CODE()
 #else
