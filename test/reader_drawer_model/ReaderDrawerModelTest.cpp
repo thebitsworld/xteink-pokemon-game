@@ -187,6 +187,24 @@ TEST(ReaderDrawerModel, CatalogOrderAndConditionalRowsMatchTouchDesign) {
   EXPECT_EQ(settings.items[10], ReaderDrawerCatalogItem::ResetBookReaderSettings);
 }
 
+TEST(ReaderDrawerModel, SetAsDefaultOnlyWhenTheBookHasSettingsOfItsOwn) {
+  constexpr size_t SETTINGS_TAB = static_cast<size_t>(ReaderDrawerTab::Settings);
+  for (const bool buttonDevice : {false, true}) {
+    ReaderDrawerAvailability available{};
+    available.buttonDevice = buttonDevice;
+    available.showReadingPaceReset = true;
+    const auto inherited = makeReaderDrawerCatalog(available)[SETTINGS_TAB];
+    ASSERT_GT(inherited.count, 0);
+    EXPECT_EQ(inherited.items[inherited.count - 1], ReaderDrawerCatalogItem::ResetBookReaderSettings);
+
+    available.hasBookReaderOverrides = true;
+    const auto own = makeReaderDrawerCatalog(available)[SETTINGS_TAB];
+    ASSERT_EQ(own.count, inherited.count + 1);
+    EXPECT_EQ(own.items[own.count - 2], ReaderDrawerCatalogItem::ResetBookReaderSettings);
+    EXPECT_EQ(own.items[own.count - 1], ReaderDrawerCatalogItem::SetBookReaderSettingsAsDefault);
+  }
+}
+
 TEST(ReaderDrawerModel, StatsRowsFollowGlobalAndBookTrackingChoices) {
   ReaderDrawerAvailability available{};
   available.buttonDevice = true;

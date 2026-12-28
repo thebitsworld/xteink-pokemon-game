@@ -32,7 +32,8 @@ controls.
 Layout choices such as font size and margins can be saved for just that book,
 and they win over your global defaults. Status bar settings are always global.
 See [Global settings and individual books](./user-guide.md#362-reader) to
-restore a book to your global defaults.
+restore a book to your global defaults, or make a book's choices the defaults
+with **Set as Default Reader Settings** in its Reader Menu's **Settings** tab.
 
 An EPUB with a cover opens on a page showing the cover the first time, and
 **Back** from the first page shows it again. It does not count towards your
@@ -113,7 +114,8 @@ Reader Menu's **Settings** tab, then **Status Bars**.
 - Each bar has three left slots, one center slot, and three right slots. Fill
   each with an item such as the book or chapter title, chapter page count,
   book progress percentage, Time Left, clock, date, battery, or
-  [Stable Page Numbers](#stable-page-numbers), or leave it **Empty**.
+  [Stable Page Numbers](#stable-page-numbers), your [reading
+  speed](#reading-stats), or leave it **Empty**.
 - Each bar can show a progress bar for the book or chapter, and you can hide a
   bar without losing the items you chose for it.
 - **Status Bar Text Size** can be **Small**, **Medium**, or **Large** for the
@@ -131,6 +133,14 @@ hide it for a moment (see [Controls](./controls.md#tap-to-hide-status-bar)).
 
 Dark Mode reverses the display colors so text is shown light on dark in the
 reader and menus. Turn it on from **Settings > Display > Dark Mode**.
+
+**Dark Mode Schedule**, the row below it, switches Dark Mode on and off by itself
+every day: at 10 PM and 7 AM until you change **Dark Mode on at** and **Dark Mode
+off at**. Turning Dark Mode on or off yourself holds until the next of the two
+times. A switch time that passes while the reader sleeps is caught up when it
+wakes; the Desk screen and a computer using the card (USB Drive) keep their
+colors until you leave them. The schedule needs a clock that has been set: the
+row is grayed out until then, and on a reader without a clock.
 
 Pictures in EPUB books keep their own light and dark. On the X4 Pro they also
 keep their gray shades when [**Images**](#images-and-grayscale) is **Display**;
@@ -389,6 +399,10 @@ Tracked stats include:
 - Number of sessions
 - Pages turned
 - Average session time
+- **Words/Min** for an EPUB, once you have read a few pages of it. Pages you
+  turn yourself count; pages left open past the idle time, leafed through, or
+  with a table do not, nor do texts written without spaces between words
+  (Chinese, Japanese, Thai). Vietnamese is counted by syllables
 - All-time totals, including total books read
 - Reading time for each day, with today's total and a 7-day average on the
   **This Device** stats page
@@ -399,6 +413,10 @@ Newer versions add reading-streak and time charts, editable stat dates, idle-tim
 filtering, reset controls, and backups. Reading stats can also be shown as a
 sleep screen (**Reading Stats**, and on the X3 **Book card + stats**). The
 **Today** tab shows your reading minutes, streak and last 7 days.
+
+Put **Reading speed** in a [status bar](#reader-status-bars) to see the words a
+minute of the current reading while you read. It stays empty for the first few
+pages.
 
 > [!NOTE]
 > Date-based stats need a device with a real-time clock (RTC). The X4 does not

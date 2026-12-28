@@ -110,6 +110,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "CrossPointSettings.h"
 #include "WifiControl.h"
 #include "CrossPointState.h"
+#include "DarkModeScheduler.h"
 #include "DeviceCapabilities.h"
 #include "FeatureToggles.h"
 #include "FilenameFontSystem.h"
@@ -2213,6 +2214,9 @@ void setup() {
       break;
   }
 
+  // Here, after the frame on the glass was restored in the polarity it was drawn in.
+  if (resume != BootResume::Network && dark_schedule::apply()) SETTINGS.saveToFile();
+
   if (recoveryFirmwareMode) {
     // Skip normal home/reader routing: jump straight into the SD firmware picker.
     activityManager.replaceActivity(
@@ -2429,6 +2433,23 @@ static void idleDisplayWhileAwake() {
 #endif
 }
 
+// Settings > Display > Dark Mode Schedule: looked at every 10 s, and at once when it is changed.
+static void darkScheduleTick() {
+  static unsigned long lastCheck = 0;
+  static uint32_t lastTimes = 0;
+  const uint32_t times =
+      SETTINGS.darkModeScheduleEnabled ? 1u + SETTINGS.darkModeOnAt * 1440u + SETTINGS.darkModeOffAt : 0u;
+  if (times == lastTimes && (times == 0 || millis() - lastCheck < 10000)) return;
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  lastCheck = millis();
+  lastTimes = times;
+  const uint8_t before = SETTINGS.screenInverted;
+  if (!dark_schedule::apply()) return;
+  activityManager.persistGlobalSettings();  // a book's own settings stay out of the file
+  if (SETTINGS.screenInverted != before) activityManager.requestUpdate();
+}
+
 // The loop while no card is mounted at boot (sdStartFailed).
 static void noCardLoop() {
   static unsigned long lastTry = millis();
@@ -2607,6 +2628,9 @@ void loop() {
     }
     return;
   }
+
+  // Not under a lock screen: the switch waits for the unlock.
+  if (!frontKeysLocked) darkScheduleTick();
 
 #if FREEINK_DEVICE_PICCO
   bool slideSwitchChanged = false;

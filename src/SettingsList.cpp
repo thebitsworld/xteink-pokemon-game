@@ -50,6 +50,12 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                               CrossPointSettings::REFRESH_30, CrossPointSettings::REFRESH_NEVER}));
   add(SettingInfo::Toggle(StrId::STR_READER_DARK_MODE, &CrossPointSettings::screenInverted, "screenInverted",
                           StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_DARK_MODE_SCHEDULE, &CrossPointSettings::darkModeScheduleEnabled,
+                          "darkModeScheduleEnabled", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Value16(StrId::STR_DARK_MODE_ON_AT, &CrossPointSettings::darkModeOnAt,
+                           {0, FrontlightSchedule::kMinutesPerDay - 1, 1}, "darkModeOnAt", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Value16(StrId::STR_DARK_MODE_OFF_AT, &CrossPointSettings::darkModeOffAt,
+                           {0, FrontlightSchedule::kMinutesPerDay - 1, 1}, "darkModeOffAt", StrId::STR_CAT_DISPLAY));
 #if defined(CROSSINK_ENABLE_POKEMON)
   // Persisted here, but edited from the Pokemon menu rather than the main Settings screen.
   add(SettingInfo::Toggle(StrId::STR_POKEMON_HOME_SCREEN, &CrossPointSettings::pokemonHomeScreen,

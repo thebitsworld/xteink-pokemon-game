@@ -475,6 +475,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Night mode: inverted output polarity, applied to every activity per render
   // by ActivityManager. Quick Resume preserves it; other sleep screens remain normal.
   uint8_t screenInverted = 0;
+  // Dark Mode Schedule (src/DarkModeScheduler.h): local minutes since midnight.
+  uint8_t darkModeScheduleEnabled = 0;
+  uint16_t darkModeOnAt = 22 * 60;
+  uint16_t darkModeOffAt = 7 * 60;
+  // The last switch time applied: saved with screenInverted, so a change by hand holds until the next one.
+  uint64_t darkModeAppliedBoundary = 0;
   // Sleep screen cover mode settings
   uint8_t sleepScreenCoverMode = FIT;
   // Sleep screen cover filter

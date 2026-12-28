@@ -30,6 +30,10 @@ struct PendingOverlayResume {
     if (origin == PendingOverlayOrigin::FileBrowser) return !fileBrowserPath.empty();
     return origin != PendingOverlayOrigin::None && overlay != PendingOverlayType::None;
   }
+  // Sync Book from the book menu on Today: Home again afterwards, not the book.
+  bool returnsToHomeAfterBookSync() const {
+    return origin == PendingOverlayOrigin::Home && overlay == PendingOverlayType::None;
+  }
   bool returnsToBookList() const {
     return valid() && (origin == PendingOverlayOrigin::FileBrowser || origin == PendingOverlayOrigin::Library);
   }
