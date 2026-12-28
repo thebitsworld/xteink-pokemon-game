@@ -681,6 +681,15 @@ Tính năng / tốc độ:
 
 212. [lớn] **Dàn trang sẵn các sách đang đọc dở khi máy ngủ và cắm sạc** (3da1b84b và các bản sửa tới 36743239): sách đang đọc
      trước, rồi sách gần đây, rồi thư mục đã chọn. Phải tính với thư mục ~10.000 sách và quét Thư viện.
+     **Đề xuất 2026-12-28, chờ chủ duyệt (chưa viết code, nhánh `feat/layout-on-charge`):**
+     - Làm: sách đang đọc, rồi các sách EPUB chưa đọc xong trong danh sách gần đây (tối đa 18). Bỏ phần quét thư mục đã chọn của
+       CrossInk (10.000 sách một thư mục).
+     - Chạy khi máy đi ngủ lúc đang cắm sạc, sau khi màn ngủ đã hiện; bấm nguồn hoặc rút dây thì dừng, giữ các trang đã dàn (.part).
+       Nút nguồn vẫn phải mở máy ngay. Xong hết thì ngủ sâu như thường.
+     - Công tắc trong Cài đặt > Hệ thống, mặc định tắt cho tới khi thử trên máy.
+     - Giới hạn: X3 / X4 Pro cắm cục sạc chỉ biết có dây khi pin đang nhận dòng, nên dừng khi đầy; để Desk nhận lúc ngủ thì không
+       chạy; cắm dây khi máy đã ngủ sẵn thì bản đầu chưa chạy (X3 / X4 cần đường khởi động AfterUSBPower riêng).
+     - Chưa đo: thời gian một cuốn, nhiệt và dòng sạc khi vừa sạc vừa dàn.
 (213, 215 đã làm 2026-12-28: xem "Đã xong".)
 
 Đã có, không cần: không ngủ khi tự lật trang (#4636). Không liên quan: EEGO A4, Picco, Plugin Hub, chữ Indic.
