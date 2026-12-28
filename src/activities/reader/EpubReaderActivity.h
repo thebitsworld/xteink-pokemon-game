@@ -33,6 +33,7 @@
 #include "PluginReaderEvents.h"
 #include "ReaderButtonShortcuts.h"
 #include "ReaderProgressSaveDebouncer.h"
+#include "ReadingSpeed.h"
 #include "ReadingSessionJournal.h"
 #include "ReadingSessionStats.h"
 #include "StableReadingPace.h"
@@ -253,6 +254,9 @@ class EpubReaderActivity final : public Activity {
   int idleReadAheadSpine = -1;
   int idleReadAheadPage = -1;
   bool paceSampleWarmupPending = true;
+  ReadingSpeed sessionReadingSpeed;  // since the book was opened: the status bar
+  ReadingSpeed unsavedReadingSpeed;  // not yet added to the book's file
+  uint32_t shownPageWords = 0;       // 0 = not a page to measure
   uint32_t sessionStartPaceMillis = 0;
   uint16_t sessionStartPaceSampleCount = 0;
   uint32_t sessionPaceSampleSeconds = 0;
@@ -533,6 +537,7 @@ class EpubReaderActivity final : public Activity {
   void pauseReadingPaceTimer(const char* reason = "unknown");
   void resumeReadingPaceTimer(const char* reason = "unknown");
   void armReadingPaceWarmup(const char* reason = "unknown");
+  void saveReadingSpeed();
   bool forwardPageReadElapsed(uint32_t& seconds, const char* source) const;
   bool currentPageReadingSecondsForStats(uint32_t& seconds, const char* source) const;
   void recordCurrentPageReadingTime(const char* source = "unknown", bool deferStorage = false);

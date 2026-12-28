@@ -88,6 +88,7 @@
 #include "ReaderUtils.h"
 #include "ReadingPace.h"
 #include "ReadingSessionStats.h"
+#include "ReadingSpeedStore.h"
 #include "RecentBooksStore.h"
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
@@ -1894,10 +1895,17 @@ void EpubReaderActivity::commitReadingStatsSession() {
   statsCheckpointRevision = 0;
 }
 
+void EpubReaderActivity::saveReadingSpeed() {
+  if (!epub || unsavedReadingSpeed.pages == 0) return;
+  if (!reading_speed::add(epub->getCachePath(), unsavedReadingSpeed)) LOG_ERR("ERS", "Could not save the reading speed");
+  unsavedReadingSpeed = {};
+}
+
 void EpubReaderActivity::finalizeReadingStatsOnExit() {
   syncStatsTrackingState();
   commitReadingStatsSession();
   if (!epub) return;
+  saveReadingSpeed();
   const uint32_t previousEstimate = stats.estimatedTimeLeftSeconds;
   refreshCachedTimeLeftEstimate();
   if (statsTrackingActive || paceDirty || pendingStatsCommit || stats.estimatedTimeLeftSeconds != previousEstimate) {
@@ -2004,6 +2012,37 @@ bool EpubReaderActivity::handleQuickLockUnlock(const QuickLockTrigger trigger) {
 }
 
 void EpubReaderActivity::armReadingPaceWarmup(const char*) { paceSampleWarmupPending = true; }
+
+namespace {
+// The words on the page for the reading speed, from the laid-out text in RAM. 0 for a page with a table or a script
+// written without spaces.
+uint32_t readingSpeedWords(const Page& page) {
+  ReadingSpeedWordCounter counter;
+  const bool complete = page.forEachTextLine(
+      [](const PageTextLine& line, void* context) {
+        if (line.isTableText) return false;
+        auto& words = *static_cast<ReadingSpeedWordCounter*>(context);
+        words.beginLine();
+        const auto& block = *line.block;
+        for (uint16_t i = 0; i < block.wordCount(); ++i) {
+          if (block.wordHidden(i)) continue;
+          const char* text = block.wordText(i);
+          const auto* cursor = reinterpret_cast<const uint8_t*>(text);
+          bool blank = *cursor != 0;
+          while (*cursor) {
+            const uint32_t cp = utf8NextCodepoint(&cursor);
+            if (readingSpeedUnspacedScript(cp)) return false;
+            blank &= cp <= ' ' || cp == 0x00A0 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x202F;
+          }
+          words.addPiece((i > 0 && block.wordHasSpaceBefore(i)) || blank, utf8ContainsLookupCharacter(text),
+                         block.wordEndsWithInsertedHyphen(i));
+        }
+        return true;
+      },
+      &counter);
+  return complete ? counter.words() : 0;
+}
+}  // namespace
 
 bool EpubReaderActivity::forwardPageReadElapsed(uint32_t& seconds, const char*) const {
   seconds = 0;
@@ -5191,6 +5230,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
                                                     displayStats, getCurrentBookProgressPercent(), hasEstimatedTimeLeft,
                                                     estimatedTimeLeftSeconds, globalStats);
       statsActivity->setSyncBookPath(epub->getPath());
+      statsActivity->addReadingSpeed(unsavedReadingSpeed);
       startActivityForResult(std::move(statsActivity), [this, returnToReaderMenu](const ActivityResult&) {
         handleBookStatsReturn(returnToReaderMenu);
       });
@@ -5509,7 +5549,10 @@ std::unique_ptr<Activity> EpubReaderActivity::createFrontlightReadingStatsActivi
           : makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, epub->getTitle(), epub->getCachePath(),
                                                  displayStats, getCurrentBookProgressPercent(), hasEstimatedTimeLeft,
                                                  estimatedTimeLeftSeconds, globalStats);
-  if (statsActivity) statsActivity->setSyncBookPath(epub->getPath());
+  if (statsActivity) {
+    statsActivity->setSyncBookPath(epub->getPath());
+    statsActivity->addReadingSpeed(unsavedReadingSpeed);
+  }
   return statsActivity;
 }
 
@@ -6114,8 +6157,12 @@ void EpubReaderActivity::resetReadingPaceData() {
   sessionStartPaceMillis = 0;
   sessionStartPaceSampleCount = 0;
   armReadingPaceWarmup("reading_pace_reset");
+  sessionReadingSpeed = {};
+  unsavedReadingSpeed = {};
   if (epub) {
     epub->setupCacheDir();
+    const std::string speedPath = epub->getCachePath() + reading_speed_file::NAME;
+    if (Storage.exists(speedPath.c_str())) Storage.remove(speedPath.c_str());
     stats.save(epub->getCachePath());
   }
 #if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
@@ -6142,6 +6189,8 @@ void EpubReaderActivity::resetCurrentBookStatsAfterDelete() {
   pendingReadFolderMove = false;
   readingSessionDates.reset();
   armReadingPaceWarmup("book_stats_delete");
+  sessionReadingSpeed = {};
+  unsavedReadingSpeed = {};
   initializeCompletionPromptTrigger();
 }
 
@@ -7339,6 +7388,18 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
       pendingStableReadSpine = currentSpineIndex;
       pendingStableReadPage = section ? section->currentPage : nextPageNumber;
     }
+    bool readByReader = !(source && strcmp(source, "auto") == 0);
+#if CROSSINK_TTS
+    readByReader &= !READ_ALOUD.isActive();
+#endif
+    // The last page of a chapter counts too, unlike for the time left.
+    if (statsTrackingActive && readByReader && shouldRecordForwardRead && !paceWarmup &&
+        forwardReadSeconds >= MIN_READING_PACE_SAMPLE_SECONDS &&
+        forwardReadSeconds <= SETTINGS.getReadingIdleTimeThresholdSeconds()) {
+      sessionReadingSpeed.record(shownPageWords, forwardReadSeconds);
+      unsavedReadingSpeed.record(shownPageWords, forwardReadSeconds);
+    }
+    shownPageWords = 0;  // until the next page is on screen
     pluginEvents.noteTurn(true);
     if (shouldRecordForwardRead) {
       if (!exitingChapter) {
@@ -8312,6 +8373,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     } else {
       currentPageFootnotes = std::move(p->footnotes);
     }
+    shownPageWords = statsTrackingActive && !activeFootnotePreview ? readingSpeedWords(*p) : 0;
 
     const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
     if (!renderContents(std::move(p), renderFontId, layout.marginTop, layout.marginRight, layout.marginBottom,
@@ -9638,6 +9700,7 @@ void EpubReaderActivity::renderStatusBar() const {
                                     formatTimeLeftLabel(chapterTime, sizeof(chapterTime), false)
                                 ? chapterTime
                                 : nullptr;
+  if (!activeFootnotePreview && statsTrackingActive) content.wordsPerMinute = sessionReadingSpeed.wordsPerMinute();
   content.bookmarked = bookmarked;
   content.showProgress = !activeFootnotePreview;
   content.pageCountEstimated = pageCountEstimated;

@@ -1974,6 +1974,8 @@ void CrossPointWebServer::handleGetStatusBars() const {
   addOption(ReaderStatusBarItem::ChapterProgressPercentage, tr(STR_CHAPTER_PROGRESS_PERCENTAGE));
   addOption(ReaderStatusBarItem::TitleBook, combined(tr(STR_TITLE), tr(STR_BOOK)).c_str());
   addOption(ReaderStatusBarItem::TitleChapter, combined(tr(STR_TITLE), tr(STR_CHAPTER)).c_str());
+  addOption(ReaderStatusBarItem::ReadingSpeed, tr(STR_READING_SPEED));
+  doc["speedPreview"] = std::string("245 ") + tr(STR_WPM);
   addOption(ReaderStatusBarItem::Empty, tr(STR_STATUS_BAR_EMPTY));
 
   const auto addLabels = [&doc](const char* name, std::initializer_list<StrId> ids) {

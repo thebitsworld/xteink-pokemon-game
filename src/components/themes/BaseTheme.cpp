@@ -461,6 +461,10 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
         if (!content.showProgress || (content.chapterProgress < 0 && content.chapterPageCount <= 0)) return nullptr;
         snprintf(scratch, len, "%.*f%%", static_cast<int>(config.percentageFormat), chapterProgress);
         return scratch;
+      case ReaderStatusBarItem::ReadingSpeed:
+        if (content.wordsPerMinute == 0) return nullptr;
+        snprintf(scratch, len, "%lu %s", static_cast<unsigned long>(content.wordsPerMinute), tr(STR_WPM));
+        return scratch;
       case ReaderStatusBarItem::TitleBook:
         return content.bookTitle;
       case ReaderStatusBarItem::TitleChapter:

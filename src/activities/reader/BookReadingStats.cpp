@@ -9,6 +9,7 @@
 #include <cstring>
 #include <optional>
 
+#include "ReadingSpeed.h"
 #include "TwoSlotFile.h"
 #include "util/StatsStorage.h"
 
@@ -500,6 +501,11 @@ bool BookReadingStats::remove(const std::string& cachePath) {
       LOG_ERR("STATS", "Could not delete %s", path.c_str());
       ok = false;
     }
+  }
+  const std::string speedPath = cachePath + reading_speed_file::NAME;
+  if (Storage.exists(speedPath.c_str()) && !Storage.remove(speedPath.c_str())) {
+    LOG_ERR("STATS", "Could not delete %s", speedPath.c_str());
+    ok = false;
   }
   // Publish an empty snapshot atomically, like the global stats reset. Keeping
   // a local record prevents preserved legacy copies from migrating back later.
