@@ -115,8 +115,12 @@ void InkdexTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const
     titleRight = right - sw - t.gap;
   }
   if (title != nullptr && title[0] != '\0') {
-    const ink::Font font{filenameTitle ? renderer.filenameFontId(t.title.id) : t.title.id, t.title.style};
-    ink::textFit(renderer, font, left, titleTop, title, std::max(0, titleRight - left));
+    const int room = std::max(0, titleRight - left);
+    // A title too long for the line steps down in size, on the same centre, before it is cut.
+    const ink::Font font = filenameTitle ? ink::Font{renderer.filenameFontId(t.title.id), t.title.style}
+                                         : ink::titleFont(renderer, t, title, room);
+    const int top = filenameTitle || font.id == t.title.id ? titleTop : ink::textTopForCentre(renderer, font, cy);
+    ink::textFit(renderer, font, left, top, title, room);
     // The rule under a title, as thick as a Settings page's.
     renderer.fillRect(left, rect.y + rect.height - t.border, right - left, t.border, true);
   }

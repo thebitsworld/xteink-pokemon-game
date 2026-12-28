@@ -507,6 +507,10 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_DESK));
   add(SettingInfo::Toggle(StrId::STR_DESK_READING_STRIP, &CrossPointSettings::deskReadingStrip, "deskReadingStrip",
                           StrId::STR_CAT_DESK));
+  add(SettingInfo::Enum(StrId::STR_DESK_CLOCK_FACE, &CrossPointSettings::deskClockFace,
+                        {StrId::STR_DESK_FACE_DIGITS, StrId::STR_DESK_FACE_DIAL, StrId::STR_DESK_FACE_CARDS,
+                         StrId::STR_DESK_FACE_SEGMENTS, StrId::STR_DESK_FACE_CALENDAR},
+                        "deskClockFace", StrId::STR_CAT_DESK));
 #endif
 
   // Frontlight quick-panel state: persisted + web-exposed, category-less so

@@ -32,6 +32,38 @@ Vietnamese) on the units over serial (`scripts/dev/serial_input.py`). Screenshot
 - Screen Calibration gained a Panel VCOM button on the Plus (it stays full-screen).
 - Still open from this audit: the items listed as left above, and "Not reached" below.
 
+## Status (28 December, PLAN 134: the screens "Not reached")
+
+Seen in the X3, X4 Pro and Plus simulators, in Vietnamese, with `scripts/dev/sim_ui_shots.sh` and its `ROUTE` /
+`ROUTE2`; `images/pokemon` was not on the machine, so sprites show as "?".
+
+- **The "hang in WifiSelection" was the test route, not the screen.** Settings > Updates > Check for Updates restarts
+  the reader for the network first; the simulator starts itself again and drops the input script on purpose (a replayed
+  script would restart it forever), so nothing pressed a key or quit. `ROUTE2` / `SHOTLIST2` drive the restarted
+  process. Wi-Fi Networks opens without a restart.
+- Wi-Fi Networks (list, password page, connected page) and Check for Updates (network list, failed check): the password
+  page's title was cut to "Nhập mật khẩu W…" on the X4 Pro. Fixed: a title that does not fit steps down to the
+  card-title size, then to the row size in bold, before it is cut (`ink::titleFont`; Settings pages, sub-screens,
+  button readers' headers), and the Vietnamese page title is now "Mật khẩu Wi-Fi". The same fix gives "Ứng dụng & tính năng" its full name on the X4 Pro.
+- Quick panel: nothing cut on the X4 Pro or the Plus. End of every top-level Settings list on both touch readers: the
+  last row clears the tab bar.
+- Wild battle, X3: the player's HP box ran 4 px into the message box while the five commands were shown. Fixed: the
+  message box gives up the room (portrait; the compact landscape layout is as it was). The HP bar now sits on the
+  centre of its text on the X3 / X4 too, as on the Plus.
+- Catch, Plus: the two lines of the nickname question ran into each other. Fixed, and the picture below moves down.
+- Pokémon menu, X3: "Thẻ huấn luyện viên" was cut; a long label now takes the smaller face. Progress bars sit on
+  their text's centre. Summary, X3 / X4 / X4 Pro: the HP bar ran over the line above it. Fixed.
+- Pokémon actions, X4 Pro: "Thông báo tiến hoá" was cut; the button now reads "Báo tiến hoá".
+- Evolution by stone (item, target list, result in the party list), Book card sleep screen with and without a cover, a
+  two-line title and the stats line, read-aloud settings (Plus): nothing cut or overlapping.
+
+Left, a matter of taste: three left edges on Wi-Fi Networks (header, MAC line, rows); read-aloud settings show the value
+under the label where other pages show it at the right, and its rows sit close to their rules; the voice list cuts
+"Tự động (theo ngôn ngữ sách)" beside "Đã chọn"; a failed check for updates says "Cập nhật thất bại" though nothing was
+updated; "hoá" / "hóa" both appear in Pokémon texts; Desk's black AQI pill reaches past the card's inner line.
+Not judged: sprites, move effects, item and badge pictures (no art here), evolution by level (offered while reading),
+battles in landscape, Screen Calibration.
+
 ## 1. Broken behaviour (fix first)
 
 - Library > More > Folders shows only "Memory error" (X4 Pro).
@@ -107,7 +139,7 @@ chevrons (X4 Pro); first row rule thicker than the others in some lists.
 
 Release Notes show upstream v2.0.0 text ("only English is built in", "CrossPoint Sync"), wrong for this fork.
 
-## Not reached
+## Not reached (3 December; seen on 28 December, see the status above)
 
 Quick/frontlight panel (no swipe over serial), the bottom of long Settings lists on touch units, Wi-Fi Networks and
 Check for Updates in the simulator (hangs in WifiSelection), wild battle/catch/evolution, Book card sleep screen,

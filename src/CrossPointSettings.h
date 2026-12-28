@@ -743,6 +743,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t deskShowPhoto = 1;
   uint8_t deskShowPomodoro = 1;
   uint8_t deskReadingStrip = 1;    // main page: the book open last (and the next reminder) under the weather
+  uint8_t deskClockFace = 0;       // main page's clock: desk::ClockFace (0 digits, 1 dial, 2 cards, 3 segments, 4 calendar)
 #endif
   // Settings > System feature switches (see FeatureToggles.h).
   uint8_t slideshowEnabled = 1;

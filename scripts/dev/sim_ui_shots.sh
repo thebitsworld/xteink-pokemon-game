@@ -11,6 +11,10 @@
 # seen; '{"releaseNotesSeen":0}' opens What's New at boot), ROUTE / SHOTLIST (below).
 # FONTS=<dir> of font family folders copied to the card's /.fonts (e.g. a .ttf family with SETTINGS_JSON's
 # "sdFontFamilyName" set to its folder's name).
+# ROUTE2 / SHOTLIST2: the same for the process a restart starts (times count from the restart). Check for Updates and
+# other network screens restart the reader first; without ROUTE2 the simulator then sits in WifiSelection with no keys
+# and no QUIT until the time limit (the "hang" of the 2026-12 audit).
+# CROSSPOINT_SIM_WIFI_NETWORKS="name:-50;cafe:-70:open" sets the networks a scan finds.
 # Build the simulator first (pio run -e <env> in $XPG_MAIN); a firmware pio run may delete simulator builds.
 set -u
 MAIN=${XPG_MAIN:-$HOME/xpg-main}
@@ -54,6 +58,10 @@ IN=${ROUTE:-$IN}
 SH=${SHOTLIST:-$SH}
 SHOTS=""
 for s in ${SH//;/ }; do SHOTS="$SHOTS;${s%%:*}:$CARD/shots/${s#*:}.bmp"; done
+SHOTS2=""
+for s in ${SHOTLIST2:+${SHOTLIST2//;/ }}; do SHOTS2="$SHOTS2;${s%%:*}:$CARD/shots/${s#*:}.bmp"; done
+[ -z "${ROUTE2:-}" ] || export CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_REBOOT="$ROUTE2" \
+  CROSSPOINT_SIM_SCREENSHOTS_AFTER_REBOOT="${SHOTS2#;}"
 cd "$CARD"
 SDL_VIDEODRIVER=offscreen CROSSPOINT_SIM_INPUT_SCRIPT="$IN" CROSSPOINT_SIM_SCREENSHOTS="${SHOTS#;}" \
   CROSSINK_SIMULATOR_PSRAM_TOTAL=8388608 CROSSINK_UI_FONT_STEP="$STEP" \
