@@ -15,7 +15,15 @@ import {
   xteinkPlan,
 } from './flash-core.js';
 import { md5Hex } from './md5.js';
-import { RELEASES_URL, fetchReleaseFile, loadManifest, releaseFilesFor, sha256Hex } from './releases.js';
+import {
+  RELEASES_URL,
+  fetchReleaseFile,
+  loadManifest,
+  parseNotes,
+  releaseFileRows,
+  releaseFilesFor,
+  sha256Hex,
+} from './releases.js';
 import { SITE_ROOT, localize, t } from './i18n.js';
 
 // The release files sit at the site's root, also when this page is opened from en/.
@@ -161,6 +169,8 @@ function refresh() {
     : state.manifest
       ? t('release.missingForDevice', { device: device?.name ?? t('release.thisReader') })
       : t('release.unavailable');
+  $('#release-details').hidden = !(n.app && source === 'release');
+  renderReleaseDetails();
   $('#own-files').hidden = !(n.app && source === 'files');
   $('#file-boot-row').hidden = !n.boot;
   $('#file-table-row').hidden = !n.boot;
@@ -182,6 +192,51 @@ function refresh() {
     (!(isPlus && state.action === 'full') || $('#full-ack input').checked);
   $('#go').disabled = !ready;
   $('#go').textContent = t(['install', 'update', 'full', 'restore', 'backup'].includes(state.action) ? `go.${state.action}` : 'go.default');
+}
+
+// Notes and checksums both come from the manifest the flasher downloads by, so they always match the files.
+function renderReleaseDetails() {
+  const rows = releaseFileRows(state.manifest, state.device);
+  const blocks = parseNotes(state.manifest?.notes);
+  $('#release-notes').hidden = !blocks.length;
+  $('#release-files').hidden = !rows.length;
+
+  const notes = $('#release-notes-body');
+  notes.innerHTML = '';
+  let list = null;
+  for (const block of blocks) {
+    let el;
+    if (block.type === 'item') {
+      if (!list) {
+        list = document.createElement('ul');
+        notes.append(list);
+      }
+      el = document.createElement('li');
+      list.append(el);
+    } else {
+      list = null;
+      el = document.createElement(block.type === 'heading' ? 'h4' : 'p');
+      notes.append(el);
+    }
+    for (const span of block.spans) {
+      const part = document.createElement(span.bold ? 'b' : 'span');
+      part.textContent = span.text;
+      el.append(part);
+    }
+  }
+
+  const files = $('#release-files-body');
+  files.innerHTML = '';
+  for (const row of rows) {
+    const item = document.createElement('li');
+    const name = document.createElement('b');
+    name.textContent = row.path;
+    const sum = document.createElement('code');
+    sum.className = 'checksum';
+    sum.textContent = row.sha256;
+    item.append(name, ` · ${formatBytes(row.size)}`, document.createElement('br'), sum);
+    files.append(item);
+  }
 }
 
 async function readFileInput(selector, missingKey) {
