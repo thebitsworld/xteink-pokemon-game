@@ -19,12 +19,17 @@
 // stays host-testable.
 class PreviewBlockLocator {
  public:
-  // Returns true for tags that open a block-level box. Injected so the locator does not need the
-  // renderer's tag tables, and so tests can supply their own.
-  using IsBlockTagFn = bool (*)(const char* tagName);
+  // Block: a paragraph, or a box that holds one note. Container: a box that groups notes; the preview starts at it only
+  // when it carries the anchor itself, else loose text in it would always show from the first note.
+  enum class Kind : uint8_t { None, Block, Container };
+  // Injected so the locator does not need the renderer's tag tables, and so tests can supply their own.
+  using KindOfTagFn = Kind (*)(const char* tagName);
+
+  // The boxes notes are put in that the page layout does not treat as blocks.
+  static Kind kindOfNoteTag(const char* tagName);
 
   // anchorId must outlive the locator.
-  PreviewBlockLocator(const char* anchorId, IsBlockTagFn isBlockTag);
+  PreviewBlockLocator(const char* anchorId, KindOfTagFn kindOfTag);
   ~PreviewBlockLocator();
 
   PreviewBlockLocator(const PreviewBlockLocator&) = delete;
@@ -52,13 +57,13 @@ class PreviewBlockLocator {
   static void XMLCALL handleEndElement(void* userData, const XML_Char* name);
 
   const char* anchorId_;
-  IsBlockTagFn isBlockTag_;
+  KindOfTagFn kindOfTag_;
   XML_Parser parser_ = nullptr;
   int depth_ = 0;
   uint32_t ordinal_ = 0;
   uint32_t startOrdinal_ = 0;
 
-  // Ordinal and depth of each currently open block-level element, innermost last.
+  // Ordinal (0 for a container) and depth of each currently open block-level element, innermost last.
   uint32_t openBlockOrdinals_[MAX_BLOCK_NESTING] = {};
   int openBlockDepths_[MAX_BLOCK_NESTING] = {};
   uint8_t openBlockCount_ = 0;

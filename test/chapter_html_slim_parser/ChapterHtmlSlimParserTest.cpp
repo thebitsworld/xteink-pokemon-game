@@ -3482,6 +3482,39 @@ TEST_F(ChapterHtmlSlimParserTest, PreviewFindsAPercentEncodedAnchorButKeepsALite
   }
 }
 
+// CrossInk #1034: notes in boxes the page layout does not know as blocks.
+TEST_F(UnindexedAnchorTest, PreviewStartsAtTheNoteThatWasOpened) {
+  cssParser.rulesBySelector_["aside"] = CssParser::parseInlineStyle("display: none");
+  const std::array<std::string, 4> shapes[] = {
+      // before, note open, note close, after
+      {"<section><div>", "<aside id=\"fn@\"><p>", "</p></aside>", "</div></section>"},
+      {"<section><div>", "<section hidden=\"\" id=\"fn@\">", "</section>", "</div></section>"},
+      {"<div><dl>", "<dt>@</dt><dd id=\"fn@\">", "</dd>", "</dl></div>"},
+      {"<div><table>", "<tr><td><a id=\"fn@\">@</a></td><td>", "</td></tr>", "</table></div>"},
+  };
+  for (const auto& shape : shapes) {
+    SCOPED_TRACE(shape[1]);
+    std::string body = shape[0];
+    for (int i = 0; i < 40; ++i) {
+      std::string open = shape[1];
+      for (size_t at; (at = open.find('@')) != std::string::npos;) open.replace(at, 1, std::to_string(i));
+      body += open + "Note" + std::to_string(i) + " text" + shape[2];
+    }
+    renewParser();
+    parser.previewAnchor = "fn25";
+    parser.previewMaxPages = 1;
+    pages.clear();
+    layOut(body + shape[3]);
+    ASSERT_EQ(pages.size(), 1u);
+    std::vector<std::string> words;
+    for (const auto& [word, range] : pages[0].words) words.push_back(word);
+    const auto first = std::find(words.begin(), words.end(), "Note25");
+    ASSERT_NE(first, words.end());
+    EXPECT_LE(first - words.begin(), 1);
+    EXPECT_EQ(std::find(words.begin(), words.end(), "Note24"), words.end());
+  }
+}
+
 TEST_F(ChapterHtmlSlimParserTest, HiddenInlineTextDoesNotChangeWordOrdinalsOrSourceEndpoints) {
   const XML_Char* empty[] = {nullptr};
   ChapterHtmlSlimParser::startElement(&parser, "body", empty);

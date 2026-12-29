@@ -421,6 +421,10 @@ bool isHeaderOrBlock(const char* name) {
          strcmp(name, "caption") == 0;
 }
 
+PreviewBlockLocator::Kind previewKindOfTag(const char* name) {
+  return isHeaderOrBlock(name) ? PreviewBlockLocator::Kind::Block : PreviewBlockLocator::kindOfNoteTag(name);
+}
+
 bool isTableStructuralTag(const char* name) {
   return strcmp(name, "table") == 0 || strcmp(name, "tr") == 0 || strcmp(name, "td") == 0 || strcmp(name, "th") == 0;
 }
@@ -1114,7 +1118,7 @@ void ChapterHtmlSlimParser::locatePreviewBlockStart() {
 }
 
 void ChapterHtmlSlimParser::locatePreviewAnchor() {
-  PreviewBlockLocator locator(previewAnchor.c_str(), isHeaderOrBlock);
+  PreviewBlockLocator locator(previewAnchor.c_str(), previewKindOfTag);
   if (!locator.ok()) {
     LOG_ERR("EHP", "Couldn't create parser to locate preview block");
     return;
@@ -2462,10 +2466,12 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     self->sourceExcludedUntilDepth = self->depth;
   }
 
+  bool previewStart = false;
   if (self->isScanningForPreviewAnchor()) {
     if (self->handlePreviewScanStart(atts)) {
       return;
     }
+    previewStart = true;
   }
   if (self->previewStopRequested) {
     return;
@@ -2495,7 +2501,8 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
 
   // Skip before ID/TOC processing: invisible targets must not create anchors
   // or page breaks on the following visible block. Empty hidden values count.
-  if (getAttribute(atts, "hidden") != nullptr) {
+  // The note a preview was opened for shows even when the book hides it (pop-up notes).
+  if (!previewStart && getAttribute(atts, "hidden") != nullptr) {
     self->skipCurrentElement();
     return;
   }
@@ -2578,7 +2585,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   }
 
   // Skip elements with display:none before all fast paths (tables, links, etc.).
-  if (cssStyle.hasDisplay() && cssStyle.display == CssDisplay::None) {
+  if (!previewStart && cssStyle.hasDisplay() && cssStyle.display == CssDisplay::None) {
     self->skipCurrentElement();
     return;
   }
@@ -3451,6 +3458,14 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       self->depth += 1;
       return;
     }
+  }
+
+  // Page layout runs these boxes together; a preview shows one note after another, so each begins a line there. A row
+  // only gets here when the preview starts inside its table.
+  if (self->isPreviewBuild() && self->tableDepth == 0 &&
+      PreviewBlockLocator::kindOfNoteTag(name) == PreviewBlockLocator::Kind::Block) {
+    if (self->partWordBufferIndex > 0) self->flushPartWordBuffer();
+    self->startNewTextBlock(self->blockStyleBuf_[self->blockStyleCount_ - 1].withoutTop().withoutBottom());
   }
 
   const bool blockSpan = strcmp(name, "span") == 0 && self->embeddedStyle && !self->isLightMode() &&

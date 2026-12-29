@@ -1,10 +1,21 @@
 #include "PreviewBlockLocator.h"
 
 #include <cstring>
+#include <initializer_list>
 
-PreviewBlockLocator::PreviewBlockLocator(const char* anchorId, const IsBlockTagFn isBlockTag)
-    : anchorId_(anchorId), isBlockTag_(isBlockTag) {
-  if (!anchorId_ || anchorId_[0] == '\0' || !isBlockTag_) {
+PreviewBlockLocator::Kind PreviewBlockLocator::kindOfNoteTag(const char* tagName) {
+  for (const char* tag : {"aside", "dd", "dt", "tr"}) {
+    if (strcmp(tagName, tag) == 0) return Kind::Block;
+  }
+  for (const char* tag : {"section", "article", "main", "header", "footer", "nav", "table", "dl"}) {
+    if (strcmp(tagName, tag) == 0) return Kind::Container;
+  }
+  return Kind::None;
+}
+
+PreviewBlockLocator::PreviewBlockLocator(const char* anchorId, const KindOfTagFn kindOfTag)
+    : anchorId_(anchorId), kindOfTag_(kindOfTag) {
+  if (!anchorId_ || anchorId_[0] == '\0' || !kindOfTag_) {
     return;
   }
 
@@ -39,6 +50,7 @@ void XMLCALL PreviewBlockLocator::handleStartElement(void* userData, const XML_C
   auto* self = static_cast<PreviewBlockLocator*>(userData);
   self->ordinal_ += 1;
 
+  const Kind kind = self->kindOfTag_(name);
   const char* id = nullptr;
   for (int i = 0; atts && atts[i]; i += 2) {
     if (strcmp(atts[i], "id") == 0) {
@@ -50,15 +62,14 @@ void XMLCALL PreviewBlockLocator::handleStartElement(void* userData, const XML_C
   if (id && strcmp(id, self->anchorId_) == 0) {
     // A block that carries the anchor itself is already the right starting point. An inline anchor
     // resolves outwards to its innermost enclosing block so that block's leading text is kept.
-    self->startOrdinal_ = (self->isBlockTag_(name) || self->openBlockCount_ == 0)
-                              ? self->ordinal_
-                              : self->openBlockOrdinals_[self->openBlockCount_ - 1];
+    const uint32_t enclosing = self->openBlockCount_ ? self->openBlockOrdinals_[self->openBlockCount_ - 1] : 0;
+    self->startOrdinal_ = kind != Kind::None || enclosing == 0 ? self->ordinal_ : enclosing;
     XML_StopParser(self->parser_, XML_FALSE);
     return;
   }
 
-  if (self->isBlockTag_(name) && self->openBlockCount_ < MAX_BLOCK_NESTING) {
-    self->openBlockOrdinals_[self->openBlockCount_] = self->ordinal_;
+  if (kind != Kind::None && self->openBlockCount_ < MAX_BLOCK_NESTING) {
+    self->openBlockOrdinals_[self->openBlockCount_] = kind == Kind::Block ? self->ordinal_ : 0;
     self->openBlockDepths_[self->openBlockCount_] = self->depth_;
     self->openBlockCount_ += 1;
   }

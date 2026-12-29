@@ -7,20 +7,20 @@
 
 namespace {
 
-// Mirrors ChapterHtmlSlimParser's notion of a block-level tag (HEADER_TAGS + BLOCK_TAGS).
-bool isBlockTag(const char* name) {
+// Mirrors ChapterHtmlSlimParser's previewKindOfTag (HEADER_TAGS + BLOCK_TAGS, then the note boxes).
+PreviewBlockLocator::Kind kindOfTag(const char* name) {
   static const char* const kBlockTags[] = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "div", "br", "blockquote"};
   for (const char* tag : kBlockTags) {
     if (strcmp(name, tag) == 0) {
-      return true;
+      return PreviewBlockLocator::Kind::Block;
     }
   }
-  return false;
+  return PreviewBlockLocator::kindOfNoteTag(name);
 }
 
 // Feeds the document in small chunks so the chunk boundaries are exercised too.
 uint32_t locate(const std::string& xml, const char* anchorId, const size_t chunkSize = 8) {
-  PreviewBlockLocator locator(anchorId, isBlockTag);
+  PreviewBlockLocator locator(anchorId, kindOfTag);
   EXPECT_TRUE(locator.ok());
 
   for (size_t offset = 0; offset < xml.size() && !locator.done();) {
@@ -92,6 +92,32 @@ TEST(PreviewBlockLocatorTest, AnchorWithNoBlockAncestorResolvesToItself) {
   EXPECT_EQ(locate(xml, "a"), 3u);
 }
 
+// CrossInk #1034: every note of one endnotes file used to open at the <div> around them all.
+TEST(PreviewBlockLocatorTest, EachNoteBoxIsItsOwnStart) {
+  // html=1, body=2, section=3, div=4; each note is two elements
+  for (const char* tag : {"aside", "section", "article", "dd", "dt", "tr"}) {
+    for (const bool idInside : {false, true}) {
+      SCOPED_TRACE(std::string(tag) + (idInside ? " inside" : " itself"));
+      std::string xml = "<html><body><section><div>";
+      for (int i = 0; i < 20; ++i) {
+        const std::string id = " id=\"fn" + std::to_string(i) + "\"";
+        xml += std::string("<") + tag + (idInside ? "" : id) + "><span" + (idInside ? id : "") + ">note</span></" +
+               tag + ">";
+      }
+      xml += "</div></section></body></html>";
+      const bool container = PreviewBlockLocator::kindOfNoteTag(tag) == PreviewBlockLocator::Kind::Container;
+      const uint32_t inside = idInside && container ? 1 : 0;
+      EXPECT_EQ(locate(xml, "fn0"), 5u + inside);
+      EXPECT_EQ(locate(xml, "fn13"), 5u + 26u + inside);
+    }
+  }
+}
+
+TEST(PreviewBlockLocatorTest, LooseNotesInAContainerStartAtTheAnchor) {
+  const std::string xml = "<html><body><section>1. a<br/><span id=\"n2\"/>2. b</section></body></html>";
+  EXPECT_EQ(locate(xml, "n2"), 5u);
+}
+
 TEST(PreviewBlockLocatorTest, MissingAnchorReportsNotFound) { EXPECT_EQ(locate(kLotrNote, "nosuchid"), 0u); }
 
 TEST(PreviewBlockLocatorTest, MalformedMarkupReportsNotFound) {
@@ -101,7 +127,7 @@ TEST(PreviewBlockLocatorTest, MalformedMarkupReportsNotFound) {
 }
 
 TEST(PreviewBlockLocatorTest, EmptyAnchorIsRejected) {
-  PreviewBlockLocator locator("", isBlockTag);
+  PreviewBlockLocator locator("", kindOfTag);
   EXPECT_FALSE(locator.ok());
   EXPECT_EQ(locator.startOrdinal(), 0u);
 }
