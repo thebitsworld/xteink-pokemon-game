@@ -389,6 +389,7 @@ let allSettings = [];
       ['percentageFormat', labels.percentageFormat, statusBars.percentageFormats],
       ['progressBar', labels.progressBar, statusBars.progressModes],
       ['thickness', labels.thickness, statusBars.thicknesses],
+      ['chapterMarks', labels.chapterMarks, statusBars.hideOptions],
       ['hidden', labels.hidden, statusBars.hideOptions]
     ]) {
       html += statusBarRow(field[1], statusBarSelect('bar-' + position + '-' + field[0],
@@ -434,6 +435,7 @@ let allSettings = [];
       percentageFormat: Number(document.getElementById('bar-' + position + '-percentageFormat').value),
       progressBar: Number(document.getElementById('bar-' + position + '-progressBar').value),
       thickness: Number(document.getElementById('bar-' + position + '-thickness').value),
+      chapterMarks: document.getElementById('bar-' + position + '-chapterMarks').value === '1',
       hidden: document.getElementById('bar-' + position + '-hidden').value === '1',
       centered: document.getElementById('bar-' + position + '-centered').value === '1',
       separator: Number(document.getElementById('bar-' + position + '-separator').value)

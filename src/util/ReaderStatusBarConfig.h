@@ -71,6 +71,7 @@ struct ReaderStatusBarConfig {
   uint8_t percentageFormat = 0;
   uint8_t progressBar = 2;
   uint8_t progressBarThickness = 1;
+  bool chapterMarks = false;  // where the chapters start, on the bar of the whole book
   ReaderStatusBarBatteryStyle batteryStyle = ReaderStatusBarBatteryStyle::IconAndPercent;
   bool hidden = false;
   bool centered = false;

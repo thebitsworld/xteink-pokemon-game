@@ -9773,6 +9773,19 @@ void EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
   });
 }
 
+const ChapterMarks* EpubReaderActivity::bookChapterMarks() const {
+  if (chapterMarks) return chapterMarks.get();
+  chapterMarks = makeUniqueNoThrow<ChapterMarks>();
+  if (!chapterMarks) return nullptr;
+  const unsigned long started = millis();
+  const bool complete = epub->visitChapterStarts(
+      [](void* marks, const float start) { static_cast<ChapterMarks*>(marks)->add(start); }, chapterMarks.get());
+  if (!complete) chapterMarks->count = 0;
+  LOG_DBG("ERS", "Chapter marks: %u in %lu ms%s", static_cast<unsigned>(chapterMarks->count), millis() - started,
+          complete ? "" : " (read failed)");
+  return chapterMarks.get();
+}
+
 void EpubReaderActivity::renderStatusBar() const {
   if (!statusBarVisible) {
     return;
@@ -9876,6 +9889,10 @@ void EpubReaderActivity::renderStatusBar() const {
   if (!activeFootnotePreview && statsTrackingActive) content.wordsPerMinute = sessionReadingSpeed.wordsPerMinute();
   content.bookmarked = bookmarked;
   content.showProgress = !activeFootnotePreview;
+  const auto showsMarks = [](const ReaderStatusBarConfig& bar) {
+    return bar.chapterMarks && !bar.hidden && bar.progressBar == CrossPointSettings::BOOK_PROGRESS;
+  };
+  if (content.showProgress && (showsMarks(topBar) || showsMarks(bottomBar))) content.chapterMarks = bookChapterMarks();
   content.pageCountEstimated = pageCountEstimated;
   content.darkMode = ReaderUtils::readerDarkModeEnabled();
 #if !CROSSINK_APP_CAP_TOUCH

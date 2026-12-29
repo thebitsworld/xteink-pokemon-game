@@ -268,6 +268,7 @@ class EpubReaderActivity final : public Activity {
   StableReadingPace stableReadingPace;
   // A display fallback while fresh text pace or chapter density is unavailable.
   mutable uint32_t lastBookTimeLeftSeconds = 0;
+  mutable std::unique_ptr<ChapterMarks> chapterMarks;  // read once, when a status bar first shows them
   double stableTextPosition = 0;
   double stableTextTotal = 0;
   double pendingStableReadStart = 0;
@@ -481,6 +482,7 @@ class EpubReaderActivity final : public Activity {
   void releaseGrayscaleStripScratch(bool force = false);
   void drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
   void renderStatusBar() const;
+  const ChapterMarks* bookChapterMarks() const;
   void refreshChapterGroupEstimate(uint16_t viewportWidth, uint16_t viewportHeight);
   bool resolveChapterGroupPageProgress(int& currentPage, int& pageCount, float& chapterProgress,
                                        bool& pageCountEstimated) const;
