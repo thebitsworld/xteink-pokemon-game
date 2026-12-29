@@ -146,13 +146,13 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   - **Plus, 2026-12-29 (7b544fece):** bước 1 và 2 đạt, cắm vào laptop: 597 giây, 49 chương mới, 22.824 trang (~9-15 giây mỗi
     chương hơn 300 trang), dừng 113 ms, thức về Hôm nay, mở sách ngay; pin 61% lên 64%. Còn: độ nóng, bước 3-5, X3, X4 Pro.
 
-- 223, Plus, nhánh `fix/progress-page-off-by-one`: đã thử trên máy 2026-12-29, đạt. X3 / X4 Pro: chưa.
+- 223, Plus: đã thử trên máy 2026-12-29, đạt. X3 / X4 Pro: chưa.
 
 ## A. Lỗi đang mở
 
 223. **(máy)** **Mở lại sách lệch một trang** (thấy trên Plus 2026-12-29; có từ v2.0.0): lật tới rồi lật về đúng trang đã lưu,
      thoát: trang kề bên bị lưu. `savePlaceAndPrepareNext` so với trang đã lưu nên không báo trang này cho
-     `ReaderProgressSaveDebouncer`; nay hỏi `settledAt`. TXT / XTC không bị. Nhánh `fix/progress-page-off-by-one`, chờ gộp; 3.251 test và 16 đường giả lập ở 06b0604d0.
+     `ReaderProgressSaveDebouncer`; nay hỏi `settledAt`. TXT / XTC không bị. Đã gộp vào main 2026-12-29; 3.251 test và 16 đường giả lập ở 06b0604d0.
 224. **Có người báo tải gói ngôn ngữ lỗi trên 2.19.2, "Downloads unavailable"** (chủ chuyển lại 2026-12-29, chưa rõ máy).
      Gói trên GitHub tải được, đúng mã. Trong bản này không đường nào mở màn hình có câu đó (tải lỗi thì ghi "Could not
      download the language pack"). Chờ chủ thử trên X3 (xem `/.crosspoint/language-bundle-log.txt`) và ảnh của người báo.
