@@ -322,8 +322,10 @@ constexpr SettingDef BASE_SETTINGS[] = {
            StrId::STR_CAT_READER),
     toggle(StrId::STR_EXTRA_SPACING, &CrossPointSettings::extraParagraphSpacing, "extraParagraphSpacing",
            StrId::STR_CAT_READER),
-    toggle(StrId::STR_FORCE_PARAGRAPH_INDENTS, &CrossPointSettings::forceParagraphIndents, "forceParagraphIndents",
-           StrId::STR_CAT_READER),
+    // ParagraphIndent.h: Book's Style, Auto, then 0-5 spaces.
+    {.name = StrId::STR_PARAGRAPH_INDENTATION, .type = SettingType::ENUM, .category = StrId::STR_CAT_READER,
+     .field = &CrossPointSettings::paragraphIndentation, .labels = PARAGRAPH_INDENTATION_LABELS,
+     .key = "paragraphIndentation"},
     toggle(StrId::STR_FOCUS_READING, &CrossPointSettings::focusReadingEnabled, "focusReadingEnabled",
            StrId::STR_CAT_READER),
     toggle(StrId::STR_GUIDE_READING, &CrossPointSettings::guideReadingEnabled, "guideReadingEnabled",

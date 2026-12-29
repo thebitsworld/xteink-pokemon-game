@@ -67,7 +67,8 @@ class GfxRenderer {
     return static_cast<int>(std::strlen(text)) * textAdvancePerChar * (scalableBaseSize ? getFontPointSize(id) : 1) /
            (scalableBaseSize ? scalableBaseSize : 1);
   }
-  int getSpaceWidth(int, EpdFontFamily::Style) const { return 0; }
+  int getSpaceWidth(int, EpdFontFamily::Style) const { return spaceWidth; }
+  int spaceWidth = 0;
   int getKerning(int, uint32_t, uint32_t, EpdFontFamily::Style, int8_t = 0) const { return 0; }
   int getSpaceAdvance(int, uint32_t, uint32_t, EpdFontFamily::Style) const { return 0; }
   bool sdFont = false;

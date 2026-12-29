@@ -1,4 +1,5 @@
 #include <Epub/Page.h>
+#include <Epub/ParagraphIndent.h>
 #include <Epub/converters/ImageDimsProbe.h>
 #include <Epub/parsers/AnchorTextPosition.h>
 #include <GfxRenderer.h>
@@ -511,12 +512,49 @@ TEST_F(ChapterHtmlSlimParserTest, BodyIndentRespectsSpacingAndForcedIndentSettin
   EXPECT_EQ(unspacedParagraph.textIndent, 18);
   EXPECT_EQ(parser.currentTextBlock->resolveFirstLineIndent(true, renderer, 0), 18);
 
-  parser.forceParagraphIndents = true;
+  parser.paragraphIndentation = ParagraphIndent::AUTO;
   const BlockStyle forcedZeroParagraph = parseParagraph("zero");
   EXPECT_EQ(forcedZeroParagraph.textIndent, renderer.getFontAscenderSize(0));
   EXPECT_EQ(parser.currentTextBlock->resolveFirstLineIndent(true, renderer, 0), renderer.getFontAscenderSize(0));
 
   ChapterHtmlSlimParser::endElement(&parser, "body");
+}
+
+TEST_F(ChapterHtmlSlimParserTest, ChosenIndentReplacesTheBooksOwn) {
+  renderer.spaceWidth = 6;
+  parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  auto& rules = parser.cssParser->rulesBySelector_;
+  rules[".indented"] = CssParser::parseInlineStyle("text-indent: 2em");
+  rules[".zero"] = CssParser::parseInlineStyle("text-indent: 0");
+  rules[".hanging"] = CssParser::parseInlineStyle("text-indent: -1em; margin-left: 1em");
+  parser.extraParagraphSpacing = true;  // hides the book's indents, not the chosen one
+  const auto firstLine = [&](const char* className) {
+    parseParagraph(className);
+    return parser.currentTextBlock->resolveFirstLineIndent(true, renderer, 0);
+  };
+  parser.paragraphIndentation = 5;  // 3 spaces
+  EXPECT_EQ(firstLine("indented"), 18);
+  EXPECT_EQ(firstLine("zero"), 18);
+  EXPECT_EQ(firstLine("plain"), 18);
+  EXPECT_LT(firstLine("hanging"), 0);
+  parser.paragraphIndentation = 2;  // none
+  EXPECT_EQ(firstLine("indented"), 0);
+  parser.paragraphIndentation = 7;  // 5 spaces, wider by the word spacing
+  parser.wordSpacing = 1;
+  EXPECT_EQ(firstLine("plain"), 5 * 16);
+
+  // A heading keeps its place, and so does a paragraph inside it; a line break starts no paragraph.
+  const XML_Char* attributes[] = {"style", "text-align: left", nullptr};
+  ChapterHtmlSlimParser::startElement(&parser, "h2", attributes);
+  EXPECT_EQ(parser.currentTextBlock->getBlockStyle().textIndent, 0);
+  ChapterHtmlSlimParser::characterData(&parser, "Title", 5);
+  ChapterHtmlSlimParser::endElement(&parser, "h2");
+  ChapterHtmlSlimParser::startElement(&parser, "p", nullptr);
+  ChapterHtmlSlimParser::characterData(&parser, "One", 3);
+  ChapterHtmlSlimParser::startElement(&parser, "br", nullptr);
+  ChapterHtmlSlimParser::endElement(&parser, "br");
+  EXPECT_EQ(parser.currentTextBlock->resolveFirstLineIndent(true, renderer, 0), 0);
+  ChapterHtmlSlimParser::endElement(&parser, "p");
 }
 
 TEST_F(ChapterHtmlSlimParserTest, RootIndentIsIgnoredWhenEmbeddedStyleIsOff) {
@@ -807,7 +845,7 @@ TEST_F(ChapterHtmlSlimParserTest, FigureWithoutEmbeddedStylesKeepsBlockBoundary)
 // Perfidia's scene break: a 27x25 image nested in a French span in a centered p.
 TEST_F(ChapterHtmlSlimParserTest, HonorsPublisherCenterForImageOnlyParagraphWithReaderJustification) {
   parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::Justify);
-  parser.forceParagraphIndents = true;
+  parser.paragraphIndentation = ParagraphIndent::AUTO;
   cssParser.rulesBySelector_[".MsoNormalCxSpFirst"] = CssParser::parseInlineStyle(
       "display: block; font-size: 1.33333em; margin: 0; text-align: center; text-indent: 0");
   cssParser.rulesBySelector_[".calibre9"] = CssParser::parseInlineStyle("width: 27; height: 25");

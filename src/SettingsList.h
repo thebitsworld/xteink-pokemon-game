@@ -1,6 +1,7 @@
 #pragma once
 
 #include <CrossInkHalFrontlight.h>
+#include <Epub/ParagraphIndent.h>
 #include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalTiltSensor.h>
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <type_traits>
@@ -27,6 +29,12 @@
 #include "util/DictionaryRegistry.h"
 #include "util/FontFamilyLabel.h"
 #include "util/FrontlightSchedule.h"
+
+// Reader > Page layout and the reader menu.
+inline constexpr std::initializer_list<StrId> PARAGRAPH_INDENTATION_LABELS = {
+    StrId::STR_BOOK_S_STYLE, StrId::STR_TTF_AUTO, StrId::STR_INDENT_NONE, StrId::STR_INDENT_1,
+    StrId::STR_INDENT_2,     StrId::STR_INDENT_3, StrId::STR_INDENT_4,    StrId::STR_INDENT_5};
+static_assert(PARAGRAPH_INDENTATION_LABELS.size() == ParagraphIndent::COUNT);
 
 inline std::string fontSizePointLabel(const uint8_t pointSize) { return std::to_string(pointSize) + " pt"; }
 
@@ -721,7 +729,7 @@ inline std::vector<SettingInfo> buildReaderPageLayoutSettingsList(const std::vec
   settings.push_back(SettingInfo::Action(StrId::STR_HYPHENATION_PACKS, SettingAction::ManageHyphenation));
   addSettingByName(settings, allSettings, StrId::STR_WHOLE_HEADINGS);
   addSettingByName(settings, allSettings, StrId::STR_EXTRA_SPACING);
-  addSettingByName(settings, allSettings, StrId::STR_FORCE_PARAGRAPH_INDENTS);
+  addSettingByName(settings, allSettings, StrId::STR_PARAGRAPH_INDENTATION);
   return settings;
 }
 

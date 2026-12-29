@@ -4579,6 +4579,18 @@ class SimulatorSmokeTest {
     if (SETTINGS.menuNavigation != CrossPointSettings::MENU_NAV_DIRECTIONAL)
       fail("Invalid menu navigation must preserve the default");
     SETTINGS.fromJson(navigationOriginal.as<JsonVariantConst>());
+    // Paragraph Indentation took over from the Force Paragraph Indents switch: off = Book's Style, on = Automatic.
+    for (const uint8_t forced : {0, 1}) {
+      JsonDocument old;
+      old["forceParagraphIndents"] = forced;
+      SETTINGS.paragraphIndentation = 5;
+      SETTINGS.fromJson(old.as<JsonVariantConst>());
+      if (SETTINGS.paragraphIndentation != forced) fail("Force Paragraph Indents %u was not carried over", forced);
+      old["paragraphIndentation"] = 7;
+      SETTINGS.fromJson(old.as<JsonVariantConst>());
+      if (SETTINGS.paragraphIndentation != 7) fail("The old indent switch overrode Paragraph Indentation");
+    }
+    SETTINGS.fromJson(navigationOriginal.as<JsonVariantConst>());
     const auto gestures = buildControlsTapsGesturesSettingsList(all);
     if (gpio.hasTouch()) {
       if (hasSettingByName(all, StrId::STR_TOUCH_READER_CONTROLS)) fail("Retired touch setting still visible");

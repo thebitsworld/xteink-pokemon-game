@@ -28,6 +28,7 @@
 #include "../../../ScalableFont/ScalableFontSizing.h"
 #include "Epub.h"
 #include "Epub/Page.h"
+#include "Epub/ParagraphIndent.h"
 #include "Epub/converters/ImageDecoderFactory.h"
 #include "Epub/converters/ImageDimsProbe.h"
 #include "Epub/converters/ImageToFramebufferDecoder.h"
@@ -1382,7 +1383,8 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle) {
   // If the pending anchor is a TOC chapter boundary, force a page break after the previous
   // block is flushed so the chapter starts on a fresh page.
   flushPendingAnchor();
-  currentTextBlock.reset(new (std::nothrow) ParsedText(extraParagraphSpacing, forceParagraphIndents,
+  currentTextBlock.reset(new (std::nothrow) ParsedText(extraParagraphSpacing,
+                                                       paragraphIndentation != ParagraphIndent::BOOK_STYLE,
                                                        blockHyphenationEnabled(), focusReadingEnabled,
                                                        guideReadingEnabled, wordSpacing, blockStyle,
                                                        trackReferenceCharacters, characterSpacing));
@@ -3392,7 +3394,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
 
   // Force paragraph indent to prevent unreadable walls of text.
   // This applies if the publisher set text-indent: 0, omitted it, or if it was stripped by disabling embedded styles.
-  if (self->forceParagraphIndents && strcmp(name, "p") == 0) {
+  if (self->paragraphIndentation == ParagraphIndent::AUTO && strcmp(name, "p") == 0) {
     static constexpr float forcedIndentEm = 1.0f;
     if (userAlignmentBlockStyle.alignment == CssTextAlign::Left ||
         userAlignmentBlockStyle.alignment == CssTextAlign::Justify ||
@@ -3498,6 +3500,8 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       if (self->currentTextBlock && !self->currentTextBlock->isEmpty()) {
         brStyle = brStyle.withoutTop().withoutBottom();
       }
+      // With a chosen indent a line break is not another first line.
+      if (ParagraphIndent::isChosen(self->paragraphIndentation) && brStyle.textIndent > 0) brStyle.textIndent = 0;
       brStyle.fromBrElement = true;
       self->startNewTextBlock(brStyle);
     } else {
@@ -3521,7 +3525,19 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
             accumulated.withoutBottom(), BlockStyle::CombineAxis::Vertical);
         self->currentTextBlock->setBlockStyle(mergedStyle);
       } else {
-        self->startNewTextBlock(accumulated.withoutBottom());
+        auto paragraphStyle = accumulated.withoutBottom();
+        // The chosen indent, in place of the book's own; a hanging indent stays. Set on the block only, so that it is
+        // not inherited.
+        if (ParagraphIndent::isChosen(self->paragraphIndentation) && paragraphStyle.textIndent >= 0 &&
+            self->headingDepth < 0 && (strcmp(name, "p") == 0 || strcmp(name, "div") == 0)) {
+          const int space = self->renderer.getSpaceWidth(blockFontId, EpdFontFamily::REGULAR);
+          paragraphStyle.textIndentDefined = true;
+          paragraphStyle.textIndent = static_cast<int16_t>(
+              std::min<int>(ParagraphIndent::spaces(self->paragraphIndentation) *
+                                (space + WordSpacing::extra(space, self->wordSpacing)),
+                            self->viewportWidth / 4));
+        }
+        self->startNewTextBlock(paragraphStyle);
       }
       self->updateEffectiveInlineStyle();
 

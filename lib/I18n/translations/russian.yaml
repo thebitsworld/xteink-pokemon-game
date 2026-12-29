@@ -494,7 +494,6 @@ STR_NEARBY_STATS_SYNCED: "Обе читалки синхронизированы
 STR_NEARBY_STATS_SIMULATOR_UNAVAILABLE: "Синхронизация статистики рядом недоступна в симуляторе"
 STR_CHANGE_FONT: "Изменить шрифт"
 STR_CHANGE_FONT_SIZE: "Изменить размер шрифта"
-STR_FORCE_PARAGRAPH_INDENTS: "Принудительные отступы абзацев"
 STR_FRONT_BUTTONS: "Передние кнопки"
 STR_GUIDE_READING: "Направляющие точки"
 STR_NOTO_SANS: "Noto Sans"
