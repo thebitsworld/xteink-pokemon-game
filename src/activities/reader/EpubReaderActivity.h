@@ -694,7 +694,7 @@ class EpubReaderActivity final : public Activity {
   bool isAtOrPastCompletionTrigger() const;
   bool shouldQueueCompletionPromptOnChapterExit() const;
   void queueCompletionPromptIfNeeded();
-  void setBookCompleted(bool isCompleted);
+  bool setBookCompleted(bool isCompleted);  // false when it could not be saved
   void showCompletedFeedback(bool isCompleted);
   void showTiltPageTurnFeedback(bool enabled);
   // Shared dismissal rule for the transient bookmark/completed/tilt confirmations.

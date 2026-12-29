@@ -25,7 +25,7 @@ extern std::deque<size_t> testParseSteps;
 extern std::vector<BookMetadataCache::TocEntry> testTocEntries;
 
 namespace {
-constexpr uint8_t kFullVersion = 163;  // this fork (Section.cpp)
+constexpr uint8_t kFullVersion = 164;  // this fork (Section.cpp)
 constexpr uint8_t kUpstreamFullVersion = 118;
 constexpr uint8_t kPreRoundingFullVersion = 100;
 constexpr uint8_t kPreRoundingPartialVersion = 0xD5;
@@ -38,7 +38,7 @@ constexpr uint8_t kPreImageAlignmentPartialVersion = 0xCF;
 constexpr uint8_t kPreFieldsetFullVersion = 93;
 constexpr uint8_t kPreFieldsetPartialVersion = 0xCE;
 constexpr uint8_t kS3BitmapFullVersion = 90;
-constexpr uint8_t kPartialVersion = 0xB3;  // this fork (Section.cpp)
+constexpr uint8_t kPartialVersion = 0xB4;  // this fork (Section.cpp)
 constexpr uint8_t kUpstreamPartialVersion = 0xE7;
 constexpr uint8_t kS3BitmapPartialVersion = 0xCB;
 constexpr uint8_t kC3BitmapFullVersion = 89;

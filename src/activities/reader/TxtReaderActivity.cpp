@@ -7,6 +7,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
+#include <OwnedFileRead.h>
 #include <OwnedFileSwap.h>
 #include <Serialization.h>
 #include <Utf8.h>
@@ -1049,6 +1050,8 @@ bool TxtReaderActivity::saveProgress(const int page) {
     return false;
   }
 
+  if (progressSaveDebouncer.preservesFallback(static_cast<uint32_t>(page))) return true;
+
   // 6-byte format: page(2 bytes LE) + file offset(4 bytes LE)
   // The offset lets drawCurrentPageToBuffer render without requiring index.bin.
   const bool offsetKnown = page >= 0 && page < static_cast<int>(pageOffsets.size());
@@ -1080,31 +1083,32 @@ bool TxtReaderActivity::flushQueuedProgress() {
 }
 
 void TxtReaderActivity::loadProgress() {
-  HalFile f;
-  if (OwnedFileSwap::recover(txt->getCachePath() + "/progress.bin") &&
-      Storage.openFileForRead("TRS", txt->getCachePath() + "/progress.bin", f)) {
-    uint8_t data[6]{};
-    const int bytes = f.read(data, sizeof(data));
-    if (bytes >= 2) {
-      currentPage = data[0] + (data[1] << 8);
-      // Page numbers change when status bars change while the book is closed.
-      // Prefer the existing saved byte offset; retain legacy short records.
-      if (bytes == 6 && !pageOffsets.empty()) {
-        const uint32_t offset = static_cast<uint32_t>(data[2]) | (static_cast<uint32_t>(data[3]) << 8) |
-                                (static_cast<uint32_t>(data[4]) << 16) | (static_cast<uint32_t>(data[5]) << 24);
-        if (offset < txt->getFileSize() && (offset != 0 || currentPage == 0)) {
-          const auto nextPage = std::upper_bound(pageOffsets.begin(), pageOffsets.end(), offset);
-          currentPage = std::max(0, static_cast<int>(nextPage - pageOffsets.begin()) - 1);
-        }
-      }
-      if (currentPage >= totalPages) {
-        currentPage = totalPages - 1;
-      }
-      if (currentPage < 0) {
-        currentPage = 0;
-      }
+  uint8_t data[6]{};
+  size_t bytes = 0;
+  const auto read =
+      OwnedFileSwap::read("TRS", txt->getCachePath() + "/progress.bin", data, sizeof(data), 2, bytes);
+  if (read == OwnedFileSwap::ReadResult::Unreadable) {
+    LOG_ERR("TRS", "Saved page unreadable: kept until the reader moves");
+    progressSaveDebouncer.protectFallback(static_cast<uint32_t>(currentPage));
+  }
+  if (read != OwnedFileSwap::ReadResult::Loaded) return;
+
+  currentPage = data[0] + (data[1] << 8);
+  // Page numbers change when status bars change while the book is closed.
+  // Prefer the existing saved byte offset; retain legacy short records.
+  if (bytes == 6 && !pageOffsets.empty()) {
+    const uint32_t offset = static_cast<uint32_t>(data[2]) | (static_cast<uint32_t>(data[3]) << 8) |
+                            (static_cast<uint32_t>(data[4]) << 16) | (static_cast<uint32_t>(data[5]) << 24);
+    if (offset < txt->getFileSize() && (offset != 0 || currentPage == 0)) {
+      const auto nextPage = std::upper_bound(pageOffsets.begin(), pageOffsets.end(), offset);
+      currentPage = std::max(0, static_cast<int>(nextPage - pageOffsets.begin()) - 1);
     }
-    f.close();
+  }
+  if (currentPage >= totalPages) {
+    currentPage = totalPages - 1;
+  }
+  if (currentPage < 0) {
+    currentPage = 0;
   }
 }
 

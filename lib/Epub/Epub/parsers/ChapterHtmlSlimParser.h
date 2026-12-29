@@ -307,8 +307,13 @@ class ChapterHtmlSlimParser {
   // Grow anchors in small chunks instead of reallocating one chapter-sized block (#4040).
   int completedPageCount = 0;
   std::deque<std::pair<std::string, uint16_t>> anchorData;
-  std::string pendingAnchorId;  // deferred until after previous text block is flushed
+  // The last entries of anchorData whose page is not known yet (page UINT16_MAX), oldest first: the visible offset
+  // of the text after each, or UNPLACED_ANCHOR while none came.
+  static constexpr uint32_t UNPLACED_ANCHOR = UINT32_MAX;
+  std::vector<uint32_t> pendingAnchorOffsets;
+  bool anchorAwaitsText = false;
   bool pendingAnchorFromInlineA = false;
+  bool pendingTocPageBreak = false;     // a TOC anchor without text yet: break when the next block opens
   std::vector<std::string> tocAnchors;  // the list of anchors that are TOC chapter boundaries
   uint16_t xpathParagraphIndex = 0;
   uint16_t xpathListItemIndex = 0;
@@ -342,7 +347,11 @@ class ChapterHtmlSlimParser {
   bool shouldAbortForLowMemory(const char* stage);
   bool startNewPage(const char* reason);
   void startNewTextBlock(const BlockStyle& blockStyle);
-  void flushPendingAnchor();
+  void queueAnchor(const char* id, bool isTocAnchor, bool isInlineA);
+  void stampPendingAnchors(uint32_t offset);
+  void placeAnchorsBefore(uint32_t offset, uint16_t page);
+  void placePendingAnchors();
+  void applyTocPageBreak();
   void addPendingPublisherPageMarker(const char* label);
   void attachPendingPublisherPageMarkers(int yPos);
   void flushPartWordBuffer();

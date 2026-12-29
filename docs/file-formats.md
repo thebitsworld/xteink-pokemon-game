@@ -1464,11 +1464,15 @@ and at their exact dimensions; mismatches fall back to the source EPUB image.
 
 ## `section.bin`
 
-### Version 163 (this fork)
+### Version 164 (this fork)
 
-Complete sections use `163` and suspended ones `0xB3`. The two numbers share one
+Complete sections use `164` and suspended ones `0xB4`. The two numbers share one
 byte, so neither may be a value the other has had: `161` was the suspended `0xA1`
-of version 160, and `162` is `0xA2`. Continue in step (`164` / `0xB4`).
+of version 160, and `162` is `0xA2`. Continue in step (`165` / `0xB5`).
+
+Version 164 has the layout of 163. Its anchor map names the page an anchor's own text
+is on (163 could name the page where a long paragraph ended, or the one before the text),
+and a contents entry that points into a paragraph no longer breaks the page after it.
 
 Version 163 lays out words of SD-card fonts with their positive kerning, and
 leaves drawn image descriptions (`alt`) out of the text positions: the page
