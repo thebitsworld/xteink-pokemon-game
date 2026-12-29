@@ -21,7 +21,9 @@ def open_port(name):
     """Open the reader's USB serial port without touching DTR/RTS: asserting them resets an ESP32-S3."""
     link = serial.Serial()
     link.port, link.baudrate, link.timeout = name, 115200, 0.5
-    link.dtr = link.rts = False
+    # Linux: the kernel raises both on open and pyserial would clear DTR first, which resets the chip. Left alone there.
+    if not sys.platform.startswith("linux"):
+        link.dtr = link.rts = False
     link.open()
     return link
 

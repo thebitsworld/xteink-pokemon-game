@@ -273,7 +273,9 @@ def cmd_log(args):
     # boot and closing the port reset it again, on 2026-12-18 while the owner was on the Bluetooth screen).
     s = serial.Serial()
     s.port, s.baudrate, s.timeout = args.port, 115200, 0.5
-    s.dtr = s.rts = False
+    # Linux: the kernel raises both on open and clearing DTR first is what resets it there (2026-12-29); left alone.
+    if not sys.platform.startswith('linux'):
+        s.dtr = s.rts = False
     s.open()
     with s, open(args.out, 'a', encoding='utf-8') as log:
         print(f'reading {args.port} into {args.out}; Ctrl+C stops', flush=True)
