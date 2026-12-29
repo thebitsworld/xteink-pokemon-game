@@ -13,7 +13,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 Chủ chọn làm hết các mục dưới đây (2026-12-29), giao theo team; mỗi team một nhánh, chủ duyệt rồi mới gộp vào main. Chi tiết từng
 mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đợt 1-5 và mục 212 đã vào main (xem "Đã xong"), chỉ còn thử trên máy.
 
-- Không còn đợt nào đang làm. Đợt 6-8 (229-242) đã phát hành ở v2.21.0, chỉ còn thử trên máy.
+- Không còn đợt nào đang làm. Đợt 6-8 (229-242) đã phát hành ở v2.21.0, chỉ còn thử trên máy. Đang chờ chủ chọn: 243-257 (nhóm P4).
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
@@ -786,6 +786,44 @@ Tính năng:
 
 Đã có: tìm trong sách, vẽ sẵn trang sau, dàn trang khi sạc, đồng bộ khi ngủ, hẹn giờ chế độ tối, đặt làm mặc định, số từ mỗi phút. Không cần:
 Dessen (app của họ; fork có app Lua), chữ Indic, EEGO A4, Picco, giao diện Lyra / Dashboard, CrossInk cho Plus (fork có cổng riêng).
+
+## P4. Học từ PR đang mở của CrossPoint và lỗi báo ở CrossInk (đọc 2026-12-29, chờ chủ dự án chọn)
+
+Nguồn: CrossPoint `develop` tới 2026-12-29 (từ lần đọc trước chỉ thêm #4999), khoảng 100 PR đang mở (đọc kỹ 35), lỗi đang mở của CrossInk
+(`development` không có commit mới từ 2026-12-26). Đối chiếu bằng cách đọc code; chưa tái hiện, chưa đo. PR đang mở có thể còn sửa: lấy ý tưởng,
+tự viết và tự test. `#số` = PR CrossPoint, `CI#số` = lỗi ở CrossInk.
+
+Lỗi có trong code của fork:
+
+243. [vừa] **Ghi thẻ có lúc khựng nhiều giây khi thẻ nhiều sách** (#4970): SdFat tìm cụm trống từ đầu thẻ ở lần ghi đầu sau khi bật, và lùi lại
+     mỗi khi xóa một tệp nằm ở đầu thẻ. Họ đo được 3-10 giây. Fork dùng đúng SdFat 2.3.1 đó, chưa vá. Sửa: lấy điểm bắt đầu từ FSINFO, nhớ
+     8 cụm vừa trả. Đụng vào ghi FAT: phải test bằng ảnh thẻ giả (đầy, phân mảnh, mất điện giữa chừng) và đo trước.
+244. [nhỏ] **Chuyển sách sang thư mục khác từ trang web hoặc WebDAV thì mất vị trí đọc, dấu trang, thống kê** (#4923): hai chỗ này (và chuyển
+     qua cổng USB nối tiếp với loại tệp khác) không gọi `BookMoveUtils`; đổi tên trên web và đổi tên trên máy thì đã giữ.
+245. [nhỏ] **Khung xem chú thích luôn hiện chú thích số 1** (CI#1034) khi sách đặt chú thích trong `<aside>`, `<section>`, `<dd>`: thiếu các thẻ này
+     trong danh sách của `PreviewBlockLocator`.
+246. [nhỏ] **Danh sách chú thích của trang lệch một trang** (#4999) khi có từ ngắt dòng trước số chú thích: `wordsExtractedInBlock` đếm từ bị ngắt thành
+     hai. Phải tăng phiên bản cache chương. Làm chung lượt với 247.
+247. [nhỏ] **Trang bắt đầu bằng dòng trống** (#5000) ở sách ngăn đoạn bằng đoạn rỗng `&nbsp;`.
+248. [nhỏ] **Sách có bìa là tệp SVG thì không có bìa** (#4952): SVG chỉ bọc một ảnh JPEG / PNG; lấy ảnh bên trong.
+249. [nhỏ] **Điểm phát sóng của máy không có mật khẩu** (#4690): ai ở gần cũng vào được trang chuyển tệp. Mật khẩu ngẫu nhiên, có trong mã QR
+     nên quét là vào. Đổi thói quen dùng: cần chủ quyết.
+250. [nhỏ] **Kerning font thẻ SD cộng chồng hai bảng GPOS** (#4903), chữ sát quá ở vài cặp. Sửa bộ chuyển font; phải tạo và đăng lại các font .cpfont.
+
+Tính năng, tốc độ:
+
+251. [vừa] **Ảnh trong sách mịn hơn** (#4790): thay lưới Bayer 4x4 bằng lưới nhiễu xanh 8x8, không chậm hơn theo họ. Nên chụp so sánh trước khi chọn.
+252. [vừa] **X3 / X4: vẽ chữ khử răng cưa một lượt thay vì hai** (#4748, #4744), cần thêm 8 KB RAM tạm. Đo trên X3 trước và sau.
+253. [nhỏ] **Vạch chương trên thanh tiến độ** (#4704), tắt sẵn.
+254. [nhỏ] **Mục lục nhiều cấp gập lại được** (#4814).
+255. [nhỏ] **Chọn việc khi giữ vào chữ** (#4671): chỉ bật Tra từ thì giữ là tra ngay.
+256. [vừa] **Gõ chữ bằng bàn phím Bluetooth** (#4692): mật khẩu Wi-Fi, tìm kiếm, ghi chú.
+257. [vừa] **Tải dở thì lần sau tải tiếp** (#4791), cả khi đã thoát hoặc khởi động lại.
+
+Đã có, không cần: giới hạn quy tắc CSS không dựng lại (#4788), ảnh bìa giải nén thu nhỏ (#4979), `<ol start>` (#4626), thụt treo ra ngoài trang (#4873),
+tra từ có dấu nháy (#4529), giờ của đoạn trích theo đồng hồ (#4942), dấu trang theo đúng chương (#4941), hiện trang đầu sớm (#4898), chống phai nắng
+màn đầu (CI#1043, mục 233). Để sau: chia dòng Knuth-Plass (#4522, lớn, đổi mọi trang), PDF / FB2 (#4997, bản nháp), font vector mới (#5001,
+#4993, bản nháp). Theo dõi: X3 treo ở CrossInk 2.1.0 (CI#1073, chưa rõ nguyên nhân).
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
