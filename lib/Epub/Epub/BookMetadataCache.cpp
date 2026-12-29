@@ -202,9 +202,10 @@ bool BookMetadataCache::beginTocPass() {
       spineFile.close();
       return false;
     }
+    serialization::BufferedFileReader spineIn(spineFile, BUILD_IO_BUFFER_SIZE);
     for (int i = 0; i < spineCount; i++) {
       SpineEntry entry;
-      if (!readSpineEntryChecked(spineFile, entry, spineFileSize)) {
+      if (!readSpineEntryChecked(spineIn, entry, spineFileSize)) {
         LOG_ERR("BMC", "Could not read spine tmp entry %d", i);
         buildIoFailure = true;
         spineHrefIndex.resetStorage();
@@ -223,7 +224,7 @@ bool BookMetadataCache::beginTocPass() {
               [](const SpineHrefIndexEntry& a, const SpineHrefIndexEntry& b) {
                 return a.hrefHash < b.hrefHash || (a.hrefHash == b.hrefHash && a.hrefLen < b.hrefLen);
               });
-    if (spineFile.position() != spineFileSize || !spineFile.seek(0)) {
+    if (spineIn.position() != spineFileSize || !spineFile.seek(0)) {
       LOG_ERR("BMC", "Spine tmp file has an invalid size or cannot be rewound");
       buildIoFailure = true;
       spineHrefIndex.resetStorage();
@@ -272,7 +273,8 @@ bool BookMetadataCache::endWrite() {
   return !buildIoFailure;
 }
 
-bool BookMetadataCache::buildBookBin(const std::string& epubPath, const BookMetadata& metadata) {
+bool BookMetadataCache::buildBookBin(const std::string& epubPath, const BookMetadata& metadata,
+                                     ZipDirectoryCache* const directory) {
   // Open all three files, writing to meta, reading from spine and toc
   const std::string finalPath = cachePath + bookBinFile;
   const std::string staged = finalPath + ".tmp";
@@ -421,7 +423,7 @@ bool BookMetadataCache::buildBookBin(const std::string& epubPath, const BookMeta
     return false;
   }
 
-  ZipFile zip(epubPath);
+  ZipFile zip(epubPath, directory);
   // Pre-open zip file to speed up size calculations
   if (!zip.open()) {
     LOG_ERR("BMC", "Could not open EPUB zip for size calculations");

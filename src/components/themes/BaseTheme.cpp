@@ -33,6 +33,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "fontIds.h"
+#include "util/PercentText.h"
 
 // Internal constants
 namespace {
@@ -455,11 +456,11 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
         return scratch;
       case ReaderStatusBarItem::BookProgressPercentage:
         if (!content.showProgress) return nullptr;
-        snprintf(scratch, len, "%.*f%%", static_cast<int>(config.percentageFormat), content.bookProgress);
+        formatPercentText(scratch, len, content.bookProgress, config.percentageFormat);
         return scratch;
       case ReaderStatusBarItem::ChapterProgressPercentage:
         if (!content.showProgress || (content.chapterProgress < 0 && content.chapterPageCount <= 0)) return nullptr;
-        snprintf(scratch, len, "%.*f%%", static_cast<int>(config.percentageFormat), chapterProgress);
+        formatPercentText(scratch, len, chapterProgress, config.percentageFormat);
         return scratch;
       case ReaderStatusBarItem::ReadingSpeed:
         if (content.wordsPerMinute == 0) return nullptr;

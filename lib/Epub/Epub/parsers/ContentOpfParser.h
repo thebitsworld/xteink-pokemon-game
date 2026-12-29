@@ -1,9 +1,11 @@
 #pragma once
 #include <Arena.h>
+#include <BufferedFile.h>
 #include <Print.h>
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "Epub.h"
@@ -43,6 +45,8 @@ class ContentOpfParser final : public Print {
   const bool coverOnly;
   bool finished() const { return (metadataOnly && metadataComplete) || (coverOnly && !coverItemHref.empty()); }
   HalFile tempItemStore;
+  // The manifest rows are small and alternate with ZIP reads: written in 2 KB pieces while the manifest is read.
+  std::optional<serialization::BufferedFileWriter> itemsOut;
   std::string coverItemId;
   Arena itemIndexArena;
   bool parseFailed = false;
@@ -101,6 +105,8 @@ class ContentOpfParser final : public Print {
   size_t itemIndexCount = 0;
   size_t itemIndexChunkCount = 0;
 
+  // Writes out the rows still held; the parse fails when the card did not take them.
+  void finishItemStore();
   bool appendItemIndexEntry(const ItemIndexEntry& entry);
   bool hasItemId(uint64_t idHash, size_t idLen) const;
   void sortItemIndexChunks();

@@ -27,6 +27,7 @@ struct HostFileData {
   size_t writeCalls = 0;
   size_t seekCalls = 0;
   size_t bytesRead = 0;
+  size_t splitSectorReads = 0;  // long reads that end inside a 512-byte sector, before the end of the file
   size_t readFailAt = std::numeric_limits<size_t>::max();
   size_t failAt = std::numeric_limits<size_t>::max();
 };
@@ -51,6 +52,7 @@ class HalFile : public Print {
     if (readable > 0) std::copy_n(data_->bytes.data() + cursor_, readable, static_cast<uint8_t*>(output));
     cursor_ += readable;
     data_->bytesRead += readable;
+    if (length >= 512 && cursor_ % 512 != 0 && cursor_ != data_->bytes.size()) ++data_->splitSectorReads;
     return static_cast<int>(readable);
   }
 
@@ -147,6 +149,7 @@ class HalStorage {
   }
 
   size_t writeCalls(const std::string& path) const { return files_.at(path)->writeCalls; }
+  size_t splitSectorReads(const std::string& path) const { return files_.at(path)->splitSectorReads; }
   size_t readCalls(const std::string& path) const { return files_.at(path)->readCalls; }
   size_t seekCalls(const std::string& path) const { return files_.at(path)->seekCalls; }
   void failClose(const std::string& path) { files_.at(path)->failClose = true; }

@@ -577,6 +577,11 @@ bool DictionaryWordSelectActivity::extractWords() {
       if (derivedGap > naturalSpaceWidth / 2) lineGapWidth = derivedGap;
     }
 
+    // Auto-fit Line Spacing stores a height for each line; with tight spacing it is less than the letters' own.
+    const bool fittedLine = SETTINGS.autoFitLineSpacing && !SETTINGS.ruledLines && line.lineHeight && !line.isTableText;
+    const auto selectionHeight = static_cast<uint16_t>(
+        fittedLine ? std::max(line.lineHeight, renderer.getLineHeight(lineFontId)) : line.lineHeight);
+
     int lastSelectableWordIndex = -2;
     for (uint16_t wordIndex = 0; wordIndex < sourceWordCount; ++wordIndex) {
       const int wordFontId = block->wordFontId(renderer, lineFontId, wordIndex);
@@ -663,7 +668,7 @@ bool DictionaryWordSelectActivity::extractWords() {
         word.width = wordWidth;
         word.style = wordStyle;
         word.fontId = wordFontId;
-        word.setLineHeight(line.lineHeight);
+        word.setLineHeight(selectionHeight);
         word.isRtl = wordIsRtl;
         word.joinWithoutSpaceBefore = joinWithoutSpaceBefore;
         word.isTableText = line.isTableText;
@@ -724,7 +729,7 @@ bool DictionaryWordSelectActivity::extractWords() {
         word.width = static_cast<int16_t>(partGeometry.width);
         word.style = wordStyle;
         word.fontId = wordFontId;
-        word.setLineHeight(line.lineHeight);
+        word.setLineHeight(selectionHeight);
         word.isRtl = wordIsRtl;
         word.compoundSeparatorBefore = static_cast<uint8_t>(part.separatorBefore);
         word.isTableText = line.isTableText;

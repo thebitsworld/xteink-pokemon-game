@@ -70,7 +70,7 @@ Speed is not a reason: Arduino is a thin layer over ESP-IDF, and the CPU runs th
 
 - **Code generation:** `gen_i18n.py`, `build_web.py`, `share_builtin_tables.py`, `git_branch.py`, the six
   `generate_pokemon_*_build.py`.
-- **Library patching:** `patch_wolfssl`, `patch_jpegdec`, `patch_animatedgif`, `patch_websockets`, `patch_sdfat`.
+- **Library patching:** `patch_wolfssl`, `patch_jpegdec`, `patch_animatedgif`, `patch_pngdec`, `patch_websockets`, `patch_sdfat`.
 - **Post-link checks:** `check_firmware_size`, `check_app_touch_gate`, `check_cache_safe_memcpy` (fails an ESP32-C3 / S3 image whose
   `memcpy` is in flash), `rename_firmware`.
 - **Plus-only:** `c_std.py`, `check_idf_commit.py`.

@@ -1,5 +1,38 @@
 ## [Unreleased]
 
+## [2.21.0] - 2026-12-29
+
+### Added
+
+- **Zoom Image** in EPUB books: a picture at 2x, 3x or 4x, to move around in (reader menu > Tools; on touch readers also
+  by holding the picture, which used to select the nearest word).
+- **Tap Zones** (Settings > Controls > Taps & Gestures, touch readers): turn back with the left third as before, the left
+  half or the top third, or open the menu with the middle third.
+- **Long-press Time** (Settings > Controls) and **Double-tap Time** of the Home key.
+- **Paragraph Indentation** in place of Force Paragraph Indents: the book's own, automatic, none or 1 to 5 spaces. Your
+  choice is kept: off is Book's Style, on is Automatic.
+- **Auto-fit Line Spacing** (off by default): the small gap left at the bottom of a full page goes between its lines. Page
+  breaks do not change.
+
+### Changed
+
+- **The firmware is smaller**: about 90 KB on X3 / X4, X4 Pro and X4 Classic before this version's additions. Settings
+  take less memory while they are open.
+- **EPUB books open with fewer card reads**, and TTF / OTF text with bold and italic is drawn with less work (X4 Pro, X4
+  Classic and Metalio Plus).
+
+### Fixed
+
+- **Authors in the Library**: writers who share part of a name (Nguyễn Ngọc Tư, Nguyễn Ngọc Thuần), or whose names differ
+  only by accents (Nguyễn Du, Nguyễn Dữ), are no longer shown as one. The Library is sorted again once after the update.
+- **Pairing a second Bluetooth remote** no longer makes the first one forget its pairing (X3, X4, X4 Pro, X4 Classic).
+- **Footnotes, links and contents entries into a long paragraph** open the page they are on. Every chapter is laid out
+  again once after the update.
+- **A saved reading position that cannot be read from the card** is no longer overwritten when the book opens.
+- **A book moved to the Read folder by itself** at its end is marked finished.
+- **Covers cut short** by a flat battery or a full card are made again.
+- **The fading fix** also applies to the first screen after a start.
+
 ## [2.20.0] - 2026-12-29
 
 ### Added

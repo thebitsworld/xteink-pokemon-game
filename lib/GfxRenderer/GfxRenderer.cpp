@@ -19,6 +19,7 @@
 #include <cmath>
 #include <memory>
 #include <new>
+#include <optional>
 #ifndef SIMULATOR
 #include <esp_heap_caps.h>
 #endif
@@ -1420,6 +1421,12 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
     return;
   }
   const auto& font = fontIt->second;
+#if CROSSINK_SCALABLE_FONTS
+  // One lock for the whole word, instead of several for each letter. Bitmap fonts take none, as before: a task that
+  // holds the RenderLock may be waiting for one that measures text.
+  std::optional<ScalableFontAccess> access;
+  if (const auto* data = font.getData(style); data && data->dynamicGlyphHandler) access.emplace();
+#endif
   const auto scaledX = [size, x](int sourceX) { return x + size.scale(sourceX - x); };
   const auto scaledY = [size, y](int sourceY) { return y + size.scale(sourceY - y); };
   const auto includeInk = [&](int top, int height) {

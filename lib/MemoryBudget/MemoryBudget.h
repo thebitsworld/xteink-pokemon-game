@@ -174,6 +174,14 @@ inline bool hasHeapForJpegDecoder(const char* tag, const size_t decoderBytes, co
   return false;
 }
 
+// xteink-pokemon: the most a decode that only fills a pixel cache may take for the cache's row band. Readers without
+// PSRAM keep the decoder headroom free; the caller then asks for a smaller piece of the image.
+inline size_t cacheBandLimit() {
+  if (byteHeapSnapshot(MemoryPool::Psram).total != 0) return SIZE_MAX;
+  const auto heap = snapshot();
+  return heap.freeHeap > IMAGE_DECODER_HEADROOM ? heap.freeHeap - IMAGE_DECODER_HEADROOM : 0;
+}
+
 inline HeapRequirement epubInlineImageRequirementForSource(const char* source) {
   if (isJpegSource(source)) {
     return {EPUB_INLINE_JPEG_MIN_FREE, EPUB_INLINE_JPEG_MIN_MAX_ALLOC};

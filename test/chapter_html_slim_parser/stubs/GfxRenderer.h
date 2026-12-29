@@ -38,6 +38,7 @@ class GfxRenderer {
     bool active_;
   };
   int textAdvancePerChar = 0;
+  int inkBottom = 0;
   uint8_t scalableBaseSize = 0;
   uint8_t getFontPointSize(int id) const { return scalableBaseSize ? (id ? id : scalableBaseSize) : 0; }
   int getFontIdForSize(int id, uint8_t size) const { return scalableBaseSize && size ? size : id; }
@@ -52,7 +53,7 @@ class GfxRenderer {
   }
   template <class... Args>
   TextVerticalBounds getTextVerticalBounds(int font, const char*, Args...) const {
-    return {0, getFontAscenderSize(font)};
+    return {0, inkBottom ? inkBottom : getFontAscenderSize(font)};
   }
   int getFontAscenderSize(int id) const { return scalableBaseSize ? getFontPointSize(id) : 12; }
   int getCodepointDepth(int, uint32_t, EpdFontFamily::Style) const { return 0; }
@@ -67,7 +68,8 @@ class GfxRenderer {
     return static_cast<int>(std::strlen(text)) * textAdvancePerChar * (scalableBaseSize ? getFontPointSize(id) : 1) /
            (scalableBaseSize ? scalableBaseSize : 1);
   }
-  int getSpaceWidth(int, EpdFontFamily::Style) const { return 0; }
+  int getSpaceWidth(int, EpdFontFamily::Style) const { return spaceWidth; }
+  int spaceWidth = 0;
   int getKerning(int, uint32_t, uint32_t, EpdFontFamily::Style, int8_t = 0) const { return 0; }
   int getSpaceAdvance(int, uint32_t, uint32_t, EpdFontFamily::Style) const { return 0; }
   bool sdFont = false;

@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -28,6 +29,7 @@
 #include "../../../ScalableFont/ScalableFontSizing.h"
 #include "Epub.h"
 #include "Epub/Page.h"
+#include "Epub/ParagraphIndent.h"
 #include "Epub/converters/ImageDecoderFactory.h"
 #include "Epub/converters/ImageDimsProbe.h"
 #include "Epub/converters/ImageToFramebufferDecoder.h"
@@ -762,6 +764,8 @@ void ChapterHtmlSlimParser::closeBoxScope() {
     box.top = static_cast<int16_t>(top + box.padTop);
     box.bottom = box.top;
     currentPageNextY = static_cast<int16_t>(top + height + below);
+    setCurrentPageVisibleOffset(visibleTextOffset);
+    placePendingAnchors();
     noteContent(top, top + height);
   }
   if (box.top >= 0) noteContent(box.top - box.padTop, box.bottom + box.padBottom);
@@ -921,13 +925,103 @@ bool ChapterHtmlSlimParser::layoutText(const bool includeLastLine) {
   return currentTextBlock->layoutAndExtractLines(renderer, layoutFont, width, emitLine, includeLastLine);
 }
 
-void ChapterHtmlSlimParser::completeCurrentPage() {
+// Spreads what a full page leaves below its last line between its lines. The page breaks are already chosen, so they
+// do not change; the stored page holds the moved lines, which is what drawing, highlights, guide lines, word selection
+// and the page drawn ahead all read.
+void ChapterHtmlSlimParser::fitCurrentPageLineSpacing() {
+  const auto& elements = currentPage->elements;
+  const int baseHeight = std::max(1, static_cast<int>(renderer.getLineHeight(fontId) * lineCompression + 0.5f));
+  int bottom = 0;
+  int gapLimit = baseHeight;
+  int lineCount = 0;
+  for (auto it = elements.rbegin(); it != elements.rend(); ++it) {
+    const auto& element = **it;
+    if (element.getTag() == TAG_PageImage) {
+      bottom = std::max(bottom, element.yPos + static_cast<const PageImage&>(element).getImageBlock().getHeight());
+      continue;
+    }
+    if (element.getTag() == TAG_PageHorizontalRule) {
+      bottom = std::max(bottom, element.yPos + static_cast<const PageHorizontalRule&>(element).getThickness());
+      continue;
+    }
+    // Table cells, border boxes and drop caps have their own linked geometry.
+    if (element.getTag() != TAG_PageLine) return;
+    const bool lastLine = lineCount++ == 0;
+    const auto& block = *static_cast<const PageLine&>(element).getBlock();
+    const auto& style = block.getBlockStyle();
+    const int rowHeight = style.lineHeight ? style.lineHeight : baseHeight;
+    bottom = std::max(bottom, element.yPos - style.ruledTextOffset + rowHeight);
+    if (ruled) {
+      if (lastLine) gapLimit = rowHeight;  // Ruled rows already hold their ink.
+      continue;
+    }
+    // With tight spacing the last lines' ink reaches below their rows.
+    const int nominalHeight =
+        block.maxLineHeight(renderer, fontId) + block.getRubyShift(block.maxAscender(renderer, fontId));
+    if (lastLine || element.yPos + nominalHeight >= bottom) {
+      bottom = std::max(bottom, element.yPos + block.measureInk(renderer, fontId).bottom);
+    }
+  }
+  const int gap = viewportHeight - bottom;
+  // A gap of a row or more belongs to a short page, or comes before something tall on the next one.
+  if (lineCount < 2 || gap <= 0 || gap >= gapLimit) return;
+
+  const int intervals = lineCount - 1;
+  int offset = 0;
+  int lineIndex = 0;
+  int previousRowBottom = -1;
+  int previousLineOffset = 0;
+  auto marker = currentPage->publisherPageMarkers.begin();
+  const auto markersEnd = currentPage->publisherPageMarkers.end();
+  // Markers are in layout order. One exactly at a row's end belongs to what follows it.
+  const auto moveMarkersBefore = [&](const int oldBottom, const int delta) {
+    for (; marker != markersEnd && marker->yPos < oldBottom; ++marker) {
+      marker->yPos = static_cast<int16_t>(std::clamp<int>(marker->yPos + delta, 0, viewportHeight));
+    }
+  };
+  for (const auto& element : elements) {
+    if (element->getTag() == TAG_PageImage) {
+      const auto& image = static_cast<const PageImage&>(*element);
+      const int imageBottom = image.yPos + image.getImageBlock().getHeight();
+      // An inline image follows its text line, a picture of its own the text after it.
+      const int delta = image.isInlineImage() && imageBottom == previousRowBottom ? previousLineOffset : offset;
+      moveMarkersBefore(imageBottom, delta);
+      element->yPos = static_cast<int16_t>(element->yPos + delta);
+      continue;
+    }
+    if (element->getTag() == TAG_PageHorizontalRule) {
+      moveMarkersBefore(element->yPos + static_cast<const PageHorizontalRule&>(*element).getThickness(), offset);
+      element->yPos = static_cast<int16_t>(element->yPos + offset);
+      continue;
+    }
+    auto& block = *static_cast<const PageLine&>(*element).getBlock();
+    auto style = block.getBlockStyle();
+    const int rowHeight = style.lineHeight ? style.lineHeight : baseHeight;
+    previousRowBottom = element->yPos - style.ruledTextOffset + rowHeight;
+    const int nextOffset = std::min(++lineIndex, intervals) * gap / intervals;
+    const int extraHeight = nextOffset - offset;
+    const int centering = ruled ? extraHeight / 2 : 0;
+    previousLineOffset = offset + centering;
+    moveMarkersBefore(previousRowBottom, previousLineOffset);
+    element->yPos = static_cast<int16_t>(element->yPos + previousLineOffset);
+    if (extraHeight > 0) {
+      style.lineHeight = static_cast<uint16_t>(rowHeight + extraHeight);
+      style.ruledTextOffset = static_cast<int16_t>(style.ruledTextOffset + centering);
+      block.setBlockStyle(style);
+    }
+    offset = nextOffset;
+  }
+  moveMarkersBefore(INT_MAX, gap);
+}
+
+void ChapterHtmlSlimParser::completeCurrentPage(const bool allowAutoFit) {
   for (size_t i = 0; i < boxScopeCount; ++i) {
     auto& box = boxScopes[i];
     emitBoxSegment(box, false);
     if (box.top >= 0) box.continued = true;
     box.top = box.bottom = -1;
   }
+  if (allowAutoFit && autoFitLineSpacing) fitCurrentPageLineSpacing();
   completePageFn(std::move(currentPage), currentPageParagraphIndex, currentPageListItemIndex, currentPageVisibleOffset,
                  currentPageReferenceOffset);
 }
@@ -938,31 +1032,70 @@ void ChapterHtmlSlimParser::setCurrentPageVisibleOffset(const uint32_t offset, c
   currentPageReferenceOffset =
       completedPageCount == 0 ? 0 : (referenceOffset == UINT32_MAX ? referenceTextOffset : referenceOffset);
   currentPageVisibleOffsetSet = true;
+  // The page before is final: anchors of the text laid out before this page are on it.
+  if (completedPageCount > 0) placeAnchorsBefore(offset, static_cast<uint16_t>(completedPageCount - 1));
 }
 
-void ChapterHtmlSlimParser::flushPendingAnchor() {
-  if (pendingAnchorId.empty()) return;
-
-  // If the pending anchor is a TOC chapter boundary, force a page break after the previous
-  // block is flushed so the chapter starts on a fresh page.
-  if (std::find(tocAnchors.begin(), tocAnchors.end(), pendingAnchorId) != tocAnchors.end()) {
-    if (currentPage && !currentPage->elements.empty()) {
-      completeCurrentPage();
-      completedPageCount++;
-      stopPreviewIfPageLimitReached();
-      if (previewStopRequested) {
-        return;
-      }
-      if (!startNewPage("TOC anchor page break")) {
-        return;
-      }
-    }
+void ChapterHtmlSlimParser::queueAnchor(const char* id, const bool isTocAnchor, const bool isInlineA) {
+  // Dense inline <a id> runs stay coalesced so converter-generated anchors do not churn heap in link-heavy
+  // chapters; the dropped ones are found on demand (Section::findUnindexedAnchor).
+  if (pendingAnchorFromInlineA && !pendingAnchorOffsets.empty()) {
+    anchorData.back().first = id;
+    pendingAnchorOffsets.back() = UNPLACED_ANCHOR;
+  } else {
+    if (!isTocAnchor && anchorData.size() >= MAX_ANCHORS_PER_CHAPTER) return;
+    anchorData.push_back({id, UINT16_MAX});
+    pendingAnchorOffsets.push_back(UNPLACED_ANCHOR);
   }
+  anchorAwaitsText = true;
+  pendingAnchorFromInlineA = isInlineA && !isTocAnchor;
+  pendingTocPageBreak = pendingTocPageBreak || isTocAnchor;
+}
 
-  // Record deferred anchor after previous block is flushed (and any TOC page break)
-  anchorData.push_back({std::move(pendingAnchorId), static_cast<uint16_t>(completedPageCount)});
-  pendingAnchorId.clear();
+void ChapterHtmlSlimParser::stampPendingAnchors(const uint32_t offset) {
+  for (size_t i = pendingAnchorOffsets.size(); i > 0 && pendingAnchorOffsets[i - 1] == UNPLACED_ANCHOR; --i) {
+    pendingAnchorOffsets[i - 1] = offset;
+  }
+  anchorAwaitsText = false;
+  pendingTocPageBreak = false;  // the text of the chapter started without a new block: no break in mid-paragraph
+}
+
+// Anchors whose text starts before `offset` are on `page`; the rest keep waiting.
+void ChapterHtmlSlimParser::placeAnchorsBefore(const uint32_t offset, const uint16_t page) {
+  const size_t first = anchorData.size() - pendingAnchorOffsets.size();
+  size_t placed = 0;
+  while (placed < pendingAnchorOffsets.size() && pendingAnchorOffsets[placed] < offset) {
+    anchorData[first + placed].second = page;
+    ++placed;
+  }
+  pendingAnchorOffsets.erase(pendingAnchorOffsets.begin(), pendingAnchorOffsets.begin() + placed);
+}
+
+// For a moment when all text read so far is laid out: what follows goes on the current page.
+void ChapterHtmlSlimParser::placePendingAnchors() {
+  if (pendingAnchorOffsets.empty()) return;
+  const uint16_t page = static_cast<uint16_t>(completedPageCount);
+  const bool pageHasText = currentPage && currentPageVisibleOffsetSet;
+  placeAnchorsBefore(UNPLACED_ANCHOR, pageHasText || page == 0 ? page : page - 1);
+  for (size_t i = anchorData.size() - pendingAnchorOffsets.size(); i < anchorData.size(); ++i) {
+    anchorData[i].second = page;
+  }
+  pendingAnchorOffsets.clear();
   pendingAnchorFromInlineA = false;
+  anchorAwaitsText = false;
+}
+
+// A TOC chapter boundary starts on a fresh page. Call it once the preceding text is laid out.
+void ChapterHtmlSlimParser::applyTocPageBreak() {
+  if (!pendingTocPageBreak || tableDepth > 0) return;
+  pendingTocPageBreak = false;
+  if (currentPage && !currentPage->elements.empty()) {
+    completeCurrentPage();
+    completedPageCount++;
+    stopPreviewIfPageLimitReached();
+    if (previewStopRequested || !startNewPage("TOC anchor page break")) return;
+  }
+  placePendingAnchors();
 }
 
 // Resolves previewAnchor to the element ordinal the preview should start rendering at. Runs before
@@ -1044,8 +1177,10 @@ void ChapterHtmlSlimParser::startPreviewAtAnchor() {
   previewAnchorFound = true;
   completedPageCount = 0;
   currentPageNextY = 0;
-  pendingAnchorId.clear();
+  pendingAnchorOffsets.clear();
   pendingAnchorFromInlineA = false;
+  anchorAwaitsText = false;
+  pendingTocPageBreak = false;
   anchorData.clear();
   anchorData.push_back({previewAnchor, 0});
 
@@ -1371,7 +1506,8 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle) {
       currentTextBlockParagraphIndex = xpathParagraphIndex;
       currentTextBlockListItemIndex = xpathListItemIndex;
 
-      flushPendingAnchor();
+      applyTocPageBreak();
+      pendingAnchorFromInlineA = false;
       return;
     }
 
@@ -1379,10 +1515,10 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle) {
     makePages(!blockStyle.fromBrElement);
   }
   currentTextRunBytes = 0;
-  // If the pending anchor is a TOC chapter boundary, force a page break after the previous
-  // block is flushed so the chapter starts on a fresh page.
-  flushPendingAnchor();
-  currentTextBlock.reset(new (std::nothrow) ParsedText(extraParagraphSpacing, forceParagraphIndents,
+  applyTocPageBreak();
+  pendingAnchorFromInlineA = false;
+  currentTextBlock.reset(new (std::nothrow) ParsedText(extraParagraphSpacing,
+                                                       paragraphIndentation != ParagraphIndent::BOOK_STYLE,
                                                        blockHyphenationEnabled(), focusReadingEnabled,
                                                        guideReadingEnabled, wordSpacing, blockStyle,
                                                        trackReferenceCharacters, characterSpacing));
@@ -1481,6 +1617,8 @@ void ChapterHtmlSlimParser::emitHorizontalRule(const BlockStyle& blockStyle, con
     const BlockStyle parentBlockStyle = currentTextBlock->getBlockStyle();
     startNewTextBlock(parentBlockStyle);
   }
+  applyTocPageBreak();
+  if (previewStopRequested) return;
 
   if (!currentPage) {
     if (!startNewPage("horizontal rule")) {
@@ -1534,11 +1672,7 @@ void ChapterHtmlSlimParser::emitHorizontalRule(const BlockStyle& blockStyle, con
   currentPageNextY = static_cast<int16_t>(currentPageNextY + ruleThickness + bottomSpacing);
   headingOpenerActive = false;
 
-  if (!pendingAnchorId.empty()) {
-    anchorData.push_back({std::move(pendingAnchorId), static_cast<uint16_t>(completedPageCount)});
-    pendingAnchorId.clear();
-    pendingAnchorFromInlineA = false;
-  }
+  placePendingAnchors();
 }
 
 void ChapterHtmlSlimParser::emitBufferedTableAsParagraphs(BufferedTable& table) {
@@ -2452,32 +2586,19 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   if (rawId &&
       !(self->isPreviewBuild() && self->previewAnchorFound && strcmp(rawId, self->previewAnchor.c_str()) == 0)) {
     const char* attrValue = rawId;
-    // Defer both anchor recording and TOC page breaks until startNewTextBlock,
-    // after the previous block is flushed to pages via makePages().
-    const char* idValue = attrValue;
+    // Anchors wait for the text after them: its offset tells the page once the next page starts
+    // (setCurrentPageVisibleOffset), whatever the layout moved in between.
     const bool isTocAnchor =
-        std::find(self->tocAnchors.begin(), self->tocAnchors.end(), idValue) != self->tocAnchors.end();
-    if (isTocAnchor || (!isUnindexedInlineElement(name) && self->anchorData.size() < MAX_ANCHORS_PER_CHAPTER)) {
-      // Flush displaced block anchors before overwriting. Keep dense inline <a id>
-      // runs coalesced so converter-generated anchors do not churn heap in link-heavy chapters.
-      const bool previousAnchorShouldBeRecorded = !self->pendingAnchorFromInlineA;
-      if (previousAnchorShouldBeRecorded && !self->pendingAnchorId.empty()) {
-        self->flushPendingAnchor();
-      }
-      self->pendingAnchorId = idValue;
-      self->pendingAnchorFromInlineA = !isTocAnchor && strcmp(name, "a") == 0;
-
-      // A chapter's TOC target is sometimes an empty inline <a id> tucked *inside* an
-      // already-open heading, ahead of the chapter-number/ornament/title runs
-      // (e.g. <h1><a id="rsecN"/>Chapter N<img/>Title</h1>). Resolving it lazily at the
-      // next block flush defers the chapter's page break until after the "Chapter N" run
-      // is already on the page: the break then lands mid-heading, orphaning the number and
-      // pushing the ornament + title onto the next page. While the heading opener is still
-      // active and has produced no content yet, resolve it now so any needed break lands at
-      // the heading's start and the whole opener stays together.
-      if (isTocAnchor && self->headingOpenerActive && self->partWordBufferIndex == 0 && self->currentTextBlock &&
-          self->currentTextBlock->isEmpty()) {
-        self->flushPendingAnchor();
+        std::find(self->tocAnchors.begin(), self->tocAnchors.end(), attrValue) != self->tocAnchors.end();
+    if (isTocAnchor || !isUnindexedInlineElement(name)) {
+      self->queueAnchor(attrValue, isTocAnchor, strcmp(name, "a") == 0);
+      // A TOC target also starts a page: here when no text of this block came yet (an <a id> at the start of a
+      // heading or paragraph, which would otherwise be split from its text), else when the next block opens.
+      if (isTocAnchor && self->partWordBufferIndex == 0 && self->dropCap.length == 0 &&
+          (!self->currentTextBlock ||
+           (self->currentTextBlock->isEmpty() && self->wordsExtractedInBlock == 0))) {
+        self->applyTocPageBreak();
+        if (self->previewStopRequested) return;
       }
     }
   }
@@ -2594,6 +2715,15 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
 
     if (self->partWordBufferIndex > 0) {
       self->flushPartWordBuffer();
+    }
+    if (self->pendingTocPageBreak) {
+      if (self->currentTextBlock && !self->currentTextBlock->isEmpty()) {
+        self->makePages();
+        self->currentTextBlock.reset();
+      }
+      if (self->lowMemoryAbort) return;
+      self->applyTocPageBreak();
+      if (self->previewStopRequested) return;
     }
     const float emSize = self->renderer.getLineHeight(self->fontId) * self->lineCompression;
     auto tableBlockStyle = BlockStyle::fromCssStyle(cssStyle, emSize, CssTextAlign::Left, self->viewportWidth);
@@ -3081,6 +3211,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                     self->lowMemoryAbort = true;
                     return;
                   }
+                  self->stampPendingAnchors(self->visibleTextOffset);
                   const uint16_t imageId = self->nextInlineImageId++;
                   self->pendingInlineImages.push_back({imageId, std::move(imageBlock)});
                   self->currentTextBlock->addInlineImage(imageId, static_cast<uint16_t>(displayWidth),
@@ -3113,6 +3244,9 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                   openerNumberPrecededImage = self->headingOpenerActive;
                 }
 
+                self->applyTocPageBreak();
+                if (self->previewStopRequested) return;
+
                 int16_t imageMarginTop = 0;
                 int16_t imageMarginBottom = 0;
                 if (self->currentTextBlock && self->currentTextBlock->isEmpty()) {
@@ -3130,7 +3264,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                 if (!keepFirstOpenerImageWithHeading && self->currentPage && !self->currentPage->elements.empty() &&
                     (self->currentPageNextY + imageMarginTop + displayHeight + imageMarginBottom >
                      self->viewportHeight)) {
-                  self->completeCurrentPage();
+                  self->completeCurrentPage(true);
                   self->completedPageCount++;
                   self->stopPreviewIfPageLimitReached();
                   if (self->previewStopRequested) {
@@ -3172,6 +3306,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                 }
                 self->currentPage->elements.push_back(std::move(pageImage));
                 self->setCurrentPageVisibleOffset(self->visibleTextOffset);
+                self->placePendingAnchors();
                 self->markCurrentPageFromCurrentElement();
                 self->noteContent(self->currentPageNextY, self->currentPageNextY + displayHeight);
                 self->currentPageNextY += displayHeight;  // The container spends its bottom inset when it closes.
@@ -3392,7 +3527,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
 
   // Force paragraph indent to prevent unreadable walls of text.
   // This applies if the publisher set text-indent: 0, omitted it, or if it was stripped by disabling embedded styles.
-  if (self->forceParagraphIndents && strcmp(name, "p") == 0) {
+  if (self->paragraphIndentation == ParagraphIndent::AUTO && strcmp(name, "p") == 0) {
     static constexpr float forcedIndentEm = 1.0f;
     if (userAlignmentBlockStyle.alignment == CssTextAlign::Left ||
         userAlignmentBlockStyle.alignment == CssTextAlign::Justify ||
@@ -3498,6 +3633,8 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       if (self->currentTextBlock && !self->currentTextBlock->isEmpty()) {
         brStyle = brStyle.withoutTop().withoutBottom();
       }
+      // With a chosen indent a line break is not another first line.
+      if (ParagraphIndent::isChosen(self->paragraphIndentation) && brStyle.textIndent > 0) brStyle.textIndent = 0;
       brStyle.fromBrElement = true;
       self->startNewTextBlock(brStyle);
     } else {
@@ -3521,7 +3658,19 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
             accumulated.withoutBottom(), BlockStyle::CombineAxis::Vertical);
         self->currentTextBlock->setBlockStyle(mergedStyle);
       } else {
-        self->startNewTextBlock(accumulated.withoutBottom());
+        auto paragraphStyle = accumulated.withoutBottom();
+        // The chosen indent, in place of the book's own; a hanging indent stays. Set on the block only, so that it is
+        // not inherited.
+        if (ParagraphIndent::isChosen(self->paragraphIndentation) && paragraphStyle.textIndent >= 0 &&
+            self->headingDepth < 0 && (strcmp(name, "p") == 0 || strcmp(name, "div") == 0)) {
+          const int space = self->renderer.getSpaceWidth(blockFontId, EpdFontFamily::REGULAR);
+          paragraphStyle.textIndentDefined = true;
+          paragraphStyle.textIndent = static_cast<int16_t>(
+              std::min<int>(ParagraphIndent::spaces(self->paragraphIndentation) *
+                                (space + WordSpacing::extra(space, self->wordSpacing)),
+                            self->viewportWidth / 4));
+        }
+        self->startNewTextBlock(paragraphStyle);
       }
       self->updateEffectiveInlineStyle();
 
@@ -3911,6 +4060,11 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
       const auto* codepointPtr = reinterpret_cast<const unsigned char*>(s + i);
       const uint32_t codepoint = utf8NextCodepoint(&codepointPtr);
       codepointReferenceOffset = self->consumeReferenceCodepoint(codepoint);
+    }
+    // Zero-width no-break spaces (EF BB BF) draw nothing.
+    if (self->anchorAwaitsText && startsCodepoint && !isWhitespace(s[i]) &&
+        !(len - i >= 3 && memcmp(s + i, "\xEF\xBB\xBF", 3) == 0)) {
+      self->stampPendingAnchors(codepointOffset);
     }
     if (self->effectiveHidden && (self->dropCap.firstLetterPending || self->dropCap.spanDepth >= 0)) {
       self->cancelDropCapToWord();
@@ -4997,19 +5151,18 @@ bool ChapterHtmlSlimParser::finishParse() {
       abortParse();
       return false;
     }
-    if (!pendingAnchorId.empty()) {
-      anchorData.push_back({std::move(pendingAnchorId), static_cast<uint16_t>(completedPageCount)});
-      pendingAnchorId.clear();
-      pendingAnchorFromInlineA = false;
-    }
     currentTextBlock.reset();
   }
+  placePendingAnchors();
   if (!previewStopRequested && currentPage && !currentPage->elements.empty()) {
-    completeCurrentPage();
+    completeCurrentPage(!malformedMarkupTruncated);
     completedPageCount++;
     stopPreviewIfPageLimitReached();
   }
   currentPage.reset();
+  // Ids after the last text would name a page that does not exist.
+  const uint16_t lastPage = static_cast<uint16_t>(std::max(completedPageCount - 1, 0));
+  for (auto it = anchorData.rbegin(); it != anchorData.rend() && it->second > lastPage; ++it) it->second = lastPage;
 
   if (malformedMarkupTruncated && !appendMalformedMarkupWarningPage()) {
     LOG_ERR("EHP", "Failed to append malformed markup warning page");
@@ -5074,7 +5227,7 @@ void ChapterHtmlSlimParser::addLineToPage(std::shared_ptr<TextBlock> line, const
   }
 
   if (currentPageNextY + lineHeight > viewportHeight) {
-    completeCurrentPage();
+    completeCurrentPage(true);
     completedPageCount++;
     stopPreviewIfPageLimitReached();
     if (previewStopRequested) {

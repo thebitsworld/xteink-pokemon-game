@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "ReadFolderMove.h"
 #include "ReaderProgressSaveDebouncer.h"
 
 TEST(ReaderProgressSaveDebouncer, MetadataChangeQueuesSamePosition) {
@@ -73,4 +74,47 @@ TEST(ReaderProgressSaveDebouncer, ReturningToTheSavedPageIsNotSettled) {
   EXPECT_FALSE(debouncer.settledAt(26, 316));
   debouncer.markPersisted(26, 316);
   EXPECT_TRUE(debouncer.settledAt(26, 316));
+}
+
+TEST(ReaderProgressSaveDebouncer, AStartPageShownForAnUnreadablePlaceWaitsForTheReaderToMove) {
+  ReaderProgressSaveDebouncer debouncer;
+  constexpr uint32_t start = 3U << 16;
+  debouncer.protectFallback(start);
+  debouncer.observe(start, 100);
+  debouncer.observe(start, 120);  // a repaint or a new page count is no move
+  EXPECT_TRUE(debouncer.preservesFallback(start));
+  EXPECT_FALSE(debouncer.preservesFallback(start + 1));
+  debouncer.observe(start + 1, 120);
+  EXPECT_TRUE(debouncer.hasUnreadableProgress());  // not saved yet
+  debouncer.markPersisted(start + 1, 120);
+  EXPECT_FALSE(debouncer.hasUnreadableProgress());
+  EXPECT_FALSE(debouncer.preservesFallback(start));
+}
+
+TEST(ReaderProgressSaveDebouncer, APositionFromElsewhereReplacesTheFallback) {
+  ReaderProgressSaveDebouncer debouncer;
+  debouncer.protectFallback(0);
+  debouncer.observe(0, 20);
+  debouncer = {};
+  debouncer.markPersisted(5, 20);
+  EXPECT_FALSE(debouncer.hasPending());
+  EXPECT_FALSE(debouncer.hasUnreadableProgress());
+  EXPECT_EQ(debouncer.lastObservedPosition(), 5U);
+}
+
+TEST(ReadFolderMove, LeavingAtTheEndMarksTheBookFinishedAndPagingBackCancels) {
+  int marks = 0;
+  bool saves = true;
+  const auto mark = [&] {
+    ++marks;
+    return saves;
+  };
+  EXPECT_TRUE(confirmReadFolderMove(true, false, true, mark));
+  EXPECT_EQ(marks, 1);
+  EXPECT_FALSE(confirmReadFolderMove(true, false, false, mark));  // paged back into the book
+  EXPECT_TRUE(confirmReadFolderMove(true, true, false, mark));    // finished by hand, anywhere in the book
+  EXPECT_FALSE(confirmReadFolderMove(false, false, true, mark));  // the setting is off
+  EXPECT_EQ(marks, 1);
+  saves = false;
+  EXPECT_FALSE(confirmReadFolderMove(true, false, true, mark));
 }

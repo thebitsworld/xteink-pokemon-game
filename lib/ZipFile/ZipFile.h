@@ -120,6 +120,8 @@ class ZipFile {
   ZipDetails zipDetails = {};
   ZipDirectoryCache* directoryCache = nullptr;
   bool prepareDirectoryCache();
+  // The directory held in RAM, when walking it gives the same result as the scan on the card.
+  const ZipDirectoryCache* scannableDirectory();
   std::unordered_map<std::string, FileStatSlim> fileStatSlimCache;
 
   // Cursor for sequential central-dir scanning optimization
@@ -151,6 +153,8 @@ class ZipFile {
   bool close();
   bool loadAllFileStatSlims();
   bool getInflatedFileSize(const char* filename, size_t* size);
+  // Is the entry there for a scan on the card? The directory in RAM answers when it lists the same.
+  bool scanListsEntry(const char* filename);
   // Batch lookup: scan ZIP central dir once and fill sizes for matching targets.
   // targets must be sorted by (hash, len). sizes[target.index] receives uncompressedSize.
   // Returns number of targets matched.

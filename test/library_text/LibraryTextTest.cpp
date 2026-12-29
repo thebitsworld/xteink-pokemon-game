@@ -155,27 +155,49 @@ TEST(LibraryAuthorKey, DistinctPeopleDoNotCollide) {
   EXPECT_NE(authorKey("Victor Hugo"), authorKey("Jules Verne"));
 }
 
-TEST(LibraryAuthorKey, FitsTheRecordFieldWithoutCollapsingToAForename) {
-  const std::string key = authorKey("Bartholomew Fitzgerald Wellington");
-  ASSERT_FALSE(key.empty());
-  EXPECT_LE(key.size(), library::AUTHOR_KEY_MAX_BYTES);
-  EXPECT_NE(key.back(), ' ');
-
-  // Sorting puts a short forename first, so cutting on a token boundary would
-  // reduce this to "mary" and merge every Alex in the library. The byte cut must
-  // keep enough of the surname to discriminate.
-  const std::string mary = authorKey("Wollstonecraft, Mary");
-  EXPECT_GT(mary.size(), 5u);
-  EXPECT_NE(mary, "mary");
-  EXPECT_NE(mary, authorKey("Mary Trevelyan"));
-
-  // A truncated key stays a prefix of the untruncated one, so grouping is stable
-  // however long the name is.
-  EXPECT_EQ(authorKey("Wollstonecraft, Maryse").rfind("mary", 0), 0u);
-
+TEST(LibraryAuthorKey, CompleteIdentityDoesNotTruncate) {
+  EXPECT_EQ(authorKey("Bartholomew Fitzgerald Wellington"), "bartholomew fitzgerald wellington");
+  EXPECT_EQ(authorKey("Wollstonecraft, Mary"), "mary wollstonecraft");
+  EXPECT_NE(authorKey("Mary Wollstonecraft"), authorKey("Mary Wollstonecraft Other"));
+  EXPECT_NE(authorKey("Виктор Франкл"), authorKey("Виктор Пелевин"));
+  EXPECT_NE(authorKey("Александр Сергеевич Пушкин"), authorKey("Иосиф Александрович Бродский"));
   EXPECT_FALSE(authorKey("Nebuchadnezzarson").empty());
   EXPECT_TRUE(authorKey("").empty());
-  EXPECT_TRUE(authorKey("Q. X. Z.").empty());  // initials only: no identity
+  EXPECT_TRUE(authorKey("Q. X. Z.").empty());
+  EXPECT_TRUE(authorKey("One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen").empty());
+}
+
+TEST(LibraryAuthorKey, VietnameseNamesWithSharedWordsStaySeparate) {
+  const char* names[] = {"Nguyễn Ngọc Tư",   "Nguyễn Ngọc Thuần", "Nguyễn Ngọc Thạch",  "Nguyễn Ngọc Tiến",
+                         "Nguyễn Huy Thiệp", "Nguyễn Huy Tưởng",  "Nguyễn Đình Thi",    "Nguyễn Đình Tú",
+                         "Nguyễn Quang Sáng", "Nguyễn Quang Thiều"};
+  for (const char* a : names) {
+    EXPECT_FALSE(authorKey(a).empty()) << a;
+    for (const char* b : names) {
+      if (a != b) EXPECT_NE(authorKey(a), authorKey(b)) << a << " / " << b;
+    }
+  }
+  EXPECT_EQ(authorKey("Nguyễn Ngọc Tư"), "ngoc nguyen tu");
+  EXPECT_EQ(authorKey("Nguyen Ngoc Tu"), authorKey("Nguyễn Ngọc Tư"));
+}
+
+TEST(LibraryAuthorKey, AccentsTellVietnameseNamesApart) {
+  using library::authorAccentsDiffer;
+  EXPECT_TRUE(authorAccentsDiffer("Nguyễn Du", "Nguyễn Dữ"));
+  EXPECT_TRUE(authorAccentsDiffer("Nguyễn Tuân", "Nguyễn Tuấn"));
+  EXPECT_TRUE(authorAccentsDiffer("Tô Hoài", "Tố Hoài"));
+  EXPECT_TRUE(authorAccentsDiffer("Lê Đoan", "Lệ Doãn"));
+  EXPECT_TRUE(authorAccentsDiffer("Nguyễn Như Ý", "Nguyễn Như"));
+  // One person: no accents at all, words turned round, NFD, capitals, the tone on the other vowel, an initial.
+  EXPECT_FALSE(authorAccentsDiffer("Nguyen Du", "Nguyễn Dữ"));
+  EXPECT_FALSE(authorAccentsDiffer("Tư, Nguyễn Ngọc", "Nguyễn Ngọc Tư"));
+  EXPECT_FALSE(authorAccentsDiffer("Nguye\xCC\x82\xCC\x83n Du", "Nguyễn Du"));
+  EXPECT_FALSE(authorAccentsDiffer("NGUYỄN ĐÌNH THI", "Nguyễn Đình Thi"));
+  EXPECT_FALSE(authorAccentsDiffer("Lê Thị Hoà", "Lê Thị Hòa"));
+  EXPECT_FALSE(authorAccentsDiffer("Nguyễn Đ. Thi", "Nguyễn Thi"));
+  // Other languages are often accented in part.
+  EXPECT_FALSE(authorAccentsDiffer("Gabriel Garcia Márquez", "Gabriel García Márquez"));
+  EXPECT_FALSE(authorAccentsDiffer("Emily Bronte", "Emily Brontë"));
 }
 
 // --- matchesQuery ------------------------------------------------------------

@@ -84,7 +84,10 @@ class TxtReaderActivity final : public Activity {
   static size_t parseAndWrapLines(const uint8_t* buffer, size_t chunkSize, size_t fileOffset, size_t fileSize,
                                   int linesPerPage, const GfxRenderer& renderer, int fontId, int vw,
                                   std::vector<PageLine>* outLines, int8_t characterSpacing, int ruledViewportHeight,
-                                  int requestedHeight);
+                                  int requestedHeight, bool* fullPage = nullptr);
+  // Auto-fit Line Spacing, for the open book and for the sleep screen's page.
+  static void fitPageLineSpacing(std::vector<PageLine>& lines, const GfxRenderer& renderer, int fontId,
+                                 int viewportHeight);
   bool loadPageAtOffset(size_t offset, std::vector<PageLine>* outLines, size_t& nextOffset, uint8_t* scratch = nullptr);
   void buildPageIndex();
   bool loadPageIndexCache();

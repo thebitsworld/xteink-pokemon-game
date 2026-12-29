@@ -236,8 +236,6 @@ static bool powerButtonReleasedSinceWake = false;
 static bool wakePowerReleasePending = false;
 
 namespace {
-constexpr unsigned long X4PRO_HOME_KEY_DOUBLE_TAP_MS = 300;
-
 struct QuickLockBadgeBackdrop {
   static constexpr int SIZE = 40;
   // A 40 px square can straddle at most six 1-bit framebuffer bytes per row.
@@ -1119,7 +1117,7 @@ bool handleX4ProHomeKeyQuickLockUnlock() {
   }
 
   const unsigned long now = millis();
-  if (x4ProHomeKeyTapPending && now - lastX4ProHomeKeyTapAt > X4PRO_HOME_KEY_DOUBLE_TAP_MS) {
+  if (x4ProHomeKeyTapPending && now - lastX4ProHomeKeyTapAt > SETTINGS.getHomeKeyDoubleTapDuration()) {
     x4ProHomeKeyTapPending = false;
   }
   if (!wasX4ProHomeKeyTapped()) {
@@ -1170,7 +1168,7 @@ bool handleX4ProHomeKeyShortcuts() {
 
   const unsigned long now = millis();
   bool completedPendingTap = false;
-  if (x4ProHomeKeyTapPending && now - lastX4ProHomeKeyTapAt > X4PRO_HOME_KEY_DOUBLE_TAP_MS) {
+  if (x4ProHomeKeyTapPending && now - lastX4ProHomeKeyTapAt > SETTINGS.getHomeKeyDoubleTapDuration()) {
     // A single-tap action must wait briefly so the reader does not navigate
     // away before a second capacitive-key tap can be recognized.
     x4ProHomeKeyTapPending = false;
@@ -1587,6 +1585,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   plus_glass::restoreAfterWake();  // Metalio Plus standby wake: start from the frame on the glass
 #endif
   renderer.begin();
+  // The first paint comes before loop() sets this each round.
+  renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());
 #if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
   // Metalio Plus: images at 16 levels (GfxRenderer::enableGray16); book images cache their levels too.
   ImageBlock::setLevelCache(renderer.enableGray16(plus_gray16::sink));
@@ -2971,7 +2971,7 @@ void loop() {
             mappedInputManager.isPressed(MappedInputManager::Button::Down),
             mappedInputManager.wasPressed(MappedInputManager::Button::Down),
             mappedInputManager.wasReleased(MappedInputManager::Button::Down),
-            SETTINGS.sideButtonDownLong != CrossPointSettings::IGNORE, ReaderUtils::SKIP_HOLD_MS)) {
+            SETTINGS.sideButtonDownLong != CrossPointSettings::IGNORE, ReaderUtils::keyHoldMs())) {
       notifyQuickLockChanged();
       lastActivityTime = millis();
       return;
@@ -2982,7 +2982,7 @@ void loop() {
             mappedInputManager.wasReleased(MappedInputManager::Button::Left),
             mappedInputManager.isPressed(MappedInputManager::Button::Right),
             mappedInputManager.wasPressed(MappedInputManager::Button::Right),
-            mappedInputManager.wasReleased(MappedInputManager::Button::Right), ReaderUtils::SKIP_HOLD_MS)) {
+            mappedInputManager.wasReleased(MappedInputManager::Button::Right), ReaderUtils::keyHoldMs())) {
       mappedInputManager.suppressNextFrontRelease(MappedInputManager::Button::Left);
       mappedInputManager.suppressNextFrontRelease(MappedInputManager::Button::Right);
       notifyQuickLockChanged();

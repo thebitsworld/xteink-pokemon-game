@@ -19,6 +19,7 @@ struct HostFileData {
   size_t writeLimit = SIZE_MAX;
   bool failSync = false;
   bool failClose = false;
+  int failReads = 0;  // so many reads give an error, then the file reads well again
   std::vector<uint8_t> bytes;
 };
 
@@ -33,6 +34,10 @@ class HalFile : public Print {
 
   int read(void* output, const size_t length) {
     if (!data_) return 0;
+    if (data_->failReads > 0) {
+      --data_->failReads;
+      return -1;
+    }
     const size_t readable = std::min(length, data_->bytes.size() - std::min(cursor_, data_->bytes.size()));
     if (readable > 0) std::copy_n(data_->bytes.data() + cursor_, readable, static_cast<uint8_t*>(output));
     cursor_ += readable;

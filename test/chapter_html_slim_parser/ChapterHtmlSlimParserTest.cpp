@@ -1,4 +1,5 @@
 #include <Epub/Page.h>
+#include <Epub/ParagraphIndent.h>
 #include <Epub/converters/ImageDimsProbe.h>
 #include <Epub/parsers/AnchorTextPosition.h>
 #include <GfxRenderer.h>
@@ -11,6 +12,7 @@
 #include <deque>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 
 #define class struct
@@ -511,12 +513,239 @@ TEST_F(ChapterHtmlSlimParserTest, BodyIndentRespectsSpacingAndForcedIndentSettin
   EXPECT_EQ(unspacedParagraph.textIndent, 18);
   EXPECT_EQ(parser.currentTextBlock->resolveFirstLineIndent(true, renderer, 0), 18);
 
-  parser.forceParagraphIndents = true;
+  parser.paragraphIndentation = ParagraphIndent::AUTO;
   const BlockStyle forcedZeroParagraph = parseParagraph("zero");
   EXPECT_EQ(forcedZeroParagraph.textIndent, renderer.getFontAscenderSize(0));
   EXPECT_EQ(parser.currentTextBlock->resolveFirstLineIndent(true, renderer, 0), renderer.getFontAscenderSize(0));
 
   ChapterHtmlSlimParser::endElement(&parser, "body");
+}
+
+TEST_F(ChapterHtmlSlimParserTest, AutoFitLineSpacingPreservesPageBreaksAndFillsTextAndRuledRows) {
+  using Pages = std::vector<std::unique_ptr<Page>>;
+  const std::string opening = "<html><body><p>one</p><p>two</p><p>three</p><p>four</p>";
+
+  const auto parse = [&](const bool autoFit, const bool ruled, const float lineCompression, const uint16_t height) {
+    Pages pages;
+    ChapterHtmlSlimParser reader(
+        epub, filepath, renderer, 0, lineCompression, false, false, 0, 480, height, false, false, false, 0,
+        [&](std::unique_ptr<Page> page, uint16_t, uint16_t, uint32_t, uint32_t) { pages.push_back(std::move(page)); },
+        false, "", "");
+    reader.setRuled(ruled);
+    reader.setAutoFitLineSpacing(autoFit);
+    EXPECT_TRUE(reader.parseAndBuildPages());
+    return pages;
+  };
+
+  struct Scenario {
+    bool ruled;
+    float compression;
+    int rowHeight;
+    int viewportHeight;
+    int gap;
+    int inkBottom = 0;
+  };
+  for (const Scenario scenario : {Scenario{false, 1.3f, 21, 89, 5},
+                                  {true, 1.3f, 21, 89, 5},
+                                  {true, 1.0f, 17, 73, 5},
+                                  {false, 0.7f, 11, 48, 3},
+                                  {false, 1.0f, 16, 68, 3, 17}}) {
+    const uint16_t height = scenario.viewportHeight;
+    renderer.inkBottom = scenario.inkBottom;
+    Storage.files[filepath] = opening + "<p>five</p></body></html>";
+    const auto baseline = parse(false, scenario.ruled, scenario.compression, height);
+    const auto fitted = parse(true, scenario.ruled, scenario.compression, height);
+    ASSERT_EQ(baseline.size(), 2u);
+    ASSERT_EQ(fitted.size(), baseline.size());
+    ASSERT_EQ(baseline.front()->elements.size(), 4u);
+    const int gap = scenario.gap;
+    const std::array<int, 5> offsets{0, gap / 3, 2 * gap / 3, gap, gap};
+    for (size_t page = 0; page < baseline.size(); ++page) {
+      const auto& before = baseline[page]->elements;
+      const auto& after = fitted[page]->elements;
+      ASSERT_EQ(after.size(), before.size());
+      for (size_t i = 0; i < before.size(); ++i) {
+        ASSERT_EQ(before[i]->getTag(), TAG_PageLine);
+        ASSERT_EQ(after[i]->getTag(), TAG_PageLine);
+        const auto& baselineLine = static_cast<const PageLine&>(*before[i]);
+        const auto& fittedLine = static_cast<const PageLine&>(*after[i]);
+        EXPECT_STREQ(fittedLine.getBlock()->visibleWordText(0), baselineLine.getBlock()->visibleWordText(0));
+        const int centering = scenario.ruled ? (offsets[i + 1] - offsets[i]) / 2 : 0;
+        EXPECT_EQ(fittedLine.yPos, baselineLine.yPos + (page == 0 ? offsets[i] + centering : 0));
+        if (scenario.ruled && page == 0) {
+          const auto& style = fittedLine.getBlock()->getBlockStyle();
+          const int ruleBottom = fittedLine.yPos - style.ruledTextOffset + style.lineHeight;
+          EXPECT_EQ(ruleBottom, static_cast<int>(i + 1) * scenario.rowHeight + offsets[i + 1]);
+        }
+      }
+    }
+    // A final page with four lines fits the same way as one followed by a fifth line.
+    Storage.files[filepath] = opening + "</body></html>";
+    const auto fullLastPage = parse(true, scenario.ruled, scenario.compression, height);
+    ASSERT_EQ(fullLastPage.size(), 1u);
+    ASSERT_EQ(fullLastPage.front()->elements.size(), 4u);
+    EXPECT_EQ(fullLastPage.front()->elements.back()->yPos, fitted.front()->elements.back()->yPos);
+  }
+}
+
+TEST_F(ChapterHtmlSlimParserTest, AutoFitLineSpacingPreservesBlockAndInlineImagePlacement) {
+  using Pages = std::vector<std::unique_ptr<Page>>;
+  epub.optimizerImageAvailable = true;
+  epub.optimizerImageWidth = 24;
+  epub.optimizerImageHeight = 24;
+  const std::string illustration = "<figure><img src=\"art.jpg\" style=\"display:block\"/></figure>";
+  const std::string opening = "<html><body><p>one</p>" + illustration +
+                              "<p>two <img src=\"inline.jpg\" style=\"display:inline\"/> more</p><p>three</p>" +
+                              illustration;
+
+  const auto parse = [&](bool autoFit, bool ruled, uint16_t height) {
+    Pages pages;
+    ChapterHtmlSlimParser reader(
+        epub, filepath, renderer, 0, 1.0f, false, false, 0, 480, height, false, false, false, 0,
+        [&](std::unique_ptr<Page> page, uint16_t, uint16_t, uint32_t, uint32_t) { pages.push_back(std::move(page)); },
+        true, "", "", 0, {}, nullptr, &cssParser);
+    reader.setRuled(ruled);
+    reader.setAutoFitLineSpacing(autoFit);
+    EXPECT_TRUE(reader.parseAndBuildPages());
+    return pages;
+  };
+  const std::array<PageElementTag, 6> tags{TAG_PageLine,  TAG_PageImage, TAG_PageLine,
+                                           TAG_PageImage, TAG_PageLine,  TAG_PageImage};
+  for (const bool ruled : {false, true}) {
+    Storage.files[filepath] = opening + "</body></html>";
+    const auto measured = parse(false, ruled, 800);
+    ASSERT_EQ(measured.size(), 1u);
+    ASSERT_EQ(measured[0]->elements.size(), tags.size());
+    ASSERT_EQ(measured[0]->elements.back()->getTag(), TAG_PageImage);
+    const auto& lastImage = static_cast<const PageImage&>(*measured[0]->elements.back());
+    const uint16_t height = lastImage.yPos + lastImage.getImageBlock().getHeight() + 5;
+
+    for (const auto& next : {std::string("<p>four</p>"), illustration}) {
+      Storage.files[filepath] = opening + next + "</body></html>";
+      const auto baseline = parse(false, ruled, height);
+      const auto fitted = parse(true, ruled, height);
+      ASSERT_EQ(baseline.size(), 2u);
+      ASSERT_EQ(fitted.size(), baseline.size());
+      ASSERT_EQ(baseline[0]->elements.size(), tags.size());
+      ASSERT_EQ(fitted[0]->elements.size(), tags.size());
+      EXPECT_EQ(fitted[1]->elements.size(), baseline[1]->elements.size());
+      for (size_t i = 0; i < tags.size(); ++i) {
+        const auto& before = *baseline[0]->elements[i];
+        const auto& after = *fitted[0]->elements[i];
+        ASSERT_EQ(before.getTag(), tags[i]);
+        ASSERT_EQ(after.getTag(), tags[i]);
+        const int center = ruled ? 1 : 0;
+        const std::array<int, 6> offset{center, 2, 2 + center, 2 + center, 5, 5};
+        EXPECT_EQ(after.yPos, before.yPos + offset[i]);
+        EXPECT_EQ(after.xPos, before.xPos);
+        if (tags[i] == TAG_PageImage) {
+          const auto& beforeImage = static_cast<const PageImage&>(before);
+          const auto& afterImage = static_cast<const PageImage&>(after);
+          EXPECT_EQ(afterImage.getImageBlock().getWidth(), beforeImage.getImageBlock().getWidth());
+          EXPECT_EQ(afterImage.getImageBlock().getHeight(), beforeImage.getImageBlock().getHeight());
+          EXPECT_EQ(afterImage.isInlineImage(), i == 3);
+        } else {
+          const auto& beforeLine = static_cast<const PageLine&>(before);
+          const auto& afterLine = static_cast<const PageLine&>(after);
+          EXPECT_STREQ(afterLine.getBlock()->visibleWordText(0), beforeLine.getBlock()->visibleWordText(0));
+        }
+      }
+    }
+  }
+}
+
+TEST_F(ChapterHtmlSlimParserTest, AutoFitLineSpacingMovesPublisherMarkersWithTheirContent) {
+  Storage.files[filepath] =
+      R"(<html xmlns:epub="http://www.idpf.org/2007/ops"><body><p>one</p><p>two</p>)"
+      R"(<p><span epub:type="pagebreak" id="page_185" title="185"/>three</p><p>four</p><p>five</p></body></html>)";
+  using Pages = std::vector<std::unique_ptr<Page>>;
+  for (const bool ruled : {false, true}) {
+    const auto parse = [&](const bool fit, auto& anchors) {
+      Pages pages;
+      ChapterHtmlSlimParser reader(
+          epub, filepath, renderer, 0, 1.3f, false, false, 0, 480, 89, false, false, false, 0,
+          [&](std::unique_ptr<Page> page, uint16_t, uint16_t, uint32_t, uint32_t) { pages.push_back(std::move(page)); },
+          false, "", "");
+      reader.setRuled(ruled);
+      reader.setAutoFitLineSpacing(fit);
+      EXPECT_TRUE(reader.parseAndBuildPages());
+      anchors = reader.getAnchors();
+      return pages;
+    };
+    std::deque<std::pair<std::string, uint16_t>> originalAnchors;
+    std::deque<std::pair<std::string, uint16_t>> fittedAnchors;
+    const auto original = parse(false, originalAnchors);
+    const auto fitted = parse(true, fittedAnchors);
+    ASSERT_EQ(original.size(), 2u);
+    ASSERT_EQ(fitted.size(), original.size());
+    ASSERT_EQ(fitted.front()->elements.size(), 4u);
+    ASSERT_EQ(original.front()->publisherPageMarkers.size(), 1u);
+    ASSERT_EQ(fitted.front()->publisherPageMarkers.size(), 1u);
+    EXPECT_STREQ(fitted.front()->publisherPageMarkers.front().label, "185");
+    EXPECT_EQ(fittedAnchors, originalAnchors);
+    const int textShift = fitted.front()->elements[2]->yPos - original.front()->elements[2]->yPos;
+    EXPECT_GT(textShift, 0);
+    EXPECT_EQ(fitted.front()->publisherPageMarkers.front().yPos,
+              original.front()->publisherPageMarkers.front().yPos + textShift);
+  }
+}
+
+TEST_F(ChapterHtmlSlimParserTest, AutoFitLineSpacingMovesHorizontalRulesWithoutResizingThem) {
+  parser.viewportHeight = 69;
+  parser.lineCompression = 1.0f;
+  parser.currentPage = std::make_unique<Page>();
+  for (const int y : {0, 16, 34, 50}) {
+    auto block = std::make_shared<TextBlock>(
+        std::vector<std::string>{"text"}, std::vector<int16_t>{0},
+        std::vector<EpdFontFamily::Style>{EpdFontFamily::REGULAR}, std::vector<uint8_t>{0}, std::vector<uint16_t>{0},
+        std::vector<uint16_t>{0}, std::vector<uint8_t>{0}, std::vector<bool>{false});
+    if (y == 34) {
+      parser.currentPage->elements.push_back(std::make_unique<PageHorizontalRule>(40, 2, 0, 32));
+    }
+    parser.currentPage->elements.push_back(std::make_unique<PageLine>(block, 0, y));
+  }
+  parser.fitCurrentPageLineSpacing();
+  const auto& rule = static_cast<const PageHorizontalRule&>(*parser.currentPage->elements[2]);
+  EXPECT_EQ(rule.getThickness(), 2);
+  EXPECT_EQ(rule.yPos, 34);
+  EXPECT_EQ(parser.currentPage->elements[3]->yPos, rule.yPos + rule.getThickness());
+}
+
+TEST_F(ChapterHtmlSlimParserTest, ChosenIndentReplacesTheBooksOwn) {
+  renderer.spaceWidth = 6;
+  parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  auto& rules = parser.cssParser->rulesBySelector_;
+  rules[".indented"] = CssParser::parseInlineStyle("text-indent: 2em");
+  rules[".zero"] = CssParser::parseInlineStyle("text-indent: 0");
+  rules[".hanging"] = CssParser::parseInlineStyle("text-indent: -1em; margin-left: 1em");
+  parser.extraParagraphSpacing = true;  // hides the book's indents, not the chosen one
+  const auto firstLine = [&](const char* className) {
+    parseParagraph(className);
+    return parser.currentTextBlock->resolveFirstLineIndent(true, renderer, 0);
+  };
+  parser.paragraphIndentation = 5;  // 3 spaces
+  EXPECT_EQ(firstLine("indented"), 18);
+  EXPECT_EQ(firstLine("zero"), 18);
+  EXPECT_EQ(firstLine("plain"), 18);
+  EXPECT_LT(firstLine("hanging"), 0);
+  parser.paragraphIndentation = 2;  // none
+  EXPECT_EQ(firstLine("indented"), 0);
+  parser.paragraphIndentation = 7;  // 5 spaces, wider by the word spacing
+  parser.wordSpacing = 1;
+  EXPECT_EQ(firstLine("plain"), 5 * 16);
+
+  // A heading keeps its place, and so does a paragraph inside it; a line break starts no paragraph.
+  const XML_Char* attributes[] = {"style", "text-align: left", nullptr};
+  ChapterHtmlSlimParser::startElement(&parser, "h2", attributes);
+  EXPECT_EQ(parser.currentTextBlock->getBlockStyle().textIndent, 0);
+  ChapterHtmlSlimParser::characterData(&parser, "Title", 5);
+  ChapterHtmlSlimParser::endElement(&parser, "h2");
+  ChapterHtmlSlimParser::startElement(&parser, "p", nullptr);
+  ChapterHtmlSlimParser::characterData(&parser, "One", 3);
+  ChapterHtmlSlimParser::startElement(&parser, "br", nullptr);
+  ChapterHtmlSlimParser::endElement(&parser, "br");
+  EXPECT_EQ(parser.currentTextBlock->resolveFirstLineIndent(true, renderer, 0), 0);
+  ChapterHtmlSlimParser::endElement(&parser, "p");
 }
 
 TEST_F(ChapterHtmlSlimParserTest, RootIndentIsIgnoredWhenEmbeddedStyleIsOff) {
@@ -807,7 +1036,7 @@ TEST_F(ChapterHtmlSlimParserTest, FigureWithoutEmbeddedStylesKeepsBlockBoundary)
 // Perfidia's scene break: a 27x25 image nested in a French span in a centered p.
 TEST_F(ChapterHtmlSlimParserTest, HonorsPublisherCenterForImageOnlyParagraphWithReaderJustification) {
   parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::Justify);
-  parser.forceParagraphIndents = true;
+  parser.paragraphIndentation = ParagraphIndent::AUTO;
   cssParser.rulesBySelector_[".MsoNormalCxSpFirst"] = CssParser::parseInlineStyle(
       "display: block; font-size: 1.33333em; margin: 0; text-align: center; text-indent: 0");
   cssParser.rulesBySelector_[".calibre9"] = CssParser::parseInlineStyle("width: 27; height: 25");
@@ -1258,7 +1487,7 @@ TEST_F(ChapterHtmlSlimParserTest, HiddenIdsDoNotBecomeAnchorsOrTocPageBreaks) {
     ChapterHtmlSlimParser::startElement(&parser, "h1", attributes);
     ChapterHtmlSlimParser::characterData(&parser, "Hidden", 6);
     ChapterHtmlSlimParser::endElement(&parser, "h1");
-    EXPECT_TRUE(parser.pendingAnchorId.empty());
+    EXPECT_TRUE(parser.pendingAnchorOffsets.empty());
     ChapterHtmlSlimParser::startElement(&parser, "p", nullptr);
     EXPECT_TRUE(parser.anchorData.empty());
     EXPECT_EQ(parser.completedPageCount, 0);
@@ -2037,7 +2266,7 @@ TEST_F(ChapterHtmlSlimParserTest, BlockSpanHeadingNumbersKeepTheirOwnCenteredLin
   ChapterHtmlSlimParser::startElement(&parser, "h2", nullptr);
   ChapterHtmlSlimParser::startElement(&parser, "span", number);
   ChapterHtmlSlimParser::startElement(&parser, "a", link);
-  ASSERT_TRUE(parser.pendingAnchorId.empty());
+  ASSERT_TRUE(parser.pendingAnchorOffsets.empty());
   ChapterHtmlSlimParser::characterData(&parser, "II", 2);
   ChapterHtmlSlimParser::endElement(&parser, "a");
   ChapterHtmlSlimParser::endElement(&parser, "span");
@@ -2403,7 +2632,7 @@ TEST_F(ChapterHtmlSlimParserTest, CssHiddenIdsDoNotBecomeAnchorsOrPageMarkers) {
   ChapterHtmlSlimParser::startElement(&parser, "h1", attrs);
   ChapterHtmlSlimParser::characterData(&parser, "Hidden", 6);
   ChapterHtmlSlimParser::endElement(&parser, "h1");
-  EXPECT_TRUE(parser.pendingAnchorId.empty());
+  EXPECT_TRUE(parser.pendingAnchorOffsets.empty());
   ChapterHtmlSlimParser::startElement(&parser, "p", nullptr);
   EXPECT_TRUE(parser.anchorData.empty());
   EXPECT_EQ(parser.completedPageCount, 0);
@@ -2623,17 +2852,17 @@ TEST_F(ChapterHtmlSlimParserTest, DisabledFamilySpanPreservesFocusWordBoundary) 
 
 TEST_F(ChapterHtmlSlimParserTest, ChunkedAnchorsRetainOrderPagesAndReferencesAcrossGrowth) {
   for (int i = 0; i < 1100; ++i) {
-    parser.pendingAnchorId = "anchor-" + std::to_string(i);
+    parser.queueAnchor(("anchor-" + std::to_string(i)).c_str(), true, false);
     parser.completedPageCount = i;
-    parser.flushPendingAnchor();
+    parser.placePendingAnchors();
   }
   const auto& anchors = parser.getAnchors();
   ASSERT_EQ(anchors.size(), 1100u);
   const auto* first = &anchors.front();
   for (int i = 1100; i < 2200; ++i) {
-    parser.pendingAnchorId = "anchor-" + std::to_string(i);
+    parser.queueAnchor(("anchor-" + std::to_string(i)).c_str(), true, false);
     parser.completedPageCount = i;
-    parser.flushPendingAnchor();
+    parser.placePendingAnchors();
   }
   EXPECT_EQ(first, &anchors.front());
   for (size_t i = 0; i < anchors.size(); ++i) {
@@ -3017,6 +3246,136 @@ TEST_F(UnindexedAnchorTest, StagedInputLaysOutTheSamePages) {
   renewParser();
   layOut(body);
   EXPECT_FALSE(finished);  // never taken for the end of the chapter
+}
+
+// Where the anchor map says an id is, and the page its word was really drawn on (CrossPoint #4924).
+class AnchorPageTest : public UnindexedAnchorTest {
+ protected:
+  std::optional<size_t> recorded(const std::string& id) const {
+    for (const auto& [key, page] : parser.getAnchors()) {
+      if (key == id) return page;
+    }
+    return std::nullopt;
+  }
+  size_t pageOf(const std::string& word) const {
+    for (size_t page = 0; page < pages.size(); ++page) {
+      for (const auto& entry : pages[page].words) {
+        if (entry.first == word) return page;
+      }
+    }
+    return SIZE_MAX;
+  }
+  static std::string filler(const std::string& prefix, const int count) {
+    std::string text;
+    for (int i = 0; i < count; ++i) text += prefix + std::to_string(i) + " ";
+    return text;
+  }
+};
+
+TEST_F(AnchorPageTest, AnchorInsideALongParagraphIsOnItsOwnPage) {
+  renderer.textAdvancePerChar = 8;  // a few words a line, so the paragraph runs over several pages
+  for (const bool coalescing : {false, true}) {
+    SCOPED_TRACE(coalescing);
+    pages.clear();
+    parser.anchorData.clear();
+    parser.completedPageCount = 0;
+    // Only <a> ids displace each other; <sup> ones are all kept.
+    const std::string open = coalescing ? "<a id=\"" : "<sup id=\"";
+    const std::string close = coalescing ? "</a> " : "</sup> ";
+    layOut("<p>Intro " + open + "ref0\">[0]" + close + filler("alpha", 30) + open + "ref1\">[1]" + close +
+           filler("beta", 40) + "</p><p>after</p>");
+    ASSERT_GE(pages.size(), 4u);
+    ASSERT_LT(pageOf("[1]"), pageOf("beta39"));
+    EXPECT_EQ(recorded("ref1"), pageOf("[1]"));
+    if (!coalescing) {
+      EXPECT_EQ(recorded("ref0"), 0u);
+    }
+  }
+}
+
+TEST_F(AnchorPageTest, BlockAnchorsFollowTheirTextToTheNextPage) {
+  std::string body;
+  for (int i = 0; i < 12; ++i) {
+    body += "<p id=\"p" + std::to_string(i) + "\">first" + std::to_string(i) + " " + filler("w", i % 5 + 1) + "</p>";
+  }
+  body += "<p id=\"forced\" style=\"page-break-before:always\">Forced</p><div id=\"end\"></div>";
+  layOut(body);
+  ASSERT_GE(pages.size(), 4u);
+  for (int i = 0; i < 12; ++i) {
+    EXPECT_EQ(recorded("p" + std::to_string(i)), pageOf("first" + std::to_string(i))) << i;
+  }
+  EXPECT_EQ(recorded("forced"), pageOf("Forced"));
+  EXPECT_EQ(recorded("end"), pages.size() - 1);
+}
+
+TEST_F(AnchorPageTest, ContentsTargetsBreakBeforeTheirTextAndNeverLeaveABlankPage) {
+  parser.tocAnchors = {"section", "inline", "middle", "last"};
+  layOut("<p>Before</p><section id=\"section\"><h1 id=\"title\">One</h1></section>"
+         "<p><a id=\"inline\"></a>Two</p><p>half <a id=\"middle\"></a>Three rest</p><a id=\"last\"></a>");
+  ASSERT_EQ(pages.size(), 3u);
+  EXPECT_EQ(pageOf("One"), 1u);
+  EXPECT_EQ(recorded("section"), 1u);
+  EXPECT_EQ(recorded("title"), 1u);
+  EXPECT_EQ(pageOf("Two"), 2u);
+  EXPECT_EQ(recorded("inline"), 2u);
+  // In the middle of a paragraph there is no place for a break.
+  EXPECT_EQ(pageOf("Three"), 2u);
+  EXPECT_EQ(recorded("middle"), 2u);
+  EXPECT_EQ(recorded("last"), 2u);
+}
+
+TEST_F(AnchorPageTest, OldBooksWithAnEmptyTargetBeforeTheHeadingStillBreakThere) {
+  parser.tocAnchors = {"ch2"};
+  layOut("<p>End</p><a id=\"ch2\"></a><h1>Chapter</h1><p>Text</p>");
+  ASSERT_EQ(pages.size(), 2u);
+  EXPECT_EQ(pageOf("Chapter"), 1u);
+  EXPECT_EQ(recorded("ch2"), 1u);
+}
+
+TEST_F(AnchorPageTest, AnchorsInATableAreOnThePageOfTheirRow) {
+  std::string rows;
+  for (int i = 0; i < 14; ++i) {
+    const auto n = std::to_string(i);
+    rows += "<tr id=\"row" + n + "\"><td>k" + n + "</td><td id=\"cell" + n + "\">v" + n + "</td></tr>";
+  }
+  layOut("<p>Before</p><table>" + rows + "</table><p id=\"below\">Below</p>");
+  ASSERT_GE(pages.size(), 3u);
+  // Table cells are not PageLines, so the words are not in `pages`: check against the page starts, which name the
+  // first row of each page.
+  std::set<size_t> used;
+  for (int i = 0; i < 14; ++i) {
+    const auto n = std::to_string(i);
+    const auto at = findAnchorTextPosition(filepath, "cell" + n);
+    ASSERT_TRUE(at.has_value());
+    EXPECT_EQ(recorded("cell" + n), estimatedPage(at->visibleOffset)) << i;
+    EXPECT_EQ(recorded("row" + n), recorded("cell" + n)) << i;
+    used.insert(*recorded("cell" + n));
+  }
+  EXPECT_GE(used.size(), 2u);
+  EXPECT_EQ(recorded("below"), pageOf("Below"));
+}
+
+TEST_F(AnchorPageTest, PagesAreKnownOnceTheNextOneStarts) {
+  renderer.textAdvancePerChar = 8;
+  // What a jump during the build sees: an anchor of a finished page is placed, one of the page in progress is not.
+  layOut("<p>" + filler("alpha", 30) + "<sup id=\"note\">[1]</sup> " + filler("beta", 40) + "</p>");
+  const size_t truePage = pageOf("[1]");
+  ASSERT_LT(truePage + 1, pages.size());
+  parser.anchorData.clear();
+  parser.completedPageCount = 0;
+  size_t emitted = 0;
+  parser.completePageFn = [&](auto, auto, auto, auto, auto) {
+    ++emitted;
+    const auto page = recorded("note");
+    if (page && *page < emitted) {
+      EXPECT_EQ(*page, truePage);
+    }
+    if (emitted == truePage + 2) {
+      EXPECT_EQ(page, truePage);
+    }
+  };
+  ASSERT_TRUE(parser.parseAndBuildPages());
+  EXPECT_EQ(emitted, pages.size());
 }
 
 TEST_F(UnindexedAnchorTest, MissingAndTrailingAnchors) {

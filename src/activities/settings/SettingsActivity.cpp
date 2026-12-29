@@ -374,7 +374,7 @@ void SettingsActivity::rebuildSettingsLists() {
 }
 
 // Builds only `target`, the list on screen, and frees every other one: each
-// SettingInfo is 144 bytes on the C3, and all 21 lists built at once, beside
+// SettingInfo is 136 bytes on the C3, and all 21 lists built at once, beside
 // the full list they are copied from, ran the X3 out of RAM with Bluetooth on.
 void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target) {
   for (std::vector<SettingInfo>* list :

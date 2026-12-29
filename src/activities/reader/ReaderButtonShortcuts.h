@@ -117,7 +117,7 @@ class ReaderButtonShortcuts {
       else
         input.suppressNextSideRelease(button);
     } else if (!state.actionFired && longAction != CrossPointSettings::IGNORE &&
-               now - state.pressedAt >= ReaderUtils::SKIP_HOLD_MS && (pressed || released)) {
+               now - state.pressedAt >= ReaderUtils::keyHoldMs() && (pressed || released)) {
       state.actionFired = true;
       result.triggered = true;
       result.longPress = true;

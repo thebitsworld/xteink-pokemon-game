@@ -128,6 +128,9 @@ add_subdirectory(reader_status_bar_config)
 add_subdirectory(date_formatting)
 add_subdirectory(two_finger_swipe)
 add_subdirectory(edge_slide)
+add_subdirectory(tap_zones)
+add_subdirectory(press_timing)
+add_subdirectory(txt_line_spacing)
 add_subdirectory(pulse_planner)
 add_subdirectory(plus_battery)
 add_subdirectory(plus_pclk_backoff)
@@ -161,6 +164,8 @@ add_subdirectory(ui_preview)
 add_subdirectory(ui_symbol_fallback)
 add_subdirectory(absolute_grayscale)
 add_subdirectory(buffered_file)
+add_subdirectory(cover_cache_writer)
+add_subdirectory(percent_text)
 add_subdirectory(ota_boot_switch)
 add_subdirectory(http_redirect_policy)
 add_subdirectory(http_downloader)
@@ -207,6 +212,10 @@ add_test(NAME EpubBookMetadataBounds
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_book_metadata_bounds.py)
 add_test(NAME EpubMetadataBuildIo
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_metadata_build_io.py)
+add_test(NAME EpubSizeBatches
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_size_batches.py)
+add_test(NAME PngdecRomCrcPatch
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_patch_pngdec.py)
 add_subdirectory(frontlight_settings_boot)
 add_test(NAME TransferReliabilityRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_transfer_reliability.py)
@@ -330,6 +339,7 @@ add_subdirectory(mobi)
 add_subdirectory(comic)
 add_subdirectory(comic_convert)
 add_subdirectory(content_packs)
+add_subdirectory(image_zoom)
 
 add_test(NAME EegoPanelIdleRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_eego_panel_idle.py)

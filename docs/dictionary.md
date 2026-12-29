@@ -92,6 +92,7 @@ set** (choose one in the reader menu: **Settings > Book Dictionary**).
 
 In an EPUB with the touchscreen enabled, touch and hold a
 word for about one second, then lift your finger to open its definition.
+Holding a picture [enlarges it](./reader-features.md#enlarging-a-picture) instead.
 Under **Settings > Controls > Taps & Gestures > Long-press Text**, choose
 **Clip** to save the word immediately or **Ask** to show the floating
 **Look Up** and **Clip** toolbar. Dragging across words opens the toolbar

@@ -25,7 +25,7 @@ extern std::deque<size_t> testParseSteps;
 extern std::vector<BookMetadataCache::TocEntry> testTocEntries;
 
 namespace {
-constexpr uint8_t kFullVersion = 163;  // this fork (Section.cpp)
+constexpr uint8_t kFullVersion = 164;  // this fork (Section.cpp)
 constexpr uint8_t kUpstreamFullVersion = 118;
 constexpr uint8_t kPreRoundingFullVersion = 100;
 constexpr uint8_t kPreRoundingPartialVersion = 0xD5;
@@ -38,7 +38,7 @@ constexpr uint8_t kPreImageAlignmentPartialVersion = 0xCF;
 constexpr uint8_t kPreFieldsetFullVersion = 93;
 constexpr uint8_t kPreFieldsetPartialVersion = 0xCE;
 constexpr uint8_t kS3BitmapFullVersion = 90;
-constexpr uint8_t kPartialVersion = 0xB3;  // this fork (Section.cpp)
+constexpr uint8_t kPartialVersion = 0xB4;  // this fork (Section.cpp)
 constexpr uint8_t kUpstreamPartialVersion = 0xE7;
 constexpr uint8_t kS3BitmapPartialVersion = 0xCB;
 constexpr uint8_t kC3BitmapFullVersion = 89;
@@ -82,7 +82,7 @@ struct SectionHarness {
     context->parsePath = "/cache/test.html";
     context->parser = makeUniqueNoThrow<ChapterHtmlSlimParser>(
         epub, context->parsePath, renderer, spec.fontId, spec.lineCompression, spec.extraParagraphSpacing,
-        spec.forceParagraphIndents, spec.paragraphAlignment, spec.viewportWidth, spec.viewportHeight,
+        spec.paragraphIndentation, spec.paragraphAlignment, spec.viewportWidth, spec.viewportHeight,
         spec.hyphenationEnabled, spec.focusReadingEnabled, spec.guideReadingEnabled, spec.wordSpacing,
         [](std::unique_ptr<Page>, uint16_t, uint16_t, uint32_t, uint32_t) {}, spec.embeddedStyle, "", "",
         spec.imageRendering, std::vector<std::string>{}, nullptr, nullptr, spec.renderMode);
@@ -317,6 +317,28 @@ TEST_F(SectionPersistenceTest, PartialCommitFiltersFutureAnchorsAndFallsBackBeyo
   EXPECT_EQ(reopened.getVisibleTextOffsetForPage(64), 1088U);
   EXPECT_EQ(reopened.getPageForVisibleTextOffset(1088), 64);
   EXPECT_EQ(reopened.getParagraphIndexForPage(64), 192);
+}
+
+TEST_F(SectionPersistenceTest, AutoFitLineSpacingDistinguishesCompleteAndSuspendedLayouts) {
+  for (const auto version : {kFullVersion, kPartialVersion}) {
+    for (const bool autoFit : {false, true}) {
+      Storage.reset();
+      SectionHarness harness;
+      harness.spec.autoFitLineSpacing = autoFit;
+      harness.begin();
+      harness.appendPages(1);
+      ASSERT_TRUE(harness.commit(version, version == kPartialVersion ? 100 : 0, 200));
+      harness.finishSuccessfulCommit();
+
+      Section reopened(harness.epub, 0, harness.renderer);
+      auto changed = harness.spec;
+      changed.autoFitLineSpacing = !autoFit;
+      EXPECT_TRUE(reopened.loadSectionFile(harness.spec));
+      EXPECT_EQ(reopened.pageCount, 1);
+      Section otherSetting(harness.epub, 0, harness.renderer);
+      EXPECT_FALSE(otherSetting.loadSectionFile(changed));
+    }
+  }
 }
 
 TEST_F(SectionPersistenceTest, ImageTextTableSurvivesCompleteAndPartialCommits) {

@@ -44,6 +44,7 @@ enum class EpubReaderMenuAction : uint8_t {
 #endif
   SEARCH_BOOK,  // appended: earlier values are kept in saved overlay state
   SET_BOOK_READER_SETTINGS_AS_DEFAULT,
+  ZOOM_IMAGE,
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, GoTo = 2, Tools = 3, Settings = 4, Count };
@@ -119,8 +120,9 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   Alignment,
   Hyphenation,
   PublisherPages,
+  AutoFitLineSpacing,
   ExtraSpacing,
-  ForceIndents,
+  ParagraphIndentation,
   EmbeddedStyle,
   PublisherFonts,
   Images,
@@ -175,6 +177,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   ReadAloudSettings,
 #endif
   SetBookReaderSettingsAsDefault,
+  ZoomImage,
 };
 
 struct ReaderDrawerAvailability {
@@ -192,6 +195,7 @@ struct ReaderDrawerAvailability {
   bool readAloudFollowing = true;  // the view follows the speech; else "Go to reading position" is offered
 #endif
   bool hasBookReaderOverrides = false;
+  bool canZoomImage = false;  // the page shown has a picture worth enlarging
 };
 
 struct ReaderDrawerTabCatalog {
@@ -216,6 +220,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
 #endif
   font.add(ReaderDrawerCatalogItem::DictionaryFont);
   font.add(ReaderDrawerCatalogItem::Spacing);
+  font.add(ReaderDrawerCatalogItem::AutoFitLineSpacing);
   font.add(ReaderDrawerCatalogItem::TextAa);
 #if FREEINK_DEVICE_EEGO_A4
   font.add(ReaderDrawerCatalogItem::TwoToneTextAa);
@@ -233,7 +238,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   layout.add(ReaderDrawerCatalogItem::Hyphenation);
   layout.add(ReaderDrawerCatalogItem::PublisherPages);
   layout.add(ReaderDrawerCatalogItem::ExtraSpacing);
-  layout.add(ReaderDrawerCatalogItem::ForceIndents);
+  layout.add(ReaderDrawerCatalogItem::ParagraphIndentation);
   layout.add(ReaderDrawerCatalogItem::EmbeddedStyle);
 
   // xteink-pokemon: "Go to" (moving through the book) and "Tools" (doing something with it) replaced "More" and
@@ -253,6 +258,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   }
 
   auto& tools = catalog[static_cast<size_t>(ReaderDrawerTab::Tools)];
+  if (available.canZoomImage) tools.add(ReaderDrawerCatalogItem::ZoomImage);
 #if CROSSINK_ASK_AI || CROSSINK_AI_VOICE  // "AI assistant" without Ask AI
   tools.add(ReaderDrawerCatalogItem::AskAi);
 #endif
@@ -401,12 +407,13 @@ struct ReaderSettingsDraft {
   uint8_t twoToneTextAA = 0;
   uint8_t textDarkness = 0;
   uint8_t ruledLines = 0;
+  uint8_t autoFitLineSpacing = 0;
   uint8_t focusReadingEnabled = 0;
   uint8_t guideReadingEnabled = 0;
   uint8_t hyphenationEnabled = 0;
   uint8_t publisherPageNumbers = 0;
   uint8_t extraParagraphSpacing = 0;
-  uint8_t forceParagraphIndents = 0;
+  uint8_t paragraphIndentation = 0;
   uint8_t embeddedStyle = 0;
   uint8_t publisherFonts = 0;
   uint8_t imageRendering = 0;

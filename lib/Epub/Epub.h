@@ -29,7 +29,7 @@ class Epub {
 
  private:
   mutable std::unique_ptr<freeink::content::ContentDecryptor> decryptor;
-  bool openProtection() const;
+  bool openProtection(bool loading = false) const;
   mutable std::string protectionError;
   // the ncx file (EPUB 2)
   std::string tocNcxItem;

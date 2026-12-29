@@ -17,6 +17,8 @@ class ReaderProgressSaveDebouncer {
   uint8_t pendingPageChanges_ = 0;
   bool initialized_ = false;
   bool pending_ = false;
+  bool unreadableProgress_ = false;
+  uint32_t fallbackPositionKey_ = 0;
 
  public:
   bool observe(const uint32_t positionKey) { return observe(positionKey, 0); }
@@ -55,6 +57,17 @@ class ReaderProgressSaveDebouncer {
     return initialized_ && !pending_ && positionKey == lastPositionKey_ && metadataKey == lastMetadataKey_;
   }
 
+  // The saved position exists but could not be read, so the book opened at `positionKey` instead (CrossPoint #4866).
+  // That is no place the reader chose: it is not saved until another position was.
+  void protectFallback(const uint32_t positionKey) {
+    unreadableProgress_ = true;
+    fallbackPositionKey_ = positionKey;
+  }
+  bool preservesFallback(const uint32_t positionKey) const {
+    return unreadableProgress_ && fallbackPositionKey_ == positionKey;
+  }
+  bool hasUnreadableProgress() const { return unreadableProgress_; }
+
   bool hasPending() const { return pending_; }
   uint32_t lastObservedPosition() const { return lastPositionKey_; }
   uint32_t lastObservedMetadata() const { return lastMetadataKey_; }
@@ -62,6 +75,7 @@ class ReaderProgressSaveDebouncer {
   void markPersisted(const uint32_t positionKey) { markPersisted(positionKey, 0); }
 
   void markPersisted(const uint32_t positionKey, const uint32_t metadataKey) {
+    unreadableProgress_ = false;
     if (!initialized_) {
       initialized_ = true;
       lastPositionKey_ = positionKey;

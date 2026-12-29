@@ -114,17 +114,18 @@ TEST(ReaderDrawerModel, CatalogOrderAndConditionalRowsMatchTouchDesign) {
   const auto& font = minimal[static_cast<size_t>(ReaderDrawerTab::Font)];
 #if FREEINK_DEVICE_EEGO_A4
   constexpr int extraToneRow = 1;
-  EXPECT_EQ(font.items[4], ReaderDrawerCatalogItem::TwoToneTextAa);
+  EXPECT_EQ(font.items[5], ReaderDrawerCatalogItem::TwoToneTextAa);
 #else
   constexpr int extraToneRow = 0;
 #endif
-  EXPECT_EQ(font.count, 8 + extraToneRow);
-  EXPECT_EQ(font.items[3], ReaderDrawerCatalogItem::TextAa);
+  EXPECT_EQ(font.count, 9 + extraToneRow);
+  EXPECT_EQ(font.items[3], ReaderDrawerCatalogItem::AutoFitLineSpacing);
+  EXPECT_EQ(font.items[4], ReaderDrawerCatalogItem::TextAa);
   EXPECT_EQ(font.items[0], ReaderDrawerCatalogItem::ReaderFont);
-  EXPECT_EQ(font.items[4 + extraToneRow], ReaderDrawerCatalogItem::TextDarkness);
-  EXPECT_EQ(font.items[5 + extraToneRow], ReaderDrawerCatalogItem::Focus);
-  EXPECT_EQ(font.items[6 + extraToneRow], ReaderDrawerCatalogItem::GuideDots);
-  EXPECT_EQ(font.items[7 + extraToneRow], ReaderDrawerCatalogItem::RuledLines);
+  EXPECT_EQ(font.items[5 + extraToneRow], ReaderDrawerCatalogItem::TextDarkness);
+  EXPECT_EQ(font.items[6 + extraToneRow], ReaderDrawerCatalogItem::Focus);
+  EXPECT_EQ(font.items[7 + extraToneRow], ReaderDrawerCatalogItem::GuideDots);
+  EXPECT_EQ(font.items[8 + extraToneRow], ReaderDrawerCatalogItem::RuledLines);
 
   const auto& layout = minimal[static_cast<size_t>(ReaderDrawerTab::Layout)];
   EXPECT_EQ(layout.count, 9);
@@ -222,6 +223,19 @@ TEST(ReaderDrawerModel, StatsRowsFollowGlobalAndBookTrackingChoices) {
     EXPECT_NE(globalOffSettings.items[i], ReaderDrawerCatalogItem::TrackBookStats);
     EXPECT_NE(globalOffSettings.items[i], ReaderDrawerCatalogItem::DeleteStats);
   }
+}
+
+TEST(ReaderDrawerModel, ZoomImageLeadsTheToolsOnlyOnAPageWithAPicture) {
+  ReaderDrawerAvailability available{true, true, true, true, true, true};
+  available.buttonDevice = true;
+  const auto toolsOf = [&] { return makeReaderDrawerCatalog(available)[static_cast<size_t>(ReaderDrawerTab::Tools)]; };
+  const auto without = toolsOf();
+  available.canZoomImage = true;
+  const auto with = toolsOf();
+  ASSERT_EQ(with.count, without.count + 1);
+  ASSERT_LE(with.count, with.items.size());
+  EXPECT_EQ(with.items[0], ReaderDrawerCatalogItem::ZoomImage);
+  for (uint8_t i = 0; i < without.count; ++i) EXPECT_EQ(with.items[i + 1], without.items[i]);
 }
 
 TEST(ReaderDrawerModel, ButtonDevicesRestoreStatsAndTransfersInTheirTabs) {

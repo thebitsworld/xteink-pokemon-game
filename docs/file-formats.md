@@ -590,13 +590,13 @@ even though its fold and permutations are regenerated.
 
 CrossInk's format version is `6`; older indexes rebuild automatically. Versions
 2 through 5 can be read for reconciliation so arrival history survives. The fold
-version is `3`.
+version is `4`.
 
 ```c++
 struct ClixHeader {            // 64 bytes, padded to the first 512-byte sector
     char magic[4];              // "CLX1"
     u8 formatVersion;           // 6
-    u8 foldVersion;             // 3
+    u8 foldVersion;             // 4
     u8 flags;                   // bit0: ranks degraded, bit1: dedup degraded, bit2: arrival degraded
     u8 metadataEnabled;         // 0 or 1
     u16 bookCount;
@@ -623,7 +623,7 @@ struct ClixRecord {             // exactly 128 bytes; record k @ recordStart + 1
     u8 authorKeyLen;
     u8 metadataStatus;           // 0 not attempted, 1 extracted, 2 failed
     char fold[96];               // folded sort/search key
-    char authorKey[12];          // order-insensitive author identity
+    char authorKey[12];          // marker + 64-bit fingerprint of the normalized author identity
     u32 modificationTime;        // packed FAT date/time, or 0 if unavailable
 };
 
@@ -798,7 +798,7 @@ if (parsedSize != fileSize) {
 
 ## `reader_settings.bin`
 
-### Version 17
+### Version 18
 
 Each EPUB cache directory may contain `reader_settings.bin`. Missing files mean
 the book uses global Reader settings and the default auto-page-turn interval.
@@ -823,6 +823,9 @@ Version 11 appends the image-grayscale toggle after the mask and moves the SD-fo
 mask bit from 18 to 19. Older records retain their existing overrides and inherit
 the global image-grayscale setting. This drawing-only setting does not invalidate
 EPUB layout or image caches.
+Version 18 appends `u8 autoFitLineSpacing` (override bit 25). It is written only
+for a book with its own Auto-fit Line Spacing choice; other books are still
+saved as version 16 or 17, which older firmware reads.
 Version 17 appends `u8 wordHoldAction` when the book overrides the global
 Long-press Text setting. Books that use the global setting are still saved as
 version 16. Versions 1–16 inherit the global action. This setting does not
@@ -867,7 +870,7 @@ struct ReaderSettingsBin {
     u8 textAntiAliasing;
     u8 imageRendering; // 0 = display, 1 = placeholder, 2 = hide
     u8 extraParagraphSpacing;
-    u8 forceParagraphIndents;
+    u8 paragraphIndentation; // 0 book, 1 automatic (these two were forceParagraphIndents), 2-7 = 0-5 spaces
     u8 focusReadingEnabled;
     u8 guideReadingEnabled;
     u8 snapshotRenderMode;
@@ -882,7 +885,8 @@ struct ReaderSettingsBin {
     u8 textDarkness; // 0 Normal, 1 Dark, 2 Darker, 3 Bold, 4 Bolder; override bit 22
     u8 twoToneTextAA; // 0 off, 1 on; override bit 23
     u8 ruledLines; // Page Background: 0 Off, 1-3 lines, 4-6 grid, 7-9 dots (Light/Medium/Dark); bit 24
-    u8 wordHoldAction; // version 17 only: 0 Look Up, 1 Clip, 2 Ask
+    u8 wordHoldAction; // versions 17-18: 0 Look Up, 1 Clip, 2 Ask, 3 the global setting
+    u8 autoFitLineSpacing; // version 18 only: 0 off, 1 on; override bit 25
 };
 ```
 
@@ -1458,13 +1462,21 @@ pixel-cache names are ignored and can be regenerated without invalidating
 chapter layout or reading progress. Optimizer sidecars are only usable for Gray
 and at their exact dimensions; mismatches fall back to the source EPUB image.
 
+The picture zoom keeps the same format in `zoom1` ... `zoom4` (the whole picture at that
+step) and `zoomview<level>` (the visible part only) beside them. These files belong to the picture
+that is open and are removed when it closes, and again before the next one opens.
+
 ## `section.bin`
 
-### Version 163 (this fork)
+### Version 164 (this fork)
 
-Complete sections use `163` and suspended ones `0xB3`. The two numbers share one
+Complete sections use `164` and suspended ones `0xB4`. The two numbers share one
 byte, so neither may be a value the other has had: `161` was the suspended `0xA1`
-of version 160, and `162` is `0xA2`. Continue in step (`164` / `0xB4`).
+of version 160, and `162` is `0xA2`. Continue in step (`165` / `0xB5`).
+
+Version 164 has the layout of 163. Its anchor map names the page an anchor's own text
+is on (163 could name the page where a long paragraph ended, or the one before the text),
+and a contents entry that points into a paragraph no longer breaks the page after it.
 
 Version 163 lays out words of SD-card fonts with their positive kerning, and
 leaves drawn image descriptions (`alt`) out of the text positions: the page
@@ -2048,7 +2060,7 @@ struct SectionBin {
     s32 fontId;
     float lineCompression;
     bool extraParagraphSpacing;
-    bool forceParagraphIndents;
+    u8 paragraphIndentation; // as in reader_settings.bin
     u8 paragraphAlignment;
     u16 viewportWidth;
     u16 viewportHeight;

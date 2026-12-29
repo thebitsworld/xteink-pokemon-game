@@ -1022,7 +1022,6 @@ STR_NEARBY_TRANSFER_NAME_FAILED: "לא ניתן לבחור שם קובץ זמי�
 STR_NEARBY_TRANSFER_REPLACE_FAILED: "לא ניתן היה להחליף בבטחה את הקובץ הקיים"
 STR_NEARBY_TRANSFER_TIMEOUT: "המכשיר השני הפסיק להגיב"
 STR_SLEEP_SCREEN_WALLPAPER: "טפט"
-STR_FORCE_PARAGRAPH_INDENTS: "לכפות סימני פסקה"
 STR_DISABLE_TOUCHSCREEN: "השבת את מסך המגע"
 STR_TAPS_AND_GESTURES: "הקשות ומחוות"
 STR_TWO_FINGER_SWIPE: "החלקה בשתי אצבעות"

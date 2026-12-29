@@ -21,6 +21,7 @@
 
 #include "BookKey.h"
 #include "Epub/parsers/EncryptionManifestProbe.h"
+#include "OpenProtectedBook.h"
 
 namespace freeink {
 namespace content {
@@ -88,14 +89,17 @@ class ProtectedBookDecryptor : public ContentDecryptor {
 }  // namespace
 
 std::unique_ptr<ContentDecryptor> openProtectedBook(const std::string& epubPath, std::string& err) {
+  ZipFile zip(epubPath);
+  return openProtectedBook(epubPath, err, zip);
+}
+
+std::unique_ptr<ContentDecryptor> openProtectedBook(const std::string& epubPath, std::string& err, ZipFile& zip) {
   err.clear();
   // Heap at open for crash reports: free vs largest block tells fragmentation
   // (largest collapses) from a leak.
   LOG_INF("CPRO", "open: free=%u max_block=%u", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
 
-  // The reader's ZIP lookup scans without retaining a directory index.
-  size_t manifestSize = 0;
-  if (!ZipFile(epubPath).getInflatedFileSize("META-INF/encryption.xml", &manifestSize)) return nullptr;
+  if (!zip.scanListsEntry("META-INF/encryption.xml")) return nullptr;
   {
     EncryptionManifestProbe manifest;
     if (!manifest.setup() || !ZipFile(epubPath).readFileToStream("META-INF/encryption.xml", manifest, 512) ||

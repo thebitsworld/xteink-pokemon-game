@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-29, v2.20.0 released)
+## Where things stand (2026-12-29, v2.21.0 released)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -13,8 +13,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   working on it again.
 - **v2.20.0 (2026-12-29):** everything on main up to then: batches 1-5, PLAN 212 and the fixes 223-227 (code of 6ff900f55, tried in part on
   the X3, X4 Pro and Plus; an X4 Classic never). "Unreleased" in the notes below means released with it.
-- **Batches 6-8 (PLAN 229-242, 2026-12-29):** three teams on `fix/library-ble-memory`, `fix/reader-positions`, `perf/settings-in-flash` (worktrees
-  library, reader, sync); merged only after the owner approves.
+- **v2.21.0 (2026-12-29):** v2.20.0 plus batches 6-8 (PLAN 229-242); released on host and simulator tests, on no real reader yet. The X3
+  card holds a test image of the same code (6d74eb971). Settings rows are a table in `src/SettingsList.cpp` (no capacity to raise). `[smaller_code]` in platformio.ini holds
+  `-fno-ipa-sra` (`PLATFORMIO_BUILD_FLAGS=-fipa-sra` compares without it). A user of `ScalableFontAccess` must not release a borrowed
+  RenderLock inside its scope. Bisecting: 831e4fc8f alone fails `SectionPersistenceTest`, 1932e749c to d91d8756f `ReaderCopyRegression`.
 - **v2.19.2 (2026-12-28):** 2.19.1 plus the Settings memory fix only (PLAN 221), tagged on `hotfix/2.19.2`, not on main;
   the branch is merged in main. On no unit yet. 2.19.1 or older in the sync notes means 2.19.2 too.
 - **On main since v2.19.1 (2026-12-28, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
@@ -58,7 +60,6 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     `SettingsActivity::settingRowsCategory`, the smoke test compares every page), works on the X3; PLAN 226, clock sync asks
     three servers. The X4 Pro runs 6ff900f55 + `CROSSINK_SERIAL_INPUT`, the Plus still 395d68706. The hotspot "VuTQ" loses the
     Internet for spells: do not judge network code by it.
-  - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
     nor that worktree. The other worktrees' branches are merged.
   - Tools: `scripts/dev/linux_check_all.sh` (host tests, simulators, smoke routes), `linux_build_units.sh [plus] [x3] [x4pro]

@@ -1,0 +1,3 @@
+add_executable(PressTimingTest PressTimingTest.cpp)
+target_link_libraries(PressTimingTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(PressTimingTest)

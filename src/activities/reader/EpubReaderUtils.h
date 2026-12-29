@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Arduino.h>
 #include <Epub.h>
 #include <HalStorage.h>
 #include <Logging.h>
@@ -24,17 +25,29 @@ struct Progress {
   bool offsetCountsImageText = false;  // see progress_record::Fields
 };
 
-inline progress_record::Slot readProgressSlot(const char* moduleName, const std::string& path) {
+// `unreadable` tells a file that is there but gives no position from a missing (or empty) one. Read twice: a card read
+// can fail once in passing.
+inline progress_record::Slot readProgressSlot(const char* moduleName, const std::string& path,
+                                              bool* unreadable = nullptr) {
+  if (unreadable) *unreadable = false;
   if (!Storage.exists(path.c_str())) return {};
-  FsFile file;
-  if (!Storage.openFileForRead(moduleName, path, file)) return {};
-  uint8_t data[progress_record::RECORD_BYTES] = {};
-  const size_t size = file.fileSize();
-  const size_t wanted = std::min(size, sizeof(data));
-  const int n = file.read(data, wanted);
-  file.close();
-  if (n < 0 || static_cast<size_t>(n) != wanted) return {};
-  return progress_record::decode(data, size);
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    if (attempt > 0) delay(10);
+    FsFile file;
+    if (!Storage.openFileForRead(moduleName, path, file)) continue;
+    uint8_t data[progress_record::RECORD_BYTES] = {};
+    const size_t size = file.fileSize();
+    const size_t wanted = std::min(size, sizeof(data));
+    const int n = file.read(data, wanted);
+    file.close();
+    if (size == 0) return {};
+    if (n < 0 || static_cast<size_t>(n) != wanted) continue;
+    const auto slot = progress_record::decode(data, size);
+    if (slot.kind != progress_record::SlotKind::Invalid) return slot;
+  }
+  LOG_ERR(moduleName, "Unreadable progress record: %s", path.c_str());
+  if (unreadable) *unreadable = true;
+  return {};
 }
 
 inline bool copyProgress(const progress_record::Slot& slot, Progress& progress) {
@@ -52,12 +65,23 @@ inline bool readProgressFile(const char* moduleName, const std::string& path, Pr
   return copyProgress(readProgressSlot(moduleName, path), progress);
 }
 
-inline bool loadProgressPath(const std::string& path, Progress& progress, const char* moduleName = "ERS") {
-  const auto primary = readProgressSlot(moduleName, path);
-  const auto backup = readProgressSlot(moduleName, path + ".bak");
+enum class ProgressRead : uint8_t { Loaded, Missing, Unreadable };
+
+inline ProgressRead readProgressPath(const std::string& path, Progress& progress, const char* moduleName = "ERS") {
+  bool primaryUnreadable = false;
+  bool backupUnreadable = false;
+  const auto primary = readProgressSlot(moduleName, path, &primaryUnreadable);
+  const auto backup = readProgressSlot(moduleName, path + ".bak", &backupUnreadable);
   const auto newest = progress_record::newest(primary, backup);
-  return newest != progress_record::NONE &&
-         copyProgress(newest == progress_record::PRIMARY ? primary : backup, progress);
+  if (newest != progress_record::NONE &&
+      copyProgress(newest == progress_record::PRIMARY ? primary : backup, progress)) {
+    return ProgressRead::Loaded;
+  }
+  return primaryUnreadable || backupUnreadable ? ProgressRead::Unreadable : ProgressRead::Missing;
+}
+
+inline bool loadProgressPath(const std::string& path, Progress& progress, const char* moduleName = "ERS") {
+  return readProgressPath(path, progress, moduleName) == ProgressRead::Loaded;
 }
 
 inline bool loadProgress(const Epub& epub, Progress& progress, const char* moduleName = "ERS") {
@@ -71,7 +95,8 @@ inline bool saveProgressFields(const std::string& bookPath, const std::string& c
   const std::string path = cachePath + "/progress.bin";
   const std::string backupPath = path + ".bak";
   const auto primary = readProgressSlot("ERS", path);
-  const auto backup = readProgressSlot("ERS", backupPath);
+  bool backupUnreadable = false;
+  const auto backup = readProgressSlot("ERS", backupPath, &backupUnreadable);
   const auto newest = progress_record::newest(primary, backup);
   if (newest != progress_record::NONE &&
       progress_record::sameFields(newest == progress_record::PRIMARY ? primary.fields : backup.fields, fields))
@@ -80,6 +105,11 @@ inline bool saveProgressFields(const std::string& bookPath, const std::string& c
   progress_record::encode(fields, progress_record::nextProgressSeq(primary, backup, fields), record);
   const auto& target = progress_record::target(primary, backup) == progress_record::PRIMARY ? path : backupPath;
   if (!writeFileInPlace("ERS", target.c_str(), record, sizeof(record))) return false;
+  // Neither slot told its sequence number: should the other one read well again later, it must not beat this save.
+  if (newest == progress_record::NONE && backupUnreadable &&
+      !writeFileInPlace("ERS", backupPath.c_str(), record, sizeof(record))) {
+    LOG_ERR("ERS", "Could not replace unreadable %s", backupPath.c_str());
+  }
   ProgressBookIterator::rememberPath(bookPath, cachePath);
   return true;
 }
