@@ -76,9 +76,12 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      mở lại 5 lần, xen kẽ vào Wi-Fi, Thư viện, tắt mở máy. Đạt: không dàn lại lần nào. Thử với "Toàn bộ phần", rồi với
      "Tăng dần": mở chương dài, để yên trang 1 phút, đóng mở lại; trong lúc máy dàn nốt, bấm lật trang không bị chậm.
      Lặp lại trên X4 Pro; X3 chỉ phần "Tăng dần", xem pin và chương rất dài.
+     **Plus, 2026-12-29:** "Toàn bộ phần": lần mở đầu dàn ~10 giây, ba lần sau không dàn lại (chưa thử qua Wi-Fi, "Tăng dần").
   2. **214, vẽ sẵn trang sau, bản kiểm tra**, X4 Pro rồi Plus: bản build `-DCROSSINK_PAGE_AHEAD_CHECK=1`, đọc 10 phút với
      font có sẵn, font thẻ, font TTF, sáng và Dark Mode, lưu log serial. Đạt: không có dòng `DIFFERS`, số `served` tăng.
      Cách đọc log: docs/development/reader-speed-ideas.md. Làm trước khi phát hành.
+     **Plus, 2026-12-29 (06b0604d0):** 25 trang, một font, nền sáng: 75 mặt giống, 0 khác. Còn: 10 phút, các font khác, Dark Mode,
+     X4 Pro.
   3. **214 / 168**, X4 Pro và Plus, bản thường: sách có chương rất dài mở lần đầu phải nhanh, thoát sau 10 giây rồi mở lại
      đúng chỗ; đọc 20 trang có viền xám chữ, lật nhanh, lật lùi: không sai trang, không mất viền xám, không thêm bóng mờ.
      Dừng 2 giây ở một trang rồi đổi Dark Mode, cỡ chữ, hướng, thêm dấu trang, tô sang trang sau; lật sau mỗi lần: trang
@@ -140,9 +143,19 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   3. Đang dàn thì rút dây. Đạt: dòng `unplugged`, máy ngủ, thức bình thường, sáng hôm sau pin không tụt lạ.
   4. Để qua đêm với cục sạc. Đạt: dòng `done`; máy ngủ hẳn; Thư viện không quét lại sau khi thức.
   5. Sách có cài đặt riêng và font thẻ: sau đó cài đặt chung và font chung không đổi.
+  - **Plus, 2026-12-29 (7b544fece):** bước 1 và 2 đạt, cắm vào laptop: 597 giây, 49 chương mới, 22.824 trang (~9-15 giây mỗi
+    chương hơn 300 trang), dừng 113 ms, thức về Hôm nay, mở sách ngay; pin 61% lên 64%. Còn: độ nóng, bước 3-5, X3, X4 Pro.
+
+- 223, Plus, nhánh `fix/progress-page-off-by-one`: đã thử trên máy 2026-12-29, đạt. X3 / X4 Pro: chưa.
 
 ## A. Lỗi đang mở
 
+223. **(máy)** **Mở lại sách lệch một trang** (thấy trên Plus 2026-12-29; có từ v2.0.0): lật tới rồi lật về đúng trang đã lưu,
+     thoát: trang kề bên bị lưu. `savePlaceAndPrepareNext` so với trang đã lưu nên không báo trang này cho
+     `ReaderProgressSaveDebouncer`; nay hỏi `settledAt`. TXT / XTC không bị. Nhánh `fix/progress-page-off-by-one`, chờ gộp; 3.251 test và 16 đường giả lập ở 06b0604d0.
+224. **Có người báo tải gói ngôn ngữ lỗi trên 2.19.2, "Downloads unavailable"** (chủ chuyển lại 2026-12-29, chưa rõ máy).
+     Gói trên GitHub tải được, đúng mã. Trong bản này không đường nào mở màn hình có câu đó (tải lỗi thì ghi "Could not
+     download the language pack"). Chờ chủ thử trên X3 (xem `/.crosspoint/language-bundle-log.txt`) và ảnh của người báo.
 216. **(máy)** **Mỗi lần mở sách lại dàn trang lại** (chủ báo 2026-12-26, Plus, "Toàn bộ phần", font trên thẻ). Hai
      nguyên nhân, tái hiện trên giả lập; sửa cả hai trong đợt 3 (chủ duyệt, 2026-12-27):
      - Font `.cpfont`: tối đa hai cỡ chữ phụ (tiêu đề) chỉ được nạp khi RAM trong còn 96 KB + cỡ đó; cỡ nào nạp được lại
