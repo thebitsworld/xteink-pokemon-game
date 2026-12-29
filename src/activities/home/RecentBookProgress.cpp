@@ -21,6 +21,7 @@
 #include "RecentBooksStore.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "util/FileContentEquals.h"
+#include "util/PercentText.h"
 
 namespace {
 constexpr uint32_t EPUB_PERCENT_CACHE_MAGIC = 0x45505250;  // "EPRP"
@@ -340,6 +341,6 @@ std::string RecentBookProgress::formatPercent(const float progress) {
     return "";
   }
   char buffer[8];
-  snprintf(buffer, sizeof(buffer), "%.0f%%", clampProgressPercent(progress));
+  formatPercentText(buffer, sizeof(buffer), clampProgressPercent(progress), 0);
   return buffer;
 }

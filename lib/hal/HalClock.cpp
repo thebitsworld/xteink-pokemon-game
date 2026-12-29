@@ -59,6 +59,9 @@ void adjustDateByDays(uint16_t& year, uint8_t& month, uint8_t& day, const int da
 }  // namespace
 
 void HalClock::begin() {
+  // The first clock read allocates ESP-IDF's time locks for good. Here, before the heap fills up, and not in the middle
+  // of the memory a book needs (CrossPoint #4954).
+  (void)time(nullptr);
   _available = _sdkRtc.begin();
   LOG_INF("CLK", _available ? "SDK RTC found" : "RTC not found");
 }
