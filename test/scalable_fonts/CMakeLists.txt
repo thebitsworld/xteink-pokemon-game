@@ -96,3 +96,21 @@ if(SANITIZE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   target_link_options(font_byte_digest_test PRIVATE -fsanitize=address,undefined)
 endif()
 add_test(NAME font_byte_digest COMMAND font_byte_digest_test)
+
+# The same adapter with a real lock underneath, used from several threads.
+find_package(Threads REQUIRED)
+add_executable(scalable_font_lock_test ScalableFontLockTest.cpp ../../lib/ScalableFont/HalScalableFont.cpp ${SOURCES})
+set_property(TARGET scalable_font_lock_test PROPERTY CXX_STANDARD 20)
+target_compile_options(scalable_font_lock_test PRIVATE -UNDEBUG)
+target_include_directories(scalable_font_lock_test BEFORE PRIVATE lock_stubs)
+target_include_directories(scalable_font_lock_test PRIVATE
+  $<TARGET_PROPERTY:scalable_font_adapter_test,INCLUDE_DIRECTORIES>)
+target_compile_definitions(scalable_font_lock_test PRIVATE
+  $<TARGET_PROPERTY:scalable_font_adapter_test,COMPILE_DEFINITIONS>)
+target_link_libraries(scalable_font_lock_test PRIVATE Threads::Threads)
+if(SANITIZE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  target_compile_options(scalable_font_lock_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(scalable_font_lock_test PRIVATE -fsanitize=address,undefined)
+endif()
+add_test(NAME scalable_font_lock COMMAND scalable_font_lock_test
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../lib/EpdFont/scalableFonts/lexenddeca_regular.ttf)

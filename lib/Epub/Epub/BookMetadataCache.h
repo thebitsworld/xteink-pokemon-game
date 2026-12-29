@@ -4,6 +4,7 @@
 #include <ArenaVector.h>
 #include <BufferedFile.h>
 #include <HalStorage.h>
+#include <ZipDirectoryCache.h>
 
 #include <algorithm>
 #include <memory>
@@ -130,7 +131,8 @@ class BookMetadataCache {
   bool cleanupTmpFiles() const;
 
   // Post-processing to update mappings and sizes
-  bool buildBookBin(const std::string& epubPath, const BookMetadata& metadata);
+  // `directory`: the ZIP directory the caller holds in RAM for this book, or none.
+  bool buildBookBin(const std::string& epubPath, const BookMetadata& metadata, ZipDirectoryCache* directory = nullptr);
 
   // Cheap check (no parsing) for whether a metadata cache exists at cachePath.
   // Lets callers predict a fast cached open without doing the full load().

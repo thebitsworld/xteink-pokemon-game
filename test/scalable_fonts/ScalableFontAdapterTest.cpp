@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -72,6 +74,7 @@ int main(int argc, char** argv) {
     std::ifstream file(std::string(argv[1]) + "/" + names[i] + ".ttf", std::ios::binary);
     bytes[i] = {std::istreambuf_iterator<char>(file), {}};
     assert(builtin[i].openMemory(bytes[i].data(), bytes[i].size()));
+    if (i % 4) builtin[i].setEmphasized();
     assert(builtin[i].probeGlyph('T', 12));
   }
   // These real regular/bold glyphs collide in the old direct-mapped cache:
@@ -99,6 +102,103 @@ int main(int argc, char** argv) {
     const auto warmUs =
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - warmStart).count();
     std::printf("TTF collision regression: 60 warm bitmap lookups, 0 replacements, %lld us\n", (long long)warmUs);
+  }
+  // English prose with bold and italic words uses about 220 glyphs. They fit in 512
+  // slots, so drawing them again must not rasterize more than a stray few again.
+  {
+    struct Drawn {
+      const EpdFontData* data;
+      EpdGlyph glyph;
+      const uint8_t* pixels;
+    };
+    std::vector<Drawn> page;
+    for (size_t face = 0; face < 3; ++face) {
+      const auto* data = builtin[face].atSize(14)->data;
+      for (uint32_t cp = 33; cp < 127; ++cp) {
+        if (!std::isalnum(int(cp)) && !std::strchr(".,;:!?-()'\"", int(cp))) continue;
+        const EpdGlyph glyph = *data->dynamicGlyphHandler(data->glyphMissCtx, cp);
+        const auto* pixels = data->bitmapHandler(data->glyphMissCtx, &glyph);
+        assert(pixels);
+        page.push_back({data, glyph, pixels});
+      }
+    }
+    // A glyph that lost its slot is rasterized again at a new address.
+    const auto rasterizedAgain = std::count_if(page.begin(), page.end(), [](const Drawn& drawn) {
+      return drawn.data->bitmapHandler(drawn.data->glyphMissCtx, &drawn.glyph) != drawn.pixels;
+    });
+    std::printf("Three styles, one size: %zu glyphs, %td rasterized again\n", page.size(), rasterizedAgain);
+    assert(size_t(rasterizedAgain) * 50 < page.size());
+  }
+  // Regular text comes first. Bold and italic glyphs alone overfill the 512 slots
+  // here, before and after the regular ones, yet no regular glyph loses its slot.
+  {
+    const auto draw = [&](const size_t face, const uint32_t cp) -> const uint8_t* {
+      const auto* data = builtin[face].atSize(16)->data;
+      const EpdGlyph glyph = *data->dynamicGlyphHandler(data->glyphMissCtx, cp);
+      return glyph.width && glyph.height ? data->bitmapHandler(data->glyphMissCtx, &glyph) : nullptr;
+    };
+    const auto drawEmphasized = [&] {
+      size_t drawn = 0;
+      for (size_t face = 1; face < 4; ++face)
+        for (uint32_t cp = 33; cp < 0x180; ++cp)
+          if (builtin[face].hasCodepoint(cp) && draw(face, cp)) ++drawn;
+      return drawn;
+    };
+    const auto emphasized = drawEmphasized();
+    assert(emphasized > 512);
+    std::vector<const uint8_t*> regular;
+    for (uint32_t cp = 33; cp < 127; ++cp) regular.push_back(draw(0, cp));
+    drawEmphasized();
+    size_t lost = 0;
+    for (uint32_t cp = 33; cp < 127; ++cp) lost += draw(0, cp) != regular[cp - 33];
+    std::printf("Regular text first: %zu regular glyphs beside %zu bold and italic, %zu lost\n", regular.size(),
+                emphasized, lost);
+    assert(lost == 0);
+  }
+  // Measure every pair a page of prose can use, erase the font's kerning table, then
+  // ask again. Remembered pairs keep their spacing; forgotten ones must search the
+  // erased table and return 0.
+  {
+    std::vector<uint8_t> font = bytes[0];
+    HalScalableFont face;
+    assert(face.openMemory(font.data(), font.size()));
+    const auto* data = face.atSize(14)->data;
+    struct Pair {
+      uint32_t left, right;
+      int8_t value;
+    };
+    std::vector<Pair> pairs;
+    for (uint32_t left = 'A'; left <= 'z'; ++left) {
+      if (left > 'Z' && left < 'a') continue;
+      for (uint32_t right = 'a'; right <= 'z'; ++right)
+        pairs.push_back({left, right, data->kerningHandler(data->glyphMissCtx, left, right)});
+    }
+    const size_t tables = (size_t(font[4]) << 8) | font[5];
+    bool erased = false;
+    for (size_t i = 0; i < tables; ++i) {
+      const uint8_t* record = font.data() + 12 + i * 16;
+      if (std::memcmp(record, "GPOS", 4) != 0) continue;
+      const auto field = [&](size_t at) {
+        return size_t(record[at]) << 24 | size_t(record[at + 1]) << 16 | size_t(record[at + 2]) << 8 | record[at + 3];
+      };
+      std::fill_n(font.begin() + field(8), field(12), uint8_t(0));
+      erased = true;
+    }
+    assert(erased);
+    size_t kerned = 0;
+    size_t forgotten = 0;
+    // Later lookups must not refill the cache with erased spacing before it is checked.
+    HalScalableFont::IdlePrewarmScope keepCache;
+    for (const auto& pair : pairs) {
+      if (!pair.value) continue;
+      ++kerned;
+      const auto again = data->kerningHandler(data->glyphMissCtx, pair.left, pair.right);
+      assert(again == pair.value || again == 0);
+      if (again != pair.value) ++forgotten;
+    }
+    std::printf("Letter pairs: %zu measured, %zu with kerning, %zu forgotten\n", pairs.size(), kerned, forgotten);
+    assert(kerned > 100);
+    assert(forgotten * 10 < kerned);
   }
   // Speculative lookahead must leave a foreground glyph resident even when
   // later pages collide with its slot or fill the shared pixel arena.

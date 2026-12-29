@@ -38,6 +38,7 @@
 #include "Epub/parsers/ContentOpfParser.h"
 #include "Epub/parsers/TocNavParser.h"
 #include "Epub/parsers/TocNcxParser.h"
+#include "OpenProtectedBook.h"
 
 namespace {
 constexpr int kDefaultThumbHeight = 180;
@@ -957,8 +958,16 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
   return parsedAllCss ? CssParseStatus::Complete : CssParseStatus::Partial;
 }
 
-bool Epub::openProtection() const {
-  decryptor = freeink::content::openProtectedBook(filepath, protectionError);
+bool Epub::openProtection(const bool loading) const {
+  // While the book loads, the look for an encryption manifest shares the open file, and the directory it reads
+  // answers the lookups that follow.
+  if (loading) {
+    decryptor = withZip([this](ZipFile& zip) {
+      return freeink::content::openProtectedBook(filepath, protectionError, zip);
+    });
+  } else {
+    decryptor = freeink::content::openProtectedBook(filepath, protectionError);
+  }
   if (!protectionError.empty()) LOG_ERR("EBP", "Protected book: %s", protectionError.c_str());
   return protectionError.empty();
 }
@@ -970,7 +979,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
   zipDirectoryCache.clear();
   lastLoadFailure = OpenFailure::InvalidOrUnreadable;
   // Enforce access before loading any previously rendered cache.
-  if (!openProtection()) {
+  if (!openProtection(true)) {
     lastLoadFailure = protectionError == "access expired"         ? OpenFailure::LoanExpired
                       : protectionError == "loan date unverified" ? OpenFailure::LoanClockUnavailable
                       : protectionError == "out of memory"        ? OpenFailure::OutOfMemory
@@ -1147,7 +1156,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
   }
 
   // Build final book.bin
-  if (!bookMetadataCache->buildBookBin(filepath, bookMetadata)) {
+  if (!bookMetadataCache->buildBookBin(filepath, bookMetadata, &zipDirectoryCache)) {
     LOG_ERR("EBP", "Could not update mappings and sizes");
     if (bookMetadataCache->failedForLowMemory()) {
       lastLoadFailure = OpenFailure::OutOfMemory;

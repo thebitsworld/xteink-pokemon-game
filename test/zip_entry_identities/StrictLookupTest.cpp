@@ -20,11 +20,14 @@ struct CentralDirEntry {
   uint32_t compressedSize;
   uint32_t uncompressedSize;
 };
+struct ZipDirectoryCache {};
+using HalFile = std::vector<Item>;
 struct CentralDirCursor {
   const std::vector<Item>& items;
   uint32_t start;
   uint32_t count = 0;
-  CentralDirCursor(const std::vector<Item>& items, uint32_t start) : items(items), start(start) {}
+  CentralDirCursor(const std::vector<Item>& items, uint32_t start, const ZipDirectoryCache*)
+      : items(items), start(start) {}
   bool valid() const { return true; }
   uint32_t position() const { return start + count; }
   bool next(CentralDirEntry& entry, char* name) {
@@ -60,6 +63,8 @@ struct ZipFile {
       : file(std::move(items)),
         zipDetails{static_cast<uint32_t>(file.size()), 100, static_cast<uint32_t>(file.size()), 100 + file.size()} {}
   bool loadZipDetails() { return true; }
+  HalFile* directoryFile() { return &file; }
+  const ZipDirectoryCache* scannableDirectory() { return nullptr; }
   static uint64_t fnvHash64(const char*, size_t) { return 0; }  // every name collides deliberately
   int fillEntryIdentities(const EntryTarget*, size_t, EntryIdentity*, size_t, size_t exactScanEntryLimit = 0);
 };
