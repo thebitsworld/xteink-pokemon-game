@@ -14,6 +14,9 @@ with tempfile.TemporaryDirectory(prefix='crossink-metadata-build-io-') as tmp:
     build = Path(tmp)
     accessors = source.index('void BookMetadataCache::cacheSpineCumulativeSizes()')
     (build / 'CheckedMetadataReads.inc').write_text(source[start:end] + source[accessors:])
+    # BufferedFile.h comes in whole; the test's own file and allocator stand in for these two.
+    for name in ('HalStorage.h', 'Memory.h'):
+        (build / name).touch()
     executable = build / 'test'
     compiler = shlex.split(os.environ.get('CXX', 'c++'))
     sanitizers = ['-fsanitize=address,undefined'] if os.environ.get('CROSSINK_TEST_SANITIZERS') == '1' else []

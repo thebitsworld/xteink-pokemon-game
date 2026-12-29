@@ -11,6 +11,7 @@
 #include "ButtonHintLayout.h"
 #include "components/OptionLabels.h"
 #include "fontIds.h"
+#include "util/ChapterMarks.h"
 #include "util/ReaderStatusBarConfig.h"
 
 class GfxRenderer;
@@ -55,6 +56,7 @@ struct ReaderStatusBarContent {
   bool darkMode = false;
   int edgePadding = 0;
   int previewOriginY = -1;
+  const ChapterMarks* chapterMarks = nullptr;  // borrowed for the call; drawn where the bar asks for them
   // Optional borrowed bounds, used only during this draw call.
   const Rect* horizontalBounds = nullptr;
 };

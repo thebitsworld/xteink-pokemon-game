@@ -2803,6 +2803,36 @@ float Epub::calculateProgress(const int currentSpineIndex, const float currentSp
   return clampUnit((completedBeforeSpine + completedInSpine) / static_cast<float>(totalLocations));
 }
 
+bool Epub::visitChapterStarts(const ChapterStartVisitor visit, void* const context) const {
+  const size_t bookSize = getBookSize();
+  if (bookSize == 0) return false;
+  struct Walk {
+    const Epub& epub;
+    ChapterStartVisitor visit;
+    void* context;
+    float bookSize;
+    uint32_t sizeBefore;
+    int16_t tocIndex;
+  } walk{*this, visit, context, static_cast<float>(bookSize), 0, -1};
+  return bookMetadataCache->visitSpine(
+      [](void* user, const int spineIndex, const int16_t tocIndex, const uint32_t cumulativeSize) {
+        auto& w = *static_cast<Walk*>(user);
+        if (spineIndex > 0 && tocIndex != -1 && tocIndex != w.tocIndex) {
+          // The locations are in RAM; the sizes may not be, so they come from this pass.
+          const auto location = static_cast<size_t>(spineIndex);
+          const uint32_t startLocation = w.epub.xLocationsLoaded && location < w.epub.locationSpineCount
+                                             ? w.epub.locationSpine[location].startLocation
+                                             : 0;
+          w.visit(w.context, startLocation > 0 && w.epub.totalLocations > 0
+                                 ? static_cast<float>(startLocation - 1) / static_cast<float>(w.epub.totalLocations)
+                                 : static_cast<float>(w.sizeBefore) / w.bookSize);
+        }
+        w.tocIndex = tocIndex;
+        w.sizeBefore = cumulativeSize;
+      },
+      &walk);
+}
+
 bool Epub::resolveLocationPercentToSpineProgress(const float percent, int& spineIndex, float& spineProgress) const {
   if (!xLocationsLoaded || totalLocations == 0 || locationSpineCount == 0) {
     return false;

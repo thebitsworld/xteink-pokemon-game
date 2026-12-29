@@ -17,6 +17,7 @@ struct FakeFile {
   size_t cursor = 0;
   size_t failAt = std::numeric_limits<size_t>::max();
   size_t absoluteSeeks = 0;
+  size_t reads = 0;
   bool failSeek = false;
   bool active = true;
 
@@ -34,7 +35,9 @@ struct FakeFile {
     cursor += length;
     return true;
   }
+  size_t write(const uint8_t*, size_t) { return 0; }
   int read(void* destination, size_t length) {
+    ++reads;
     if (!active || cursor > bytes.size()) return -1;
     if (cursor == failAt) {
       const size_t shortLength = length == 0 ? 0 : length - 1;
@@ -96,17 +99,23 @@ class BookMetadataCache {
   void cacheSpineCumulativeSizes();
   SpineEntry getSpineEntry(int index);
   size_t getSpineCumulativeSize(int index);
+  using SpineVisitor = void (*)(void* context, int spineIndex, int16_t tocIndex, uint32_t cumulativeSize);
+  bool visitSpine(SpineVisitor visit, void* context);
   TocEntry getTocEntry(int index);
   bool readEntryBounds(bool spineEntry, int index, size_t& start, size_t& end, bool& ioFailure);
   void invalidateReadCache(bool discardCache);
 };
 
 constexpr uint16_t MAX_CACHED_CUMULATIVE_SIZES = 1024;
+constexpr size_t SPINE_WALK_BUFFER_SIZE = 2048;
 template <typename T>
 auto makeUniqueNoThrow(size_t count) {
   return std::make_unique<T>(count);
 }
 
+#define HalFile FakeFile
+#include "../../lib/Serialization/BufferedFile.h"
+#undef HalFile
 #include "CheckedMetadataReads.inc"
 
 struct BufferedLikeFile {
@@ -189,6 +198,35 @@ void checkCumulativeScan(const uint16_t count, const bool withToc) {
     file.failAt = std::numeric_limits<size_t>::max();
     assert(cache.getSpineCumulativeSize(count - 1) == 23u * count);
   }
+}
+
+// A book of 3,000 files is read in order, in a few buffered reads.
+void checkSpineWalk() {
+  constexpr uint16_t count = 3000;
+  BookMetadataCache cache;
+  cache.spineCount = count;
+  cache.tocCount = 0;
+  auto& file = cache.bookFile;
+  file.bytes.resize(cache.lutOffset + count * sizeof(uint32_t));
+  for (uint16_t i = 0; i < count; ++i) {
+    writeAt(file, cache.lutOffset + i * sizeof(uint32_t), file.bytes.size());
+    appendString(file, "OEBPS/chapter" + std::string(i % 40, 'x') + ".xhtml");
+    append(file, uint32_t{23} * (i + 1));
+    append(file, static_cast<int16_t>(i / 2));
+  }
+  struct Seen {
+    int count = 0;
+    bool ordered = true;
+  } seen;
+  const auto visit = [](void* context, const int index, const int16_t toc, const uint32_t size) {
+    auto& s = *static_cast<Seen*>(context);
+    s.ordered = s.ordered && index == s.count && toc == index / 2 && size == 23u * (index + 1);
+    ++s.count;
+  };
+  assert(cache.visitSpine(visit, &seen) && seen.count == count && seen.ordered);
+  assert(file.reads <= file.bytes.size() / 1024);
+  file.bytes.pop_back();
+  assert(!cache.visitSpine(visit, &seen) && cache.loaded);
 }
 
 void checkInvalidCumulativeScan() {
@@ -282,6 +320,7 @@ int main() {
   auto validSpine = valid.getSpineEntry(0);
   assert(valid.loaded && validSpine.href == "chapter.xhtml" && validSpine.cumulativeSize == 4096);
   assert(valid.getSpineCumulativeSize(0) == 4096 && valid.loaded);
+  checkSpineWalk();
   auto validToc = valid.getTocEntry(0);
   assert(valid.loaded && validToc.title == "Chapter One" && validToc.spineIndex == 0);
   assert(Storage.removals == 0);

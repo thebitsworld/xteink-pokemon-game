@@ -31,6 +31,7 @@ enum BarItem {
   PERCENTAGE_FORMAT,
   PROGRESS_BAR,
   PROGRESS_BAR_THICKNESS,
+  CHAPTER_MARKS,
   HIDE_BAR,
   CENTER_ITEMS,
   SEPARATOR,
@@ -331,9 +332,11 @@ void StatusBarSettingsActivity::openOptionPicker() {
     return;
   }
   // Toggle rows flip in place, like the main Settings toggles.
-  if (!displayContext && (item == HIDE_BAR || item == CENTER_ITEMS)) {
+  if (!displayContext && (item == CHAPTER_MARKS || item == HIDE_BAR || item == CENTER_ITEMS)) {
     auto updated = config;
-    if (item == HIDE_BAR)
+    if (item == CHAPTER_MARKS)
+      updated.chapterMarks = !updated.chapterMarks;
+    else if (item == HIDE_BAR)
       updated.hidden = !updated.hidden;
     else
       updated.centered = !updated.centered;
@@ -512,6 +515,10 @@ void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
       } else if (item == PROGRESS_BAR) {
         row.label = tr(STR_PROGRESS_BAR);
         row.value = progressModeLabel(config.progressBar);
+      } else if (item == CHAPTER_MARKS) {
+        row.label = tr(STR_CHAPTER_MARKS);
+        row.toggle = true;
+        row.toggleChecked = config.chapterMarks;
       } else if (item == HIDE_BAR) {
         row.label = tr(STR_HIDE);
         row.toggle = true;
@@ -612,6 +619,9 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
     content.timeLeftChapter = "1h 20m";
     content.previewClock = "12:34";
     content.previewOriginY = previewOriginY;
+    ChapterMarks marks;
+    for (const float start : {0.12f, 0.26f, 0.41f, 0.55f, 0.64f, 0.83f}) marks.add(start);
+    content.chapterMarks = &marks;
     const auto displayConfig = SETTINGS.displayStatusBar.asReaderConfig();
     GUI.drawReaderStatusBar(renderer, position, content, displayContext ? &displayConfig : nullptr);
   }

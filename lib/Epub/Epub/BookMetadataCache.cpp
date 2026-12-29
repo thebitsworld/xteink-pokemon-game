@@ -30,6 +30,7 @@ constexpr size_t BUILD_IO_BUFFER_SIZE = 4096;
 // Cap the reader-session speedup at 4KB on constrained C3 devices. EPUBs with
 // larger spines keep using the existing on-disk lookup path.
 constexpr uint16_t MAX_CACHED_CUMULATIVE_SIZES = 1024;
+constexpr size_t SPINE_WALK_BUFFER_SIZE = 2048;
 
 // A small cold-build optimization, not a reader-session cache. Keep the
 // legacy cursor for tiny spines (the scan often completes sooner).
@@ -913,6 +914,27 @@ BookMetadataCache::SpineEntry BookMetadataCache::getSpineEntry(const int index) 
     return {};
   }
   return entry;
+}
+
+bool BookMetadataCache::visitSpine(const SpineVisitor visit, void* const context) {
+  if (!loaded || spineCount == 0) return false;
+  const size_t fileSize = bookFile.size();
+  uint32_t first = 0;
+  if (!bookFile.seek(lutOffset) || !readPodChecked(bookFile, first, fileSize) || !bookFile.seek(first)) return false;
+  serialization::BufferedFileReader reader(bookFile, SPINE_WALK_BUFFER_SIZE);
+  for (int i = 0; i < spineCount; ++i) {
+    uint32_t hrefLen = 0;
+    uint32_t cumulativeSize = 0;
+    int16_t tocIndex = -1;
+    if (reader.read(&hrefLen, sizeof(hrefLen)) != sizeof(hrefLen) || hrefLen > MAX_BUILD_ENTRY_STRING_BYTES ||
+        !reader.seek(reader.position() + hrefLen) ||
+        reader.read(&cumulativeSize, sizeof(cumulativeSize)) != sizeof(cumulativeSize) ||
+        reader.read(&tocIndex, sizeof(tocIndex)) != sizeof(tocIndex)) {
+      return false;
+    }
+    visit(context, i, tocIndex, cumulativeSize);
+  }
+  return true;
 }
 
 size_t BookMetadataCache::getSpineCumulativeSize(const int index) {

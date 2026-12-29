@@ -143,6 +143,9 @@ class BookMetadataCache {
   bool failedForLowMemory() const { return lowMemoryFailure; }
   SpineEntry getSpineEntry(int index);
   size_t getSpineCumulativeSize(int index);
+  // Every spine entry's size and TOC index in one buffered pass, without a seek or a string per entry.
+  using SpineVisitor = void (*)(void* context, int spineIndex, int16_t tocIndex, uint32_t cumulativeSize);
+  bool visitSpine(SpineVisitor visit, void* context);
   TocEntry getTocEntry(int index);
   int getSpineCount() const { return spineCount; }
   int getTocCount() const { return tocCount; }
