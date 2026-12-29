@@ -40,6 +40,9 @@
 
 ### Fixed
 
+- **X3 / X4: opening a Settings page while the Library is being scanned no longer restarts the reader** for want of memory.
+- **Clock sync asks all three time servers.** Only the first one was ever asked before the sync gave up; now each gets two
+  seconds before the next is asked too.
 - **The font list in the reader menu** marks the font in use as Selected; with a card font it marked the next row.
 - **A book reopens on the page you left** also when you turned one or more pages on and back again before leaving it;
   the page in between was saved instead (EPUB, every version since 2.0.0 at least).

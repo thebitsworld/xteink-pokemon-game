@@ -153,7 +153,8 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   - **X4 Pro, 2026-12-29:** bước 1 và 2 đạt: 587 giây, 228 chương của 3 sách, 11.166 trang, dừng 193 ms. Còn: độ nóng, bước 4-5, X3.
 
 - 223, Plus và X4 Pro: đã thử trên máy 2026-12-29, đạt. X3: chưa.
-- 66 E trên X4 Pro: chưa thử được 2026-12-29, chỗ này không có mạng Wi-Fi đã lưu trong máy.
+- 66 E, X4 Pro, 2026-12-29, Bluetooth tắt: đạt. Vòng đầu tốn 1,7 KB, 9 vòng sau mỗi vòng 0 đến 0,15 KB, không treo (gồm cảnh nối mạng thứ
+  nhất hỏng rồi sang mạng thứ hai, từng treo ở 2.10.0). Còn: làm lại với Bluetooth bật. Đồng bộ giờ thì hay hỏng: mục 226.
 
 ## A. Lỗi đang mở
 
@@ -163,9 +164,23 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 225. **Danh sách phông trong menu đọc đánh dấu "Đã chọn" lệch một dòng** khi dùng phông trên thẻ (thấy trên Plus 2026-12-29; chọn
      phông vẫn đúng). `currentFontSelectionIndex` tính hai phông có sẵn, danh sách chỉ hiện một. Nhánh
      `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
+226. **(máy)** **Đồng bộ giờ hay hỏng qua điểm phát của điện thoại** (2026-12-29). Nguyên nhân chính là điểm phát "VuTQ" mất Internet từng đợt
+     (Wi-Fi vẫn nối, không tra được tên máy chủ): X4 Pro và Plus cùng hỏi một lúc thì cùng hỏng; chủ nói điện thoại hay tự tắt Wi-Fi.
+     Firmware cũng yếu: trong 10 giây chỉ kịp hỏi một máy chủ. Đã sửa trên main: hỏi lần lượt ba máy chủ,
+     mỗi máy chủ 2 giây (`lib/TrustedTime/SntpQuery.h`), không tiết kiệm điện Wi-Fi lúc hỏi. Bốn lượt cùng lúc: X4 Pro bản mới
+     được 3, Plus bản cũ (395d68706) được 1. Khi không tra được tên, một lượt kéo tới 14 giây. Còn: thử qua mạng ổn định.
+227. **(máy)** **X3 treo khi vào một mục trong Cài đặt lúc Thư viện đang quét** (2026-12-29, bản 30ad46f6b; 2.19.2 cũng có): chép tạm
+     cả 165 dòng cài đặt = một khối liền 24 KB (mục 221 chỉ bỏ lần xin 45 KB). Đã sửa trên main:
+     mỗi trang chỉ tạo dòng thuộc nhóm của nó (nhiều nhất 45 dòng trên X3), menu điều khiển trong sách cũng vậy. Giả lập so 30
+     trang với cách cũ. **Đạt trên X3** (bản 6ff900f55, chủ báo 2026-12-29: vào Cài đặt không treo nữa; chưa xem nhật ký thẻ). Còn: trang cài đặt trên web
+     (`CrossPointWebServer::handleGetSettings` và lúc lưu) vẫn chép cả danh sách.
+228. **X3: quét Thư viện báo "prior index read failed"** (nhật ký thẻ 2026-12-29, ở cuốn 141 rồi 359; tệp `library.idx` giống hệt
+     bản sao lưu nên không hỏng), hai lần liền thì thôi quét. Cũng có hai lần khựng 15-17 giây khi đang quét. Chưa rõ nguyên nhân;
+     nhật ký ở `~/x3-card-backup/logs-20261229-1224`.
 224. **Có người báo tải gói ngôn ngữ lỗi trên 2.19.2, "Downloads unavailable"** (chủ chuyển lại 2026-12-29, chưa rõ máy).
      Gói trên GitHub tải được, đúng mã. Trong bản này không đường nào mở màn hình có câu đó (tải lỗi thì ghi "Could not
-     download the language pack"). Chờ chủ thử trên X3 (xem `/.crosspoint/language-bundle-log.txt`) và ảnh của người báo.
+     download the language pack"). **Chủ thử trên X3 chạy 2.19.2 ngày 2026-12-29: tải được** (nhật ký: tải và kiểm mã đều 0), không tái
+     hiện được. Chờ ảnh và loại máy của người báo.
 216. **(máy)** **Mỗi lần mở sách lại dàn trang lại** (chủ báo 2026-12-26, Plus, "Toàn bộ phần", font trên thẻ). Hai
      nguyên nhân, tái hiện trên giả lập; sửa cả hai trong đợt 3 (chủ duyệt, 2026-12-27):
      - Font `.cpfont`: tối đa hai cỡ chữ phụ (tiêu đề) chỉ được nạp khi RAM trong còn 96 KB + cỡ đó; cỡ nào nạp được lại

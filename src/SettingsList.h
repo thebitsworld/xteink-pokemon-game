@@ -709,11 +709,17 @@ void forEachBaseSetting(Visitor&& visitor) {
       &visitor);
 }
 
-std::vector<SettingInfo> getBaseSettingsList();
+// The rows getSettingsList() adds for a dictionary registry.
+inline constexpr size_t DICTIONARY_SETTINGS_COUNT = 3;
+
+// With a category, only its rows and those without one, counted first so that the vector never grows: every row at once
+// is one block of 24 KB, which the X3 / X4 do not have while the Library is scanned (PLAN 227).
+std::vector<SettingInfo> getBaseSettingsList(StrId category = StrId::STR_NONE_OPT);
 
 inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* registry = nullptr,
-                                                const DictionaryRegistry* dictRegistry = nullptr) {
-  std::vector<SettingInfo> v = getBaseSettingsList();
+                                                const DictionaryRegistry* dictRegistry = nullptr,
+                                                const StrId category = StrId::STR_NONE_OPT) {
+  std::vector<SettingInfo> v = getBaseSettingsList(category);
   // Availability controls the UI, never whether preferences survive a save.
   if (!QuickActions::supportsTiltPageTurn()) {
     v.erase(std::remove_if(v.begin(), v.end(), isTiltPageTurnSetting), v.end());
@@ -861,7 +867,7 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
       *fontSizeIt = buildFontSizeSetting(registry);
     }
   }
-  if (dictRegistry) {
+  if (dictRegistry && (category == StrId::STR_NONE_OPT || category == StrId::STR_CAT_READER)) {
     if (dictRegistry->count() > 0) {
       auto fontSizeIt =
           std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_FONT_SIZE; });

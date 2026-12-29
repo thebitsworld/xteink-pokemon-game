@@ -4407,7 +4407,77 @@ class SimulatorSmokeTest {
     LOG_INF("SMOKE", "Simulator smoke test passed: tilt settings order, device toggle, disk and JSON persistence");
   }
 
+  // Settings builds a page from the rows of one category only: the page must come out as from every row.
+  static void verifySettingsPagesFromTheirCategory() {
+    using Builder = std::vector<SettingInfo> (*)(const std::vector<SettingInfo>&);
+    struct Page {
+      const char* name;
+      int category;
+      SettingAction submenu;
+      Builder build;
+    };
+    constexpr auto none = SettingAction::None;
+    const Page pages[] = {
+        {"display", SettingsActivity::CATEGORY_DISPLAY, none, buildGroupedDisplaySettingsList},
+        {"sleep screen", SettingsActivity::CATEGORY_DISPLAY, none, buildDisplaySleepSettingsList},
+        {"frontlight", SettingsActivity::CATEGORY_DISPLAY, none, buildDisplayFrontlightSettingsList},
+        {"carousel", SettingsActivity::CATEGORY_DISPLAY, none, buildDisplayCarouselSettingsList},
+        {"tab bar", SettingsActivity::CATEGORY_DISPLAY, none,
+         [](const std::vector<SettingInfo>& all) { return buildDisplayTabBarSettingsList(all, true); }},
+        {"reader", SettingsActivity::CATEGORY_READER, none, buildReaderSettingsParentList},
+        {"reader fonts", SettingsActivity::CATEGORY_READER, none, buildReaderFontSettingsList},
+        {"page layout", SettingsActivity::CATEGORY_READER, none, buildReaderPageLayoutSettingsList},
+        {"screen margin", SettingsActivity::CATEGORY_READER, none, buildReaderScreenMarginSettingsList},
+        {"controls", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsSettingsParentList},
+        {"power button", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsPowerSettingsList},
+        {"home button", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsHomeButtonSettingsList},
+        {"front buttons", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsFrontButtonSettingsList},
+        {"side buttons", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsSideButtonSettingsList},
+        {"taps", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsTapsGesturesSettingsList},
+        {"two-finger swipe", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsTwoFingerSwipeSettingsList},
+        {"edge gestures", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsEdgeGestureSettingsList},
+        {"tilt", SettingsActivity::CATEGORY_CONTROLS, none, buildControlsTiltSettingsList},
+        {"connections", SettingsActivity::CATEGORY_CONNECTIONS, none, buildConnectionsSettingsList},
+        {"apps", SettingsActivity::CATEGORY_APPS, none, buildAppsSettingsList},
+#if CROSSINK_DESK
+        {"desk", SettingsActivity::CATEGORY_APPS, SettingAction::SystemDesk, buildSystemDeskSettingsList},
+#endif
+        {"system", SettingsActivity::CATEGORY_SYSTEM, none, buildSystemSettingsParentList},
+        {"device", SettingsActivity::CATEGORY_SYSTEM, none, buildSystemDeviceSettingsList},
+        {"date and time", SettingsActivity::CATEGORY_SYSTEM, none, buildSystemDateTimeSettingsList},
+        {"power", SettingsActivity::CATEGORY_SYSTEM, none, buildSystemPowerSettingsList},
+        {"updates", SettingsActivity::CATEGORY_SYSTEM, none, buildSystemUpdatesSettingsList},
+        {"files", SettingsActivity::CATEGORY_SYSTEM, none, buildSystemFilesCacheSettingsList},
+        {"file browser", SettingsActivity::CATEGORY_SYSTEM, none, buildFileBrowserSettingsList},
+        {"reading stats", SettingsActivity::CATEGORY_SYSTEM, none, buildSystemReadingStatsSettingsList},
+        {"global stats", SettingsActivity::CATEGORY_SYSTEM, none, buildSystemGlobalStatsSettingsList},
+    };
+    DictionaryRegistry dictionaries;
+    const auto every = getSettingsList(nullptr, &dictionaries);
+    size_t mostRows = 0;
+    for (const Page& page : pages) {
+      const auto rows =
+          getSettingsList(nullptr, &dictionaries, SettingsActivity::settingRowsCategory(page.category, page.submenu));
+      mostRows = std::max(mostRows, rows.capacity());
+      const auto expected = page.build(every);
+      const auto got = page.build(rows);
+      const auto same = [](const SettingInfo& a, const SettingInfo& b) {
+        return a.nameId == b.nameId && a.type == b.type && a.action == b.action && a.valuePtr == b.valuePtr &&
+               a.enumValues == b.enumValues && a.enumRawValues == b.enumRawValues &&
+               std::string_view(a.key ? a.key : "") == std::string_view(b.key ? b.key : "");
+      };
+      if (!std::equal(expected.begin(), expected.end(), got.begin(), got.end(), same)) {
+        fail("Settings page '%s' differs when built from its own category: %zu rows, expected %zu", page.name,
+             got.size(), expected.size());
+      }
+    }
+    if (mostRows * 2 > every.size()) fail("A Settings page holds %zu rows at once, out of %zu", mostRows, every.size());
+    LOG_INF("SMOKE", "Simulator smoke test passed: settings pages from their own category, at most %u of %u rows",
+            static_cast<unsigned>(mostRows), static_cast<unsigned>(every.size()));
+  }
+
   static void verifyReaderControlsSettings() {
+    verifySettingsPagesFromTheirCategory();
     {
       const auto base = getBaseSettingsList();
       if (base.size() > getBaseSettingsCapacity() || base.capacity() < getBaseSettingsCapacity()) {
