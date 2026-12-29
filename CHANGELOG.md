@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.21.0] - 2026-12-29
+
 ### Added
 
 - **Zoom Image** in EPUB books: a picture at 2x, 3x or 4x, to move around in (reader menu > Tools; on touch readers also

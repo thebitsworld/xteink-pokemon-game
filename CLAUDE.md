@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-29, v2.20.0 released)
+## Where things stand (2026-12-29, v2.21.0 released)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -13,8 +13,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   working on it again.
 - **v2.20.0 (2026-12-29):** everything on main up to then: batches 1-5, PLAN 212 and the fixes 223-227 (code of 6ff900f55, tried in part on
   the X3, X4 Pro and Plus; an X4 Classic never). "Unreleased" in the notes below means released with it.
-- **Batches 6-8 (PLAN 229-242, 2026-12-29):** all 14 items on `trial/batches-6-8`, merged into main only after the owner approves; on no
-  real reader. Settings rows are a table in `src/SettingsList.cpp` (no capacity to raise). `[smaller_code]` in platformio.ini holds
+- **v2.21.0 (2026-12-29):** v2.20.0 plus batches 6-8 (PLAN 229-242); released on host and simulator tests, on no real reader yet. The X3
+  card holds a test image of the same code (6d74eb971). Settings rows are a table in `src/SettingsList.cpp` (no capacity to raise). `[smaller_code]` in platformio.ini holds
   `-fno-ipa-sra` (`PLATFORMIO_BUILD_FLAGS=-fipa-sra` compares without it). A user of `ScalableFontAccess` must not release a borrowed
   RenderLock inside its scope. Bisecting: 831e4fc8f alone fails `SectionPersistenceTest`, 1932e749c to d91d8756f `ReaderCopyRegression`.
 - **v2.19.2 (2026-12-28):** 2.19.1 plus the Settings memory fix only (PLAN 221), tagged on `hotfix/2.19.2`, not on main;
