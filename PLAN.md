@@ -164,11 +164,11 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 225. **Danh sách phông trong menu đọc đánh dấu "Đã chọn" lệch một dòng** khi dùng phông trên thẻ (thấy trên Plus 2026-12-29; chọn
      phông vẫn đúng). `currentFontSelectionIndex` tính hai phông có sẵn, danh sách chỉ hiện một. Nhánh
      `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
-226. **Đồng bộ giờ hay hỏng** (thấy trên X4 Pro 2026-12-29, qua điểm phát của điện thoại "VuTQ"). Trên nhánh
-     `fix/ntp-ask-all-servers`, chưa gộp: máy tự hỏi lần lượt ba máy chủ, mỗi máy chủ 2 giây (`lib/TrustedTime/SntpQuery.h`; trước đó
-     thư viện mạng chỉ kịp hỏi một máy chủ trong 10 giây), và tắt tiết kiệm điện Wi-Fi lúc hỏi. **Chưa hết**: 3 trong 10 lần, thêm
-     tắt tiết kiệm điện 3 trong 7 lần; lần hỏng là không tra được tên máy chủ dù Wi-Fi nối, sóng mạnh. Chưa biết do điểm phát hay do
-     máy: thử qua mạng khác, hoặc hai máy cùng lúc trên VuTQ. Một lượt có thể kéo tới 14 giây (tra tên chờ 7 giây).
+226. **(máy)** **Đồng bộ giờ hay hỏng qua điểm phát của điện thoại** (2026-12-29). Nguyên nhân chính là điểm phát "VuTQ" mất Internet từng đợt
+     (Wi-Fi vẫn nối, không tra được tên máy chủ): X4 Pro và Plus cùng hỏi một lúc thì cùng hỏng; chủ nói điện thoại hay tự tắt Wi-Fi.
+     Firmware cũng yếu: trong 10 giây chỉ kịp hỏi một máy chủ. Trên nhánh `fix/ntp-ask-all-servers`, chưa gộp: hỏi lần lượt ba máy chủ,
+     mỗi máy chủ 2 giây (`lib/TrustedTime/SntpQuery.h`), không tiết kiệm điện Wi-Fi lúc hỏi. Bốn lượt cùng lúc: X4 Pro bản mới
+     được 3, Plus bản cũ (395d68706) được 1. Khi không tra được tên, một lượt kéo tới 14 giây. Còn: thử qua mạng ổn định.
 227. **(máy)** **X3 treo khi vào một mục trong Cài đặt lúc Thư viện đang quét** (2026-12-29, bản 30ad46f6b; 2.19.2 cũng có): chép tạm
      cả 165 dòng cài đặt = một khối liền 24 KB (mục 221 chỉ bỏ lần xin 45 KB). Sửa trên nhánh `fix/settings-page-memory`, chưa gộp:
      mỗi trang chỉ tạo dòng thuộc nhóm của nó (nhiều nhất 45 dòng trên X3), menu điều khiển trong sách cũng vậy. Giả lập so 30
