@@ -1652,8 +1652,11 @@ int EpubReaderDrawerActivity::currentFontSelectionIndex() const {
         return family.name == draft.sdFontFamilyName.data();
       });
       if (selected != families.end()) {
-        selectedFontIndex =
-            static_cast<int>(CrossPointSettings::BUILTIN_FONT_COUNT + std::distance(families.begin(), selected));
+        // The list shows one built-in font of the BUILTIN_FONT_COUNT slots: a row's place is not its setting value.
+        const auto settingIndex =
+            static_cast<uint8_t>(CrossPointSettings::BUILTIN_FONT_COUNT + std::distance(families.begin(), selected));
+        const auto row = std::find(fontSettingIndexes.begin(), fontSettingIndexes.end(), settingIndex);
+        if (row != fontSettingIndexes.end()) selectedFontIndex = static_cast<int>(row - fontSettingIndexes.begin());
       }
     } else {
       const auto selected = std::find(fontSettingIndexes.begin(), fontSettingIndexes.end(), draft.fontFamily);
