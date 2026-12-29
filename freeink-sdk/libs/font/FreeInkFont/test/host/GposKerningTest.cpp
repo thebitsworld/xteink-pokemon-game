@@ -154,10 +154,7 @@ std::vector<uint8_t> lookup(uint16_t type, const std::vector<uint8_t>& subtable,
 // Minimal GPOS: latn/DefaultLangSys activates one 'kern' feature that lists
 // both lookups: [0] Extension-wrapped PairPos1 (10,20)->-123, [1] PairPos2
 // (30,40)->-45.
-std::vector<uint8_t> syntheticGpos(uint16_t flags = 0, uint16_t markSet = 0, uint16_t left = 10, uint16_t right = 20) {
-  const std::vector<uint8_t> lk0 = lookup(2, pairPos1(left, right, -123), /*viaExtension=*/true, flags, markSet);
-  const std::vector<uint8_t> lk1 = lookup(2, pairPos2(30, 40, -45), /*viaExtension=*/false, flags, markSet);
-
+std::vector<uint8_t> gposOf(const std::vector<uint8_t>& lk0, const std::vector<uint8_t>& lk1) {
   std::vector<uint8_t> scriptList;
   appendU16be(scriptList, 1);
   appendTag(scriptList, "latn");
@@ -194,6 +191,11 @@ std::vector<uint8_t> syntheticGpos(uint16_t flags = 0, uint16_t markSet = 0, uin
   appendBlob(bytes, featureList);
   appendBlob(bytes, lookupList);
   return bytes;
+}
+
+std::vector<uint8_t> syntheticGpos(uint16_t flags = 0, uint16_t markSet = 0, uint16_t left = 10, uint16_t right = 20) {
+  return gposOf(lookup(2, pairPos1(left, right, -123), /*viaExtension=*/true, flags, markSet),
+                lookup(2, pairPos2(30, 40, -45), /*viaExtension=*/false, flags, markSet));
 }
 
 std::vector<uint8_t> syntheticGdef(uint16_t leftClass, uint16_t rightClass, bool format1 = false) {
@@ -404,6 +406,11 @@ int main(int argc, char** argv) {
   expect(PairKernAdjustment(gpos.data(), gpos.size(), 99, 20) == 0, "uncovered left glyph");
   expect(PairKernAdjustment(gpos.data(), gpos.size(), 0, 20) == 0, "glyph 0 never kerns");
   expect(PairKernAdjustment(nullptr, 0, 10, 20) == 0, "null table");
+  // xteink-pokemon: every lookup counts, also after one that covers the left glyph with an adjustment of zero.
+  const auto twoLookups = gposOf(lookup(2, pairPos2(10, 21, -7), false), lookup(2, pairPos1(10, 20, -123), true));
+  expect(PairKernAdjustment(twoLookups.data(), twoLookups.size(), 10, 20) == -123, "zero match leaves later lookups");
+  const auto adding = gposOf(lookup(2, pairPos2(10, 20, -7), false), lookup(2, pairPos1(10, 20, -123), true));
+  expect(PairKernAdjustment(adding.data(), adding.size(), 10, 20) == -130, "separate lookups add up");
 
   // Robustness: every truncation and every single-byte corruption must stay
   // in bounds (ASan/UBSan verify) and return without hanging.

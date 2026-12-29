@@ -181,9 +181,10 @@ int32_t pairAdjustment(View subtable, unsigned left, unsigned right, bool& found
   const unsigned format = subtable.u16(0);
   const unsigned valueFormat1 = subtable.u16(4);
   const unsigned valueFormat2 = subtable.u16(6);
-  if ((valueFormat1 & kXAdvanceBit) == 0) return 0;  // no X-advance data → nothing to kern with
   const unsigned len1 = valueRecordSize(valueFormat1);
   const unsigned len2 = valueRecordSize(valueFormat2);
+  // xteink-pokemon: a subtable without X-advance data still ends the lookup for the pairs it matches.
+  const bool hasAdvance = (valueFormat1 & kXAdvanceBit) != 0;
   const unsigned advanceAt = xAdvanceOffset(valueFormat1);
 
   if (format == 1) {
@@ -206,7 +207,7 @@ int32_t pairAdjustment(View subtable, unsigned left, unsigned right, bool& found
     }
     if (low >= pairCount || set.u16(2 + low * recordSize) != right) return 0;
     found = true;
-    return set.s16(2 + low * recordSize + 2 + advanceAt);
+    return hasAdvance ? set.s16(2 + low * recordSize + 2 + advanceAt) : 0;
   }
 
   if (format == 2) {
@@ -222,7 +223,7 @@ int32_t pairAdjustment(View subtable, unsigned left, unsigned right, bool& found
     const size_t record = 16 + (size_t(class1) * class2Count + class2) * recordSize;
     if (!subtable.has(16, size_t(class1Count) * class2Count * recordSize)) return 0;
     found = true;
-    return subtable.s16(record + advanceAt);
+    return hasAdvance ? subtable.s16(record + advanceAt) : 0;
   }
 
   return 0;
@@ -299,6 +300,7 @@ int32_t PairKernAdjustment(const uint8_t* gposBytes, size_t gposSize, uint32_t l
     View feature = features.sub(features.u16(record + 4));
     const unsigned count = feature.u16(2);
     if (!feature.has(4, size_t(count) * 2)) return 0;
+    int32_t total = 0;
     for (unsigned i = 0; i < count; ++i) {
       if (++work > kMaxWork) return 0;
       const unsigned index = feature.u16(4 + i * 2);
@@ -329,14 +331,19 @@ int32_t PairKernAdjustment(const uint8_t* gposBytes, size_t gposSize, uint32_t l
           if (!subtable.has(0, 8) || subtable.u16(0) != 1 || subtable.u16(2) != 2) continue;
           subtable = subtable.sub(subtable.u32(4));
         }
-        const int32_t value = pairAdjustment(subtable, leftGlyph, rightGlyph, found);
-        // A found record — zero-valued or not — ends the walk: within a
-        // lookup only the first matching subtable applies, and this
-        // single-feature reader treats the first matching lookup as final.
-        if (found) return value;
+        bool matched = false;
+        const int32_t value = pairAdjustment(subtable, leftGlyph, rightGlyph, matched);
+        // xteink-pokemon: a matched record - zero-valued or not - ends its lookup only; the adjustments of separate
+        // lookups add up. Fonts keep one lookup per script group, and a glyph all of them cover (quotes, brackets)
+        // is class 0 in the first.
+        if (matched) {
+          found = true;
+          total += value;
+          break;
+        }
       }
     }
-    return 0;
+    return total;
   };
 
   bool found = false;
