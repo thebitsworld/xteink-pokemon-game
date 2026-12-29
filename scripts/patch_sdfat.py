@@ -2,8 +2,10 @@
 PlatformIO post: script: apply CrossPoint's SdFat patches via `git apply`.
 
 The patches in `scripts/sdfat_patches/` make USE_SEPARATE_FAT_CACHE
-overridable and invalidate the sector cache after a failed read (see the
-file headers). They target SdFat 2.3.1 only.
+overridable, invalidate the sector cache after a failed read, find free
+clusters without reading the FAT of all used space, and order the writes so
+that a power cut never leaves a file with free clusters (see the file
+headers). They target SdFat 2.3.1 only.
 
 Unlike JPEGDEC, SdFat is a registry dependency of the SDK, so the script
 patches only the copy that the current environment actually builds:
@@ -31,6 +33,18 @@ PATCHES = (
     ("0002-allow-separate-fat-cache-override.patch", "src/SdFatConfig.h",
      "7889975cad262158e1623c873730210c41c55c2198830d668952b82e588ff7cc",
      "32104db82acc857b70c7fe20740afbffa9f7dee0a7c685c106febfa989fdbe77"),
+    ("0003-keep-allocation-hint-and-sync-fat-first.patch", "src/FatLib/FatPartition.h",
+     "fb91c81beac2779a0d4b08e886a5fefdf8062b8ad422ccec4e178ae4e88b72e5",
+     "251d93bf8ce2b14588a4911d8e44068263f6f09315fe9bdca5444f9f0d4e718f"),
+    ("0004-search-free-clusters-from-a-hint.patch", "src/FatLib/FatPartition.cpp",
+     "36163b3dc4ee985da9a6c6fb99b635fb5b63255d35fa5b3ccc1778db1534c0fe",
+     "3a4e764280e7d5186994500f4ac6344c5dde9ee64c2aa3d20c70e3319ac7d369"),
+    ("0005-empty-the-entry-before-freeing.patch", "src/FatLib/FatFile.cpp",
+     "c1757a57ea134df2aab650d2db109b7d731f66cf309e5a070a9b50667c258948",
+     "487ab3f112d8563094e17e20f2eecbdedf33f19505602e23e56371dab4c67ee9"),
+    ("0006-delete-the-entry-before-freeing.patch", "src/FatLib/FatFileLFN.cpp",
+     "e7a13328625505c5f2c18279087a36d90b308bc7c97513371a6ce14884026be2",
+     "f4d75fb6060b54e866ccd1019cb5939b7b9bd96b8a09e97d0a8afb315ffacb27"),
 )
 
 

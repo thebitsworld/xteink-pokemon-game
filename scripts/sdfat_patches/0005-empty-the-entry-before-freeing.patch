@@ -1,0 +1,87 @@
+Subject: [PATCH 5/6] FatFile.cpp: write the directory entry before freeing clusters
+
+O_TRUNC and truncate() freed a chain in the FAT before the directory entry
+changed. A power cut in between left the entry pointing at free clusters,
+which the next file then took. The entry is now on the card first; a cut only
+loses clusters. A new directory cluster is empty on the card before the FAT
+links it.
+
+---
+--- a/src/FatLib/FatFile.cpp
++++ b/src/FatLib/FatFile.cpp
+@@ -79,6 +79,11 @@
+     }
+     memset(pc, 0, m_vol->bytesPerSector());
+   }
++  // Empty on the card before the FAT makes it part of the directory.
++  if (!m_vol->cacheSyncData()) {
++    DBG_FAIL_MACRO;
++    goto fail;
++  }
+   // Set position to EOF to avoid inconsistent curCluster/curPosition.
+   m_curPosition += m_vol->bytesPerCluster();
+   return true;
+@@ -594,9 +599,17 @@
+                  getLe16(dir->firstClusterLow);
+ 
+   if (oflag & O_TRUNC) {
+-    if (firstCluster && !m_vol->freeChain(firstCluster)) {
+-      DBG_FAIL_MACRO;
+-      goto fail;
++    if (firstCluster) {
++      // Empty the entry on the card first: a power cut then only loses
++      // clusters, it never leaves an entry with free ones.
++      setLe16(dir->firstClusterLow, 0);
++      setLe16(dir->firstClusterHigh, 0);
++      setLe32(dir->fileSize, 0);
++      m_vol->cacheDirty();
++      if (!m_vol->cacheSyncData() || !m_vol->freeChain(firstCluster)) {
++        DBG_FAIL_MACRO;
++        goto fail;
++      }
+     }
+     // need to update directory entry
+     m_flags |= FILE_FLAG_DIR_DIRTY;
+@@ -1331,28 +1344,30 @@
+       DBG_FAIL_MACRO;
+       goto fail;
+     }
+-    if (fg) {
+-      // current cluster is end of chain
+-      if (!m_vol->fatPutEOC(m_curCluster)) {
+-        DBG_FAIL_MACRO;
+-        goto fail;
+-      }
+-    }
+   } else {
+     toFree = m_firstCluster;
+     m_firstCluster = 0;
+   }
++  m_fileSize = m_curPosition;
++
++  // Directory entry first, see O_TRUNC in openCachedEntry().
++  m_flags |= FILE_FLAG_DIR_DIRTY;
++  if (!sync()) {
++    DBG_FAIL_MACRO;
++    goto fail;
++  }
+   if (toFree) {
++    // current cluster is end of chain
++    if (m_curCluster && !m_vol->fatPutEOC(m_curCluster)) {
++      DBG_FAIL_MACRO;
++      goto fail;
++    }
+     if (!m_vol->freeChain(toFree)) {
+       DBG_FAIL_MACRO;
+       goto fail;
+     }
+   }
+-  m_fileSize = m_curPosition;
+-
+-  // need to update directory entry
+-  m_flags |= FILE_FLAG_DIR_DIRTY;
+-  return sync();
++  return m_vol->cacheSync();
+ 
+ fail:
+   return false;

@@ -1,0 +1,156 @@
+Subject: [PATCH 4/6] FatPartition.cpp: look for free clusters after a hint
+
+A mount started the search for free clusters at cluster 2, and every freed low
+cluster pulled the start back to it, so the first write after either read the
+FAT of all used space: 512 sectors for 2 GB in 32 KB clusters, 3600 for 14 GB.
+
+The first search now starts at the FSINFO sector's next free cluster (FAT32,
+when the sector and the number are valid) and freeing does not move it. When
+nothing is free from there to the end of the card, the search falls back to
+the old way for the rest of the mount. The FAT entry of every cluster is still
+checked before it is taken, so a wrong hint costs time only. FSINFO is never
+written.
+
+Also: freeing exactly the cluster the search had stopped at was not noticed,
+so a full card stayed full until the next mount (< is now <=).
+
+---
+--- a/src/FatLib/FatPartition.cpp
++++ b/src/FatLib/FatPartition.cpp
+@@ -29,28 +29,41 @@
+ //------------------------------------------------------------------------------
+ bool FatPartition::allocateCluster(Cluster_t current, Cluster_t* next) {
+   Cluster_t find;
++  Cluster_t start;
+   bool setStart;
+-  if (m_allocSearchStart < current) {
++
++restart:
++  start = m_allocHint ? m_allocHint : m_allocSearchStart;
++  if (start < current) {
+     // Try to keep file contiguous. Start just after current cluster.
+     find = current;
+     setStart = false;
+   } else {
+-    find = m_allocSearchStart;
++    find = start;
+     setStart = true;
+   }
+   while (1) {
+     find++;
+     if (find > m_lastCluster) {
+       if (setStart) {
++        if (m_allocHint) {
++          // Nothing free from the hint on. Search all clusters from now on.
++          m_allocHint = 0;
++          goto restart;
++        }
+         // Can't find space, checked all clusters.
+         DBG_FAIL_MACRO;
+         goto fail;
+       }
+-      find = m_allocSearchStart;
++      find = start;
+       setStart = true;
+       continue;
+     }
+     if (find == current) {
++      if (m_allocHint) {
++        m_allocHint = 0;
++        goto restart;
++      }
+       // Can't find space, already searched clusters after current.
+       DBG_FAIL_MACRO;
+       goto fail;
+@@ -66,7 +79,11 @@
+     }
+   }
+   if (setStart) {
+-    m_allocSearchStart = find;
++    if (m_allocHint) {
++      m_allocHint = find;
++    } else {
++      m_allocSearchStart = find;
++    }
+   }
+   // Mark end of chain.
+   if (!fatPutEOC(find)) {
+@@ -96,12 +113,21 @@
+   Cluster_t bgnCluster;
+   // end of group
+   Cluster_t endCluster;
++  // Look after the hint first, then everywhere.
++  Cluster_t hint = m_allocHint;
++
++restart:
+   // Start at cluster after last allocated cluster.
+-  endCluster = bgnCluster = m_allocSearchStart + 1;
++  endCluster = bgnCluster = (hint ? hint : m_allocSearchStart) + 1;
+ 
+   // search the FAT for free clusters
+   while (1) {
+     if (endCluster > m_lastCluster) {
++      if (hint) {
++        hint = 0;
++        setStart = true;
++        goto restart;
++      }
+       // Can't find space.
+       DBG_FAIL_MACRO;
+       goto fail;
+@@ -127,7 +153,11 @@
+   }
+   // Remember possible next free cluster.
+   if (setStart) {
+-    m_allocSearchStart = endCluster;
++    if (hint) {
++      m_allocHint = endCluster;
++    } else {
++      m_allocSearchStart = endCluster;
++    }
+   }
+   // mark end of chain
+   if (!fatPutEOC(endCluster)) {
+@@ -314,7 +344,8 @@
+     }
+     // Add one to count of free clusters.
+     updateFreeClusterCount(1);
+-    if (cluster < m_allocSearchStart) {
++    // The hint stays: going back would read the FAT of all used space again.
++    if (cluster <= m_allocSearchStart) {
+       m_allocSearchStart = cluster - 1;
+     }
+     cluster = next;
+@@ -401,6 +432,7 @@
+   uint8_t tmp;
+   m_fatType = 0;
+   m_allocSearchStart = 1;
++  m_allocHint = 1;
+   m_cache.init(dev);
+ #if USE_SEPARATE_FAT_CACHE
+   m_fatCache.init(dev);
+@@ -493,8 +525,24 @@
+   } else if (countOfClusters < 65525) {
+     m_fatType = 16;
+   } else {
++    // The computer that filled the card noted where free space starts. Only a
++    // hint: every cluster is still checked in the FAT before it is taken.
++    uint16_t infoSector = getLe16(bpb->fat32FSInfoSector);
+     m_rootDirStart = getLe32(bpb->fat32RootCluster);
+     m_fatType = 32;
++    if (infoSector && infoSector < m_fatStartSector - startSector) {
++      // Uses the sector buffer: bpb is gone after this.
++      const FsInfo_t* info = reinterpret_cast<FsInfo_t*>(
++          dataCachePrepare(startSector + infoSector, FsCache::CACHE_FOR_READ));
++      if (info && getLe32(info->leadSignature) == FSINFO_LEAD_SIGNATURE &&
++          getLe32(info->structSignature) == FSINFO_STRUCT_SIGNATURE &&
++          getLe32(info->trailSignature) == FSINFO_TRAIL_SIGNATURE) {
++        Cluster_t nextFree = getLe32(info->nextFree);
++        if (nextFree >= 2 && nextFree <= m_lastCluster) {
++          m_allocHint = nextFree - 1;
++        }
++      }
++    }
+   }
+   m_cache.setMirrorOffset(m_sectorsPerFat);
+ #if USE_SEPARATE_FAT_CACHE
