@@ -12,6 +12,7 @@
 #define ESP_NETIF_COMPONENT_BUILD
 #include <esp_netif.h>
 #include <esp_random.h>
+#include <esp_wifi.h>
 #include <esp_sntp.h>
 #undef SNTP_OPMODE_POLL
 #include <lwip/apps/sntp.h>
@@ -112,6 +113,22 @@ esp_err_t stopBackgroundSntp(void*) {
   sntp_stop();
   return ESP_OK;
 }
+
+// Wi-Fi stays awake while one lives: in power save the answers wait at the access point, and a phone's hotspot may drop
+// them (as src/network/WifiPowerSaveGuard.h does for downloads).
+class WifiAwake {
+ public:
+  WifiAwake() : known_(esp_wifi_get_ps(&before_) == ESP_OK) { esp_wifi_set_ps(WIFI_PS_NONE); }
+  ~WifiAwake() {
+    if (known_) esp_wifi_set_ps(before_);
+  }
+  WifiAwake(const WifiAwake&) = delete;
+  WifiAwake& operator=(const WifiAwake&) = delete;
+
+ private:
+  wifi_ps_type_t before_ = WIFI_PS_MIN_MODEM;
+  bool known_;
+};
 
 // The three servers over one UDP socket, for sntpquery::ask().
 class ServerSocket {
@@ -246,6 +263,7 @@ bool syncNow(const uint32_t timeoutMs) {
     LOG_ERR("TIME", "Failed to stop background NTP: %s", esp_err_to_name(stopResult));
     return false;
   }
+  const WifiAwake awake;
   ServerSocket servers;
   if (!servers.ready()) {
     LOG_ERR("TIME", "NTP sync failed: no socket");
