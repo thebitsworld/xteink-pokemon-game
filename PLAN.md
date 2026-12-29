@@ -153,7 +153,8 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   - **X4 Pro, 2026-12-29:** bước 1 và 2 đạt: 587 giây, 228 chương của 3 sách, 11.166 trang, dừng 193 ms. Còn: độ nóng, bước 4-5, X3.
 
 - 223, Plus và X4 Pro: đã thử trên máy 2026-12-29, đạt. X3: chưa.
-- 66 E trên X4 Pro: chưa thử được 2026-12-29, chỗ này không có mạng Wi-Fi đã lưu trong máy.
+- 66 E, X4 Pro, 2026-12-29, Bluetooth tắt: đạt. Vòng đầu tốn 1,7 KB, 9 vòng sau mỗi vòng 0 đến 0,15 KB, không treo (gồm cảnh nối mạng thứ
+  nhất hỏng rồi sang mạng thứ hai, từng treo ở 2.10.0). Còn: làm lại với Bluetooth bật. Đồng bộ giờ thì hay hỏng: mục 226.
 
 ## A. Lỗi đang mở
 
@@ -163,6 +164,10 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 225. **Danh sách phông trong menu đọc đánh dấu "Đã chọn" lệch một dòng** khi dùng phông trên thẻ (thấy trên Plus 2026-12-29; chọn
      phông vẫn đúng). `currentFontSelectionIndex` tính hai phông có sẵn, danh sách chỉ hiện một. Nhánh
      `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
+226. **Đồng bộ giờ chỉ hỏi được một máy chủ** (thấy trên X4 Pro 2026-12-29, qua điểm phát của điện thoại: 6 trong 11 lần hết 10 giây).
+     Thư viện mạng đợi ngẫu nhiên 0-5 giây rồi mới hỏi, và chờ trả lời 15 giây mới sang máy chủ sau (`SNTP_RECV_TIMEOUT`), mà
+     `HalClock` chỉ cho 10 giây: hai máy chủ dự phòng của v2.11.1 không bao giờ được hỏi. Mọi máy như nhau. Hướng sửa: tự hỏi
+     qua UDP trong `trustedtime::syncNow`, mỗi máy chủ khoảng 2 giây, lần lượt cả ba cho tới hết giờ. Chờ chủ duyệt.
 224. **Có người báo tải gói ngôn ngữ lỗi trên 2.19.2, "Downloads unavailable"** (chủ chuyển lại 2026-12-29, chưa rõ máy).
      Gói trên GitHub tải được, đúng mã. Trong bản này không đường nào mở màn hình có câu đó (tải lỗi thì ghi "Could not
      download the language pack"). **Chủ thử trên X3 chạy 2.19.2 ngày 2026-12-29: tải được** (nhật ký: tải và kiểm mã đều 0), không tái
