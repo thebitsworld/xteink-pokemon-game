@@ -146,6 +146,7 @@
 
     <h3 id="dictionary">Từ điển</h3>
     <p>Chép một từ điển StarDict vào thẻ (xem <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/dictionary.md">hướng dẫn từ điển</a>), rồi chọn <b>Tra từ</b> trong tab Công cụ của menu đọc sách và chọn từ cần tra (chưa có từ điển thì máy chỉ cách cài hoặc chọn từ điển). Có thể tra nối tiếp từ trong phần định nghĩa, và mỗi cuốn sách có thể dùng từ điển riêng. Bật <b>Cài đặt → Trình đọc → Lưu từ đã tra</b> (mặc định tắt) để mỗi từ tra được ghi thêm vào <code>/Vocabulary.txt</code>, mỗi từ một dòng JSON kèm nghĩa ngắn, cuốn sách và trang, dùng làm thẻ ghi nhớ hoặc nhập vào Anki.</p>
+    <p>Không cần máy tính: <b>Cài đặt → Trình đọc → Tải từ điển (Wi-Fi)</b> tải thẳng từ điển Việt – Việt và Anh – Việt (từ Wiktionary) về thẻ.</p>
 
     <h3 id="fonts">Phông chữ và ngôn ngữ</h3>
     <ul>
@@ -154,10 +155,12 @@
       <li>Trên X4 Classic, X4 Pro và Metalio Plus dùng được thẳng phông <code>.ttf</code> / <code>.otf</code>: chép các tệp của một bộ phông vào một thư mục riêng trong <code>/.fonts</code> (hoặc tải lên ở trang Chuyển tệp) rồi chọn ở <b>Cài đặt → Trình đọc → Tùy chọn phông chữ → Phông chữ</b>, cỡ bất kỳ từ 8 tới 22 pt, chỉnh cách vẽ ở <b>Hiển thị TTF</b> (tinh chỉnh nét, thang xám / đơn sắc, độ đậm, độ nghiêng). X3 và X4 vẫn cần phông <code>.cpfont</code>, như các bộ ở trang Phông chữ.</li>
       <li>Gõ tiếng Việt: thêm bố cục <b>Tiếng Việt</b> trong <b>Cài đặt → Hệ thống → Thiết bị → Bố cục bàn phím</b>; bàn phím gõ kiểu Telex (<code>aa</code> → â, <code>s</code> → dấu sắc…). Khi bật nhiều bố cục, phím cách hiện tên bố cục đang dùng và phím quả địa cầu để chuyển.</li>
       <li>Ngôn ngữ giao diện ngoài tiếng Anh và tiếng Việt, cùng ngắt từ cho tiếng Đức, Tây Ban Nha, Pháp, Ý, Ba Lan, Bồ Đào Nha, Nga, Thuỵ Điển và Ukraina: <b>Cài đặt → Hệ thống → Thiết bị → Tải thêm ngôn ngữ</b>. Tải xong một gói ngôn ngữ, máy tự khởi động lại sau vài giây.</li>
+      <li><b>Phông giao diện</b> (Cài đặt → Hiển thị; X4 Classic, X4 Pro và Metalio Plus): hiện các menu bằng một phông trong thẻ SD.</li>
     </ul>
 
     <h3 id="stats">Thống kê và đồng bộ</h3>
     <p><b>Thư viện → Thêm → Thống kê đọc</b> cho thấy thời gian đọc mỗi ngày, chuỗi ngày đọc, biểu đồ 30 ngày qua và tốc độ đọc từng cuốn. Tiến độ và thống kê có thể đồng bộ với máy chủ tương thích KOReader (mặc định là máy chủ miễn phí của CrossPoint), thiết lập trong <b>Cài đặt → Kết nối → Máy chủ đồng bộ</b>, hoặc với một máy đọc ở gần mà không cần Wi-Fi.</p>
+    <p><b>Tự động đồng bộ</b> (trong Máy chủ đồng bộ, mặc định tắt): <b>Khi mở và đóng sách</b> trao đổi vị trí đọc ở nền (X4 Classic, X4 Pro và Metalio Plus); <b>Đồng bộ trước khi ngủ</b> gửi vị trí đi trước khi máy ngủ (mọi máy). Thống kê của cuốn sách có thêm số từ mỗi phút.</p>
 
     <h2 id="pokemon">5. Trò chơi Pokémon</h2>
     <p>Việc đọc của bạn dẫn dắt một chuyến phiêu lưu Pokémon. Không phải cày cuốc, không phải bấm liên tục: cứ đọc như bạn vẫn đọc và đội của bạn sẽ lớn lên.</p>
@@ -205,6 +208,7 @@
       <li><b>Không có Wi-Fi:</b> giải nén <code>xteink-pokemon-apps.zip</code> từ một bản phát hành vào thư mục gốc của thẻ.</li>
       <li><b>Cách chơi:</b> trò chơi có hướng dẫn sẽ hiện dấu <b>?</b>: chạm vào đó, hoặc trên máy dùng nút bấm thì giữ <kbd>Chọn</kbd> ở dòng của trò chơi.</li>
       <li><b>Sách nói (Metalio Plus):</b> đặt mỗi cuốn trong một thư mục riêng dưới <code>/audiobooks</code>, mỗi chương một tệp MP3, rồi mở <b>Ứng dụng → Sách nói</b>. Có chuyển chương, lùi/tiến 30 giây, tốc độ 0,8–2×, hẹn giờ tắt và nhớ chỗ đang nghe của từng cuốn. Bấm <kbd>Nguồn</kbd> khi đang phát để khoá màn hình mà vẫn nghe tiếp. Thời gian nghe được tính là thời gian đọc, cho thống kê, chuỗi ngày đọc và Pokémon.</li>
+      <li><b>To-do &amp; Habits và Word Review</b> (Cửa hàng): danh sách việc cần làm kèm theo dõi thói quen; ôn lại các từ bạn đã tra, cách quãng dài dần.</li>
     </ul>
     <div class="figs">
       <figure><img src="assets/shots/vi/apps.png" alt="Tab Ứng dụng: Trình chiếu ảnh, Desk và các trò chơi" loading="lazy" width="430" height="720"><figcaption>Tab Ứng dụng</figcaption></figure>
@@ -219,6 +223,7 @@
       <li><b>Khung ảnh</b> và hẹn giờ <b>Pomodoro</b> (vẫn chạy tiếp sau khi rời Desk).</li>
       <li><b>Dải sách đang đọc</b> ở trang chính: cuốn bạn đang đọc và tiến độ, trên Plus kèm lời nhắc sắp tới.</li>
       <li><b>Nhắc việc và báo thức (Metalio Plus):</b> đặt trong cài đặt Desk hoặc bằng giọng nói; tới giờ, máy hiện toàn màn hình với Báo lại sau 10 phút và Tắt, kèm tiếng chuông, rung và đèn nền nhấp nháy.</li>
+      <li><b>Mặt đồng hồ</b> (Cài đặt Desk): số lớn, kim, thẻ lật, số điện tử hoặc tờ lịch. <b>Lịch và việc:</b> các việc cần làm và sự kiện từ tệp <code>.ics</code> (xem <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md">hướng dẫn Desk</a>).</li>
     </ul>
     <div class="figs">
       <figure><img src="assets/shots/vi/desk-main.png" alt="Trang chính của Desk: đồng hồ lớn, ngày tháng, lịch âm và dự báo thời tiết" loading="lazy" width="430" height="720"><figcaption>Desk: đồng hồ, lịch âm và thời tiết</figcaption></figure>
@@ -256,6 +261,8 @@
       <li><b>Máy bị treo?</b> Bấm rồi thả <kbd>Reset</kbd>, sau đó giữ <kbd>Nguồn</kbd> vài giây.</li>
       <li><b>Chụp màn hình:</b> bấm cùng lúc <kbd>Nguồn</kbd> và <kbd>Xuống</kbd>. Ảnh được lưu trong thư mục <code>screenshots</code> của thẻ.</li>
       <li><b>Khóa nhanh:</b> gán một phím tắt trong <b>Cài đặt → Điều khiển → Thao tác nhanh</b> để khoá nút và cảm ứng khi mang máy theo người.</li>
+      <li><b>Dàn trang sách khi ngủ và sạc</b> (Cài đặt → Hệ thống → Nguồn &amp; pin, mặc định tắt): cắm sạc rồi cho máy ngủ, máy chuẩn bị sẵn cuốn đang đọc và các cuốn EPUB gần đây.</li>
+      <li><b>Hẹn giờ chế độ tối</b> (Cài đặt → Hiển thị, mặc định tắt; máy có đồng hồ): tự bật và tắt chế độ tối theo hai mốc giờ.</li>
     </ul>
 
     <h2 id="plus">12. Riêng cho Metalio Plus</h2>
@@ -273,6 +280,7 @@
       <li><b>Ổ USB</b> trên máy tính, hoặc trên điện thoại Android qua đầu chuyển USB OTG.</li>
       <li><b>Màn hình:</b> lật trang dùng dạng sóng (waveform) của nhà sản xuất tấm màn hình, kèm làm sạch toàn màn hình; <b>Cài đặt → Hiển thị → Tần suất làm mới</b> quy định bao lâu thì làm sạch toàn trang một lần. <b>Cỡ chữ giao diện: Nhỏ</b> cho chữ của menu, tab, Hôm nay và Thư viện nhỏ đi một cỡ (chữ trang sách không đổi). <b>Hiệu ứng chuyển màn</b> (tắt sẵn): màn mới hiện ra bằng một lượt quét thay vì hiện cùng lúc: từ trên xuống, chéo từ góc trên trái, hoặc từ phải sang trái. <b>Hiệu chỉnh màn hình → VCOM màn hình</b> đo VCOM của tấm màn hình (hoặc nhận con số trên nhãn của nó) khi chip Bluetooth không có giá trị từ nhà máy.</li>
       <li><b>Chờ trước khi tắt hẳn</b> (Tắt ngay, 5, 10, 15, 20 hoặc 30 phút, 2 giờ, 8 giờ hoặc Không bao giờ; <b>Tắt ngay</b>: bấm nút nguồn là máy tắt hẳn, lần bật sau khởi động mất vài giây), <b>Kiểu chờ</b> và <b>Tiết kiệm điện CPU</b>: <b>Cài đặt → Hệ thống → Nguồn &amp; pin</b>. Ở chế độ chờ, Plus tốn khoảng 1,5% pin mỗi giờ; tắt hẳn thì gần như không tốn.</li>
+      <li><b>Nghe khi tắt màn:</b> bấm <kbd>Nguồn</kbd> lúc đang đọc to thì chỉ đèn và trang sách tắt, giọng đọc vẫn tiếp tục. Giọng đọc cũng tải được qua Wi-Fi ở <b>Cài đặt → Ứng dụng &amp; tính năng → Tải giọng đọc (Wi-Fi)</b>.</li>
     </ul>
 
     <h2 id="trouble">13. Xử lý sự cố</h2>

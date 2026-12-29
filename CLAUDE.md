@@ -5,12 +5,16 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-29, v2.19.2 released; main is ahead of it)
+## Where things stand (2026-12-29, v2.20.0 released)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
   [docs/development/handoff-history.md](docs/development/handoff-history.md) - read the part about an area before
   working on it again.
+- **v2.20.0 (2026-12-29):** everything on main up to then: batches 1-5, PLAN 212 and the fixes 223-227 (code of 6ff900f55, tried in part on
+  the X3, X4 Pro and Plus; an X4 Classic never). "Unreleased" in the notes below means released with it.
+- **Batches 6-8 (PLAN 229-242, 2026-12-29):** three teams on `fix/library-ble-memory`, `fix/reader-positions`, `perf/settings-in-flash` (worktrees
+  library, reader, sync); merged only after the owner approves.
 - **v2.19.2 (2026-12-28):** 2.19.1 plus the Settings memory fix only (PLAN 221), tagged on `hotfix/2.19.2`, not on main;
   the branch is merged in main. On no unit yet. 2.19.1 or older in the sync notes means 2.19.2 too.
 - **On main since v2.19.1 (2026-12-28, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,

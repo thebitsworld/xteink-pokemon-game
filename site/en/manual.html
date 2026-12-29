@@ -146,6 +146,7 @@
 
     <h3 id="dictionary">Dictionary</h3>
     <p>Copy a StarDict dictionary to the card (see the <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/dictionary.md">dictionary guide</a>), then pick <b>Look up word</b> in the reader menu's Tools tab and choose the word (without a dictionary it says how to install or choose one). Definitions can be chained, and each book can use its own dictionary. Turn on <b>Settings → Reader → Save Looked-up Words</b> (off by default) to add every word the dictionary knew to <code>/Vocabulary.txt</code>, one JSON line each with its short definition, the book and the page, for flashcards or an Anki import.</p>
+    <p>Without a computer: <b>Settings → Reader → Download dictionaries (Wi-Fi)</b> puts a Vietnamese – Vietnamese or English – Vietnamese dictionary (from Wiktionary) on the card.</p>
 
     <h3 id="fonts">Fonts and languages</h3>
     <ul>
@@ -154,10 +155,12 @@
       <li>On the X4 Classic, X4 Pro and Metalio Plus, <code>.ttf</code> / <code>.otf</code> fonts work directly: put a family's files in a folder of its own under <code>/.fonts</code> (or upload them on the File Transfer page) and pick it in <b>Settings → Reader → Font Options → Font Family</b>, at any size from 8 to 22 pt, with <b>TTF Rendering</b> options (hinting, grayscale / monochrome, weight, slant). The X3 and X4 need <code>.cpfont</code> fonts, such as those on the Fonts page.</li>
       <li>Typing Vietnamese: add the <b>Tiếng Việt</b> layout in <b>Settings → System → Device → Keyboard Layouts</b>; it types with Telex (<code>aa</code> → â, <code>s</code> → sắc…). With more than one layout on, the space bar names the one in use and the globe key switches.</li>
       <li>Menu languages beyond English and Vietnamese, and hyphenation for German, Spanish, French, Italian, Polish, Portuguese, Russian, Swedish and Ukrainian: <b>Settings → System → Device → Download more languages</b>. The reader restarts by itself a few seconds after a language pack is in.</li>
+      <li><b>UI font</b> (Settings → Display; X4 Classic, X4 Pro and Metalio Plus): shows the menus in a font from the SD card.</li>
     </ul>
 
     <h3 id="stats">Reading stats and sync</h3>
     <p><b>Library → More → Reading Stats</b> shows time read per day, streaks, a chart of the last 30 days and per-book pace. Progress and stats can sync with a KOReader-compatible server (the default is CrossPoint's free server), set up in <b>Settings → Connections → Sync Server</b>, or with a reader nearby without Wi-Fi.</p>
+    <p><b>Automatic Sync</b> (under Sync Server, off by default): <b>On Open and Close</b> exchanges the book's place in the background (X4 Classic, X4 Pro and Metalio Plus); <b>Sync On Sleep</b> sends it before the reader sleeps (every reader). A book's stats also show words per minute.</p>
 
     <h2 id="pokemon">5. The Pokémon game</h2>
     <p>Your reading drives a Pokémon adventure. There is no grinding and nothing to tap through: read the way you always do and your team grows.</p>
@@ -205,6 +208,7 @@
       <li><b>Without Wi-Fi:</b> extract <code>xteink-pokemon-apps.zip</code> from a release to the card root.</li>
       <li><b>How to play:</b> games with a guide show a <b>?</b>: tap it, or hold <kbd>Confirm</kbd> on the row on button readers.</li>
       <li><b>Audiobooks (Metalio Plus):</b> put each book in its own folder under <code>/audiobooks</code>, one MP3 per chapter, and open <b>Apps → Audiobooks</b>. Chapter skips, ±30 s, speed 0.8–2×, a sleep timer and your place kept per book. <kbd>Power</kbd> while it plays locks the screen and keeps playing. Listening counts as reading time, for your stats, streak and Pokémon.</li>
+      <li><b>To-do &amp; Habits and Word Review</b> (App Store): a task list with a habit tracker; the words you looked up, asked again at growing intervals.</li>
     </ul>
 
     <div class="figs">
@@ -219,6 +223,7 @@
       <li><b>Photo frame</b> and <b>Pomodoro</b> timer (it keeps running after you leave Desk).</li>
       <li><b>Reading strip</b> on the main page: the book you are reading and its progress, and on the Plus the next reminder.</li>
       <li><b>Reminders and alarms (Metalio Plus):</b> set them in Desk's settings or by voice; when one is due the reader shows it full screen with Snooze and Dismiss, a tone, vibration and a blinking light.</li>
+      <li><b>Clock Face</b> (Desk Settings): large digits, a dial, flip cards, segment digits or a calendar sheet. <b>Agenda:</b> your tasks and events from <code>.ics</code> files (see the <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md">Desk guide</a>).</li>
     </ul>
     <div class="figs">
       <figure><img src="../assets/shots/en/desk-main.png" alt="Desk main page: big clock, date, lunar date and weather forecast" loading="lazy" width="430" height="720"><figcaption>Desk: clock, lunar date and weather</figcaption></figure>
@@ -256,6 +261,8 @@
       <li><b>Frozen?</b> Press and release <kbd>Reset</kbd>, then hold <kbd>Power</kbd> for a few seconds.</li>
       <li><b>Screenshot:</b> press <kbd>Power</kbd> and <kbd>Down</kbd> together. It is saved in the card's <code>screenshots</code> folder.</li>
       <li><b>Quick Lock:</b> give it a shortcut in <b>Settings → Controls → Quick Actions</b> to lock buttons and touch while you carry the reader.</li>
+      <li><b>Lay Out Books While Charging</b> (Settings → System → Power &amp; battery, off by default): asleep on a charger, the reader prepares the book you are reading and your other recent EPUBs.</li>
+      <li><b>Dark Mode Schedule</b> (Settings → Display, off by default; readers with a clock): turns Dark Mode on and off at two times you choose.</li>
     </ul>
 
     <h2 id="plus">12. Metalio Plus extras</h2>
@@ -273,6 +280,7 @@
       <li><b>USB Drive</b> on a computer, or on an Android phone through a USB OTG adapter.</li>
       <li><b>Screen:</b> page turns use the panel maker's waveform, with full cleans; <b>Settings → Display → Refresh Frequency</b> sets how often the page is fully cleaned. <b>UI text size: Small</b> sets the text of the menus, tabs, Today and the Library one size smaller (the page text stays). <b>Screen transition</b> (off by default): a new screen comes in as one sweep across the screen instead of all at once: top to bottom, diagonally from the top-left corner, or right to left. <b>Screen Calibration → Panel VCOM</b> measures the panel's VCOM (or takes the number on the panel's label) when the Bluetooth chip has no factory value.</li>
       <li><b>Standby before power off</b> (immediately, 5, 10, 15, 20 or 30 min, 2 h, 8 h or never; <b>Immediately</b>: Power switches the unit off, the next start takes a few seconds), <b>Standby type</b> and <b>CPU power saving</b>: <b>Settings → System → Power &amp; battery</b>. In standby the Plus uses about 1.5% of the battery an hour; powered off, almost nothing.</li>
+      <li><b>Listening with the screen off:</b> press <kbd>Power</kbd> while a book is read aloud and only the light and the page go off; the voice goes on. Voices can also be downloaded in <b>Settings → Apps &amp; features → Download voices (Wi-Fi)</b>.</li>
     </ul>
 
     <h2 id="trouble">13. Troubleshooting</h2>

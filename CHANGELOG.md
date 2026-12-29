@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.20.0] - 2026-12-29
+
 ### Added
 
 - **Read aloud with the screen off** (Metalio Plus): pressing Power to sleep while a book is read aloud turns off only
@@ -85,6 +87,11 @@
 
 ### Good to know
 
+- **Much of this version is new on real readers.** It passed all tests on a computer, and runs on an X3, an X4 Pro and a
+  Metalio Plus, but only some of it was tried there. Not tried on a reader yet: syncing two readers nearby, KOReader and
+  automatic sync, downloading dictionaries and voices, laying out books while charging, reading aloud with the screen
+  off, and the new Desk faces. Nothing of it was tried on an X4 or X4 Classic. Please report what goes wrong, and copy
+  `/.crosspoint` from the card before updating.
 - Every chapter is laid out again once after this update, so the first opening of a book takes longer.
 - Highlights made before this version in chapters with described pictures are moved to their right place only where their
   saved text is found; otherwise they stay as they were.
