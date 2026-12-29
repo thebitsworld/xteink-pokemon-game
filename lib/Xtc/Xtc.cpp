@@ -8,6 +8,7 @@
 #include "Xtc.h"
 
 #include <Bitmap.h>
+#include <CoverCacheWriter.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -255,9 +256,13 @@ bool thumbnailHasDimensions(const std::string& path, const uint16_t width, const
     return false;
   }
 
+  // A thumbnail is written in place: one cut short (a flat battery, a full card) is made again.
+  uint8_t head[6] = {};
+  const bool whole = file.read(head, sizeof(head)) == static_cast<int>(sizeof(head)) &&
+                     file.size() >= (head[2] | head[3] << 8 | head[4] << 16 | static_cast<uint32_t>(head[5]) << 24);
   Bitmap bitmap(file);
-  const bool matches =
-      bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() == width && bitmap.getHeight() == height;
+  const bool matches = whole && bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() == width &&
+                       bitmap.getHeight() == height;
   file.close();
   return matches;
 }
@@ -721,14 +726,14 @@ bool Xtc::generateCoverBmp() const {
 
   // Load first page (cover)
   size_t bytesRead = const_cast<xtc::XtcParser*>(parser.get())->loadPage(0, pageBuffer.get(), bitmapSize);
-  if (bytesRead == 0) {
+  if (bytesRead != bitmapSize) {
     LOG_ERR("XTC", "Failed to load cover page");
     return false;
   }
 
   // Create BMP file
-  FsFile coverBmp;
-  if (!Storage.openFileForWrite("XTC", getCoverBmpPath(), coverBmp)) {
+  CoverCacheWriter coverBmp("XTC", coverPath);
+  if (!coverBmp.open()) {
     LOG_DBG("XTC", "Failed to create cover BMP file");
     return false;
   }
@@ -736,30 +741,29 @@ bool Xtc::generateCoverBmp() const {
   // Write 1-bit BMP header (top-down row order)
   BmpHeader bmpHeader;
   createBmpHeader(&bmpHeader, pageInfo.width, pageInfo.height, BmpRowOrder::TopDown);
-  coverBmp.write(reinterpret_cast<const uint8_t*>(&bmpHeader), sizeof(bmpHeader));
+  bool success = coverBmp.write(reinterpret_cast<const uint8_t*>(&bmpHeader), sizeof(bmpHeader)) == sizeof(bmpHeader);
 
   const uint32_t rowSize = ((pageInfo.width + 31) / 32) * 4;
 
   // Write bitmap data
   // BMP requires 4-byte row alignment
-  const size_t dstRowSize = (pageInfo.width + 7) / 8;  // 1-bit destination row size
 
   // 1-bit source: write directly with proper padding
   const size_t srcRowSize = (pageInfo.width + 7) / 8;
 
-  for (uint16_t y = 0; y < pageInfo.height; y++) {
+  for (uint16_t y = 0; success && y < pageInfo.height; y++) {
     // Write source row
-    coverBmp.write(pageBuffer.get() + y * srcRowSize, srcRowSize);
+    success = coverBmp.write(pageBuffer.get() + y * srcRowSize, srcRowSize) == srcRowSize;
 
     // Pad to 4-byte boundary
     uint8_t padding[4] = {0, 0, 0, 0};
     size_t paddingSize = rowSize - srcRowSize;
-    if (paddingSize > 0) {
-      coverBmp.write(padding, paddingSize);
+    if (success && paddingSize > 0) {
+      success = coverBmp.write(padding, paddingSize) == paddingSize;
     }
   }
 
-  return true;
+  return coverBmp.publish(success);
 }
 
 std::string Xtc::getThumbBmpPath() const { return cachePath + "/thumb_[HEIGHT].bmp"; }

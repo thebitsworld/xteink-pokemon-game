@@ -70,10 +70,13 @@ bool isLookupCoreCharacter(const uint32_t cp) {
 }
 }  // namespace
 
-uint32_t utf8DecomposedBase(const uint32_t cp) {
+uint32_t utf8DecomposedBase(const uint32_t cp, uint32_t* mark) {
   if (cp < 0x00C0) return 0;  // no precomposed Latin letter below this
   for (int i = 0; i < kUtf8ComposeTableSize; i++) {
-    if (kUtf8ComposeTable[i].composed == cp) return kUtf8ComposeTable[i].base;
+    if (kUtf8ComposeTable[i].composed == cp) {
+      if (mark) *mark = kUtf8ComposeTable[i].mark;
+      return kUtf8ComposeTable[i].base;
+    }
   }
   return 0;
 }

@@ -90,7 +90,7 @@ std::vector<TestEntry> makeEntries() {
     TestEntry entry;
     entry.name = "OEBPS/Text/chapter-" + std::to_string(i) + ".xhtml";
     entry.data = std::string(static_cast<size_t>(i % 37 + 1), static_cast<char>('a' + i % 26));
-    // Vary trailing field sizes so entries straddle the cursor's 1 KiB chunks.
+    // Vary trailing field sizes so entries straddle the cursor's chunks.
     entry.extraLen = static_cast<uint16_t>((i * 7) % 61);
     entry.commentLen = static_cast<uint16_t>(i % 5 == 0 ? 900 + i % 300 : 0);
     entry.crc = 0x10000000u + static_cast<uint32_t>(i);
@@ -484,4 +484,109 @@ TEST_F(ZipCentralDirectory, NotAZipStillFails) {
   Storage.put(path, std::vector<uint8_t>(4096, 0x20));
   size_t size = 0;
   EXPECT_FALSE(ZipFile(path).getInflatedFileSize("mimetype", &size));
+}
+
+TEST_F(ZipCentralDirectory, ScanEndsItsReadsOnSectorBoundaries) {
+  fakeheap::reset(false);  // no PSRAM: every lookup scans the card
+  size_t size = 0;
+  EXPECT_FALSE(ZipFile(path).getInflatedFileSize("OEBPS/missing.xhtml", &size));
+  EXPECT_TRUE(ZipFile(path).getInflatedFileSize(entries[599].name.c_str(), &size));
+  RecordProperty("read_calls", static_cast<int>(Storage.readCalls(path)));
+  EXPECT_EQ(Storage.splitSectorReads(path), 0u);
+}
+
+TEST_F(ZipCentralDirectory, BatchLookupsWalkTheDirectoryInRamWithTheSameResults) {
+  entries.push_back({entries[5].name, "a duplicate", 0, 0, 7});
+  Storage.put(path, buildZip(entries));
+  std::vector<ZipFile::SizeTarget> sizeTargets;
+  std::vector<ZipFile::EntryTarget> identityTargets;
+  for (size_t i = 0; i < entries.size() - 1; ++i) {
+    const auto& name = entries[i].name;
+    const uint64_t hash = ZipFile::fnvHash64(name.c_str(), name.size());
+    sizeTargets.push_back({hash, static_cast<uint16_t>(name.size()), static_cast<uint16_t>(i)});
+    identityTargets.push_back({hash, static_cast<uint16_t>(name.size()), static_cast<uint16_t>(i), name.c_str()});
+  }
+  const auto byHash = [](const auto& a, const auto& b) { return a.hash < b.hash; };
+  std::sort(sizeTargets.begin(), sizeTargets.end(), byHash);
+  std::sort(identityTargets.begin(), identityTargets.end(), byHash);
+  struct Result {
+    int sizeMatches = 0;
+    int identityMatches = 0;
+    int exactMatches = 0;
+    std::vector<uint32_t> sizes;
+    std::vector<ZipFile::EntryIdentity> identities;
+  };
+  const auto lookUp = [&](ZipDirectoryCache* cache) {
+    Result result;
+    result.sizes.resize(entries.size());
+    result.identities.resize(entries.size());
+    ZipFile zip(path, cache);
+    result.sizeMatches =
+        zip.fillUncompressedSizes(sizeTargets.data(), sizeTargets.size(), result.sizes.data(), entries.size());
+    result.identityMatches = zip.fillEntryIdentities(identityTargets.data(), identityTargets.size(),
+                                                     result.identities.data(), entries.size());
+    std::vector<ZipFile::EntryIdentity> scratch(entries.size());
+    result.exactMatches = zip.fillEntryIdentities(identityTargets.data(), identityTargets.size(), scratch.data(),
+                                                  entries.size(), UINT16_MAX);
+    return result;
+  };
+  const Result card = lookUp(nullptr);
+  const size_t cardReads = Storage.readCalls(path);
+  ZipDirectoryCache cache;
+  const Result ram = lookUp(&cache);
+  const size_t ramReads = Storage.readCalls(path) - cardReads;
+  RecordProperty("card_reads", static_cast<int>(cardReads));
+  RecordProperty("ram_reads", static_cast<int>(ramReads));
+  ASSERT_TRUE(cache.bytes);
+  EXPECT_LT(ramReads, 8u);
+  EXPECT_GT(cardReads, 10 * ramReads);
+  EXPECT_LT(card.exactMatches, 0);
+  EXPECT_EQ(ram.exactMatches, card.exactMatches);
+  EXPECT_EQ(ram.sizeMatches, card.sizeMatches);
+  EXPECT_EQ(ram.identityMatches, card.identityMatches);
+  EXPECT_EQ(ram.sizes, card.sizes);
+  for (size_t i = 0; i < entries.size(); ++i) {
+    EXPECT_EQ(ram.identities[i].found, card.identities[i].found) << i;
+    EXPECT_EQ(ram.identities[i].crc32, card.identities[i].crc32) << i;
+    EXPECT_EQ(ram.identities[i].uncompressedSize, card.identities[i].uncompressedSize) << i;
+  }
+}
+
+constexpr char ENCRYPTION_MANIFEST[] = "META-INF/encryption.xml";
+
+TEST_F(ZipCentralDirectory, EncryptionProbeKeepsTheDirectoryForLaterLookups) {
+  for (const bool listed : {false, true}) {
+    if (listed) entries.push_back({ENCRYPTION_MANIFEST, "encrypted", 0, 0, 9});
+    Storage.put(path, buildZip(entries));
+    ZipDirectoryCache cache;
+    ZipFile zip(path, &cache);
+    ASSERT_TRUE(zip.open());
+    EXPECT_EQ(zip.scanListsEntry(ENCRYPTION_MANIFEST), listed);
+    const size_t reads = Storage.readCalls(path);
+    size_t size = 0;
+    EXPECT_TRUE(zip.getInflatedFileSize(entries[599].name.c_str(), &size));
+    EXPECT_EQ(Storage.readCalls(path), reads);
+    zip.close();
+  }
+}
+
+// A manifest the directory in RAM cannot show is still found, or a protected book would open as a plain one.
+TEST_F(ZipCentralDirectory, EncryptionProbeScansTheCardWhenTheDirectoryIsUnusual) {
+  // The declared directory ends before the manifest.
+  auto understated = buildZip({{"a", "1", 0, 0, 1}, {ENCRYPTION_MANIFEST, "encrypted", 0, 0, 2}});
+  const size_t end = understated.size() - 22;
+  understated[end + 8] = understated[end + 10] = 1;
+  understated[end + 12] = 47;
+  const auto embeddedNull = buildZip({{std::string(ENCRYPTION_MANIFEST) + std::string("\0x", 2), "encrypted", 0, 0, 2}});
+  const auto ordinary = buildZip({{"a", "1", 0, 0, 1}, {ENCRYPTION_MANIFEST, "encrypted", 0, 0, 2}});
+  struct Case {
+    std::vector<uint8_t> bytes;
+    bool psram;
+  };
+  for (const auto& test : {Case{understated, true}, Case{embeddedNull, true}, Case{ordinary, false}}) {
+    fakeheap::reset(test.psram);
+    Storage.put(path, test.bytes);
+    ZipDirectoryCache cache;
+    EXPECT_TRUE(ZipFile(path, &cache).scanListsEntry(ENCRYPTION_MANIFEST));
+  }
 }

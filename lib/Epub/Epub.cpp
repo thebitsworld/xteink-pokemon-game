@@ -1,6 +1,7 @@
 #include "Epub.h"
 
 #include <ArduinoJson.h>
+#include <CoverCacheWriter.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <GifImageLayout.h>
@@ -37,6 +38,7 @@
 #include "Epub/parsers/ContentOpfParser.h"
 #include "Epub/parsers/TocNavParser.h"
 #include "Epub/parsers/TocNcxParser.h"
+#include "OpenProtectedBook.h"
 
 namespace {
 constexpr int kDefaultThumbHeight = 180;
@@ -207,9 +209,11 @@ bool cachedBmpMatchesDimensions(const std::string& path, const int width, const 
   }
 
   uint8_t header[26] = {};
-  const bool hasHeader = file.size() >= sizeof(header) && file.read(header, sizeof(header)) == sizeof(header);
+  const size_t fileSize = file.size();
+  const bool hasHeader = fileSize >= sizeof(header) && file.read(header, sizeof(header)) == sizeof(header);
   file.close();
-  const bool isBmp = hasHeader && header[0] == 'B' && header[1] == 'M';
+  // A thumbnail is written in place: one cut short (a flat battery, a full card) is made again.
+  const bool isBmp = hasHeader && header[0] == 'B' && header[1] == 'M' && fileSize >= static_cast<uint32_t>(readLe32(header + 2));
   const int32_t bmpWidth = isBmp ? readLe32(header + 18) : 0;
   const int32_t bmpHeight = isBmp ? readLe32(header + 22) : 0;
   const int32_t absHeight = bmpHeight < 0 ? -bmpHeight : bmpHeight;
@@ -954,8 +958,16 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
   return parsedAllCss ? CssParseStatus::Complete : CssParseStatus::Partial;
 }
 
-bool Epub::openProtection() const {
-  decryptor = freeink::content::openProtectedBook(filepath, protectionError);
+bool Epub::openProtection(const bool loading) const {
+  // While the book loads, the look for an encryption manifest shares the open file, and the directory it reads
+  // answers the lookups that follow.
+  if (loading) {
+    decryptor = withZip([this](ZipFile& zip) {
+      return freeink::content::openProtectedBook(filepath, protectionError, zip);
+    });
+  } else {
+    decryptor = freeink::content::openProtectedBook(filepath, protectionError);
+  }
   if (!protectionError.empty()) LOG_ERR("EBP", "Protected book: %s", protectionError.c_str());
   return protectionError.empty();
 }
@@ -967,7 +979,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
   zipDirectoryCache.clear();
   lastLoadFailure = OpenFailure::InvalidOrUnreadable;
   // Enforce access before loading any previously rendered cache.
-  if (!openProtection()) {
+  if (!openProtection(true)) {
     lastLoadFailure = protectionError == "access expired"         ? OpenFailure::LoanExpired
                       : protectionError == "loan date unverified" ? OpenFailure::LoanClockUnavailable
                       : protectionError == "out of memory"        ? OpenFailure::OutOfMemory
@@ -1144,7 +1156,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
   }
 
   // Build final book.bin
-  if (!bookMetadataCache->buildBookBin(filepath, bookMetadata)) {
+  if (!bookMetadataCache->buildBookBin(filepath, bookMetadata, &zipDirectoryCache)) {
     LOG_ERR("EBP", "Could not update mappings and sizes");
     if (bookMetadataCache->failedForLowMemory()) {
       lastLoadFailure = OpenFailure::OutOfMemory;
@@ -1397,22 +1409,15 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
       return false;
     }
 
-    FsFile coverBmp;
-    if (!Storage.openFileForWrite("EBP", getCoverBmpPath(cropped, toneProfile), coverBmp)) {
+    CoverCacheWriter coverBmp("EBP", getCoverBmpPath(cropped, toneProfile));
+    if (!coverBmp.open()) {
       coverJpg.close();
       return false;
     }
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "cover JPG decode");
     const bool success = JpegToBmpConverter::jpegFileToBmpStream(coverJpg, coverBmp, cropped, toneProfile);
-    // Explicitly close() files before leaving the converter path.
-    coverJpg.close();
-    coverBmp.close();
-
-    if (!success) {
-      LOG_ERR("EBP", "Failed to generate BMP from cover image");
-      Storage.remove(getCoverBmpPath(cropped, toneProfile).c_str());
-    }
-    return success;
+    const bool sourceClosed = coverJpg.close();
+    return coverBmp.publish(success && sourceClosed);
   }
 
   if (format == CoverFormat::Png) {
@@ -1426,22 +1431,15 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
       return false;
     }
 
-    FsFile coverBmp;
-    if (!Storage.openFileForWrite("EBP", getCoverBmpPath(cropped, toneProfile), coverBmp)) {
+    CoverCacheWriter coverBmp("EBP", getCoverBmpPath(cropped, toneProfile));
+    if (!coverBmp.open()) {
       coverPng.close();
       return false;
     }
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "cover PNG decode");
     const bool success = PngToBmpConverter::pngFileToBmpStream(coverPng, coverBmp, cropped, toneProfile);
-    // Explicitly close() files before leaving the converter path.
-    coverPng.close();
-    coverBmp.close();
-
-    if (!success) {
-      LOG_ERR("EBP", "Failed to generate BMP from PNG cover image");
-      Storage.remove(getCoverBmpPath(cropped, toneProfile).c_str());
-    }
-    return success;
+    const bool sourceClosed = coverPng.close();
+    return coverBmp.publish(success && sourceClosed);
   }
 
   if (format == CoverFormat::Gif) {

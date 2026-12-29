@@ -131,7 +131,9 @@ void BookFontSystem::registerFamily(const uint32_t family) {
     const EpdFont* styles[4] = {};
     for (size_t i = 0; i < faceCount_; ++i) {
       const auto& face = faces_[i];
-      if (face.family == family && face.font) styles[face.style] = face.font->atSize(points);
+      if (face.family != family || !face.font) continue;
+      if (face.style && i != regular) face.font->setEmphasized();
+      styles[face.style] = face.font->atSize(points);
     }
     if (!styles[0]) styles[0] = faces_[regular].font->atSize(points);
     renderer_->insertFont(fontId(family, points), EpdFontFamily(styles[0], styles[1], styles[2], styles[3]));

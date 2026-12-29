@@ -16,10 +16,14 @@ struct ZipDirectoryCache {
   uint32_t length = 0;
   uint16_t count = 0;
   bool attempted = false;
+  // Walking it gives what a scan on the card gives (which reads on past an understated directory and ends names at a
+  // NUL byte).
+  bool sameAsScan = false;
 
   void clear() {
     bytes.reset();
     path.clear();
     attempted = false;
+    sameAsScan = false;
   }
 };

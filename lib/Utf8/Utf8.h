@@ -28,7 +28,8 @@ void utf8ComposeNfcInPlace(char* buffer);
 // not o-with-stroke). Lives here rather than in a caller because the compose
 // table is a multi-KB static array: a second includer would be a second copy
 // in flash.
-uint32_t utf8DecomposedBase(uint32_t cp);
+// `mark`, when given, receives the combining mark that was taken off.
+uint32_t utf8DecomposedBase(uint32_t cp, uint32_t* mark = nullptr);
 
 // Returns true when text contains at least one Unicode letter/number-like
 // codepoint that can be sent to dictionary lookup. Punctuation, symbols,

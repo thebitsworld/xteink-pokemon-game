@@ -161,6 +161,8 @@ add_subdirectory(ui_preview)
 add_subdirectory(ui_symbol_fallback)
 add_subdirectory(absolute_grayscale)
 add_subdirectory(buffered_file)
+add_subdirectory(cover_cache_writer)
+add_subdirectory(percent_text)
 add_subdirectory(ota_boot_switch)
 add_subdirectory(http_redirect_policy)
 add_subdirectory(http_downloader)
@@ -207,6 +209,10 @@ add_test(NAME EpubBookMetadataBounds
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_book_metadata_bounds.py)
 add_test(NAME EpubMetadataBuildIo
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_metadata_build_io.py)
+add_test(NAME EpubSizeBatches
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_size_batches.py)
+add_test(NAME PngdecRomCrcPatch
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_patch_pngdec.py)
 add_subdirectory(frontlight_settings_boot)
 add_test(NAME TransferReliabilityRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_transfer_reliability.py)
