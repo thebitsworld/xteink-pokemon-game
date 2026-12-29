@@ -3,6 +3,8 @@
 #include "EpubReaderUtils.h"
 
 void ProgressBookIterator::rememberPath(const std::string&, const std::string&) {}
+#include <OwnedFileRead.h>
+
 #include "TwoSlotFile.h"
 
 class ProgressSlotsTest : public testing::Test {
@@ -35,6 +37,54 @@ TEST_F(ProgressSlotsTest, CorruptionAndInterruptedWritesRetainPreviousPosition) 
   EXPECT_EQ(loaded.pageNumber, 3);
   Storage.data(path + ".bak").bytes[3] ^= 1;
   EXPECT_FALSE(EpubReaderUtils::loadProgress(epub, loaded));
+}
+TEST_F(ProgressSlotsTest, UnreadableIsNotMissing) {
+  using EpubReaderUtils::ProgressRead;
+  EXPECT_EQ(EpubReaderUtils::readProgressPath(path, loaded), ProgressRead::Missing);
+  Storage.open(path.c_str(), O_RDWR | O_CREAT).close();  // created, then the power went: nothing was ever in it
+  EXPECT_EQ(EpubReaderUtils::readProgressPath(path, loaded), ProgressRead::Missing);
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 2, 10));
+  EXPECT_EQ(EpubReaderUtils::readProgressPath(path, loaded), ProgressRead::Loaded);
+  // One failed read in passing is tried again.
+  Storage.data(path).failReads = 1;
+  loaded = {};
+  EXPECT_EQ(EpubReaderUtils::readProgressPath(path, loaded), ProgressRead::Loaded);
+  EXPECT_EQ(loaded.pageNumber, 2);
+  Storage.data(path).failReads = 2;
+  EXPECT_EQ(EpubReaderUtils::readProgressPath(path, loaded), ProgressRead::Unreadable);
+  EXPECT_EQ(EpubReaderUtils::readProgressPath(path, loaded), ProgressRead::Loaded);
+  // Only the backup is there, and torn.
+  ASSERT_TRUE(Storage.rename(path.c_str(), (path + ".bak").c_str()));
+  Storage.data(path + ".bak").bytes[3] ^= 1;
+  EXPECT_EQ(EpubReaderUtils::readProgressPath(path, loaded), ProgressRead::Unreadable);
+}
+TEST_F(ProgressSlotsTest, ASaveOverUnreadableSlotsStaysTheNewest) {
+  for (int page = 1; page <= 5; ++page) ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, page, 10));
+  Storage.data(path).failReads = 2;
+  Storage.data(path + ".bak").failReads = 2;
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 0, 7, 9));
+  // Both read well again: neither may bring the old place back.
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.spineIndex, 0);
+  EXPECT_EQ(loaded.pageNumber, 7);
+}
+TEST_F(ProgressSlotsTest, SwappedFilesTellUnreadableFromMissing) {
+  using OwnedFileSwap::ReadResult;
+  uint8_t data[6];
+  size_t length = 0;
+  const auto read = [&] { return OwnedFileSwap::read("TEST", path, data, sizeof(data), 2, length); };
+  EXPECT_EQ(read(), ReadResult::Missing);
+  const uint8_t saved[] = {9, 0, 1, 2};
+  ASSERT_TRUE(OwnedFileSwap::save("TEST", path, saved, sizeof(saved)));
+  EXPECT_EQ(read(), ReadResult::Loaded);
+  EXPECT_EQ(length, 4u);
+  EXPECT_EQ(data[0], 9);
+  Storage.data(path).failReads = 1;
+  EXPECT_EQ(read(), ReadResult::Loaded);
+  Storage.data(path).failReads = 2;
+  EXPECT_EQ(read(), ReadResult::Unreadable);
+  Storage.data(path).bytes.resize(1);
+  EXPECT_EQ(read(), ReadResult::Unreadable);
 }
 TEST_F(ProgressSlotsTest, SoleLegacySnapshotSurvivesFirstUpgradeFailure) {
   auto legacy = Storage.open(path.c_str(), O_RDWR | O_CREAT);

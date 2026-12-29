@@ -2806,6 +2806,7 @@ void EpubReaderActivity::onEnter() {
       epub->getPath(), restartPageBuildSpine, restartPageBuildTarget, resumeAutoPageTurnAfterRestart);
 
   bool progressLoaded = false;
+  bool progressUnreadable = false;
   if (APP_STATE.pendingBookmarkSpine != UINT16_MAX && APP_STATE.pendingBookmarkProgress >= 0.0f) {
     // Resume from a bookmark selected on the Home screen
     currentSpineIndex = APP_STATE.pendingBookmarkSpine;
@@ -2823,7 +2824,9 @@ void EpubReaderActivity::onEnter() {
     APP_STATE.saveToFile();
   } else {
     EpubReaderUtils::Progress progress;
-    if (EpubReaderUtils::loadProgress(*epub, progress)) {
+    const auto read = EpubReaderUtils::readProgressPath(epub->getCachePath() + "/progress.bin", progress);
+    progressUnreadable = read == EpubReaderUtils::ProgressRead::Unreadable;
+    if (read == EpubReaderUtils::ProgressRead::Loaded) {
       progressLoaded = true;
       currentSpineIndex = progress.spineIndex;
       nextPageNumber = progress.pageNumber;
@@ -2847,6 +2850,10 @@ void EpubReaderActivity::onEnter() {
     if (textSpineIndex != 0) {
       currentSpineIndex = textSpineIndex;
     }
+  }
+  if (progressUnreadable) {
+    LOG_ERR("ERS", "Saved position unreadable: kept until the reader moves");
+    progressSaveDebouncer.protectFallback(static_cast<uint32_t>(currentSpineIndex) << 16);
   }
   if (progressLoaded) {
     openedSpine = currentSpineIndex;
@@ -3777,6 +3784,13 @@ void EpubReaderActivity::applyKeptPosition(const KeptPosition::Offer& offer) {
       position.hasVisibleTextOffset ? std::optional<uint32_t>(position.visibleTextOffset) : std::nullopt;
   section.reset();
   if (EpubReaderUtils::saveProgress(*epub, position.spineIndex, position.pageNumber, pageCount, visibleTextOffset)) {
+    if (progressSaveDebouncer.hasUnreadableProgress()) {
+      // Leaving before the new page is drawn must not save the start of the book over it.
+      progressSaveDebouncer = {};
+      progressSaveDebouncer.markPersisted(
+          (static_cast<uint32_t>(position.spineIndex) << 16) | static_cast<uint16_t>(position.pageNumber),
+          static_cast<uint32_t>(pageCount));
+    }
     RecentBookProgress::saveCachedEpubPercent(*epub, position.spineIndex, position.pageNumber, pageCount);
   } else {
     LOG_ERR("ERS", "Cannot save kept position; the reader saves it on the next page turn");
@@ -5377,7 +5391,9 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       std::string localChapterName = (tocIdx >= 0) ? epub->getTocItem(tocIdx).title : "";
       const std::string savedEpubPath = epub->getPath();
 
-      if (!saveProgress(currentSpineIndex, currentPage, totalPages)) {
+      if (progressSaveDebouncer.preservesFallback((static_cast<uint32_t>(currentSpineIndex) << 16) |
+                                                  static_cast<uint16_t>(currentPage)) ||
+          !saveProgress(currentSpineIndex, currentPage, totalPages)) {
         LOG_ERR("NBPS", "Aborting nearby position sync because current progress could not be saved");
         pendingSyncSaveError = true;
         requestUpdate();
@@ -8794,6 +8810,9 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
   if (!epub) {
     return false;
   }
+  const uint32_t positionKey = (static_cast<uint32_t>(spineIndex) << 16) | static_cast<uint16_t>(currentPage);
+  // Neither the file, Home's percentage nor a sync gets a start page shown for want of the saved position.
+  if (progressSaveDebouncer.preservesFallback(positionKey)) return true;
   std::optional<uint32_t> visibleTextOffset;
   // A preview section's page table describes the note, not the chapter being saved, so
   // its offsets must never be attached to the reading-origin save.
@@ -8813,7 +8832,6 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
     // Home reads this lightweight value instead of opening the EPUB, so keep it
     // in sync with the position file written above.
     RecentBookProgress::saveCachedEpubPercent(*epub, spineIndex, currentPage, pageCount);
-    const uint32_t positionKey = (static_cast<uint32_t>(spineIndex) << 16) | static_cast<uint16_t>(currentPage);
     progressSaveDebouncer.markPersisted(positionKey, static_cast<uint32_t>(pageCount));
     // Not the page count: it is an estimate while the chapter is being laid out.
     if (spineIndex != openedSpine || currentPage != openedPage) {

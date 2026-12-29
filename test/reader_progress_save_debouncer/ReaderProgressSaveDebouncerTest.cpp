@@ -74,3 +74,29 @@ TEST(ReaderProgressSaveDebouncer, ReturningToTheSavedPageIsNotSettled) {
   debouncer.markPersisted(26, 316);
   EXPECT_TRUE(debouncer.settledAt(26, 316));
 }
+
+TEST(ReaderProgressSaveDebouncer, AStartPageShownForAnUnreadablePlaceWaitsForTheReaderToMove) {
+  ReaderProgressSaveDebouncer debouncer;
+  constexpr uint32_t start = 3U << 16;
+  debouncer.protectFallback(start);
+  debouncer.observe(start, 100);
+  debouncer.observe(start, 120);  // a repaint or a new page count is no move
+  EXPECT_TRUE(debouncer.preservesFallback(start));
+  EXPECT_FALSE(debouncer.preservesFallback(start + 1));
+  debouncer.observe(start + 1, 120);
+  EXPECT_TRUE(debouncer.hasUnreadableProgress());  // not saved yet
+  debouncer.markPersisted(start + 1, 120);
+  EXPECT_FALSE(debouncer.hasUnreadableProgress());
+  EXPECT_FALSE(debouncer.preservesFallback(start));
+}
+
+TEST(ReaderProgressSaveDebouncer, APositionFromElsewhereReplacesTheFallback) {
+  ReaderProgressSaveDebouncer debouncer;
+  debouncer.protectFallback(0);
+  debouncer.observe(0, 20);
+  debouncer = {};
+  debouncer.markPersisted(5, 20);
+  EXPECT_FALSE(debouncer.hasPending());
+  EXPECT_FALSE(debouncer.hasUnreadableProgress());
+  EXPECT_EQ(debouncer.lastObservedPosition(), 5U);
+}

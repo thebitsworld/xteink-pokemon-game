@@ -696,7 +696,9 @@ bool StatsUploadActivity::hasUsableSavedPosition(const std::string& bookPath) {
   auto epub = makeUniqueNoThrow<Epub>(bookPath, "/.crosspoint");
   if (!epub) return true;  // can't tell: keep the pending bit
   EpubReaderUtils::Progress saved;
-  return EpubReaderUtils::loadProgress(*epub, saved) && saved.hasPageCount && saved.pageCount >= 1 &&
+  const auto read = EpubReaderUtils::readProgressPath(epub->getCachePath() + "/progress.bin", saved);
+  if (read == EpubReaderUtils::ProgressRead::Unreadable) return true;  // can't tell either
+  return read == EpubReaderUtils::ProgressRead::Loaded && saved.hasPageCount && saved.pageCount >= 1 &&
          saved.pageNumber < saved.pageCount;
 }
 

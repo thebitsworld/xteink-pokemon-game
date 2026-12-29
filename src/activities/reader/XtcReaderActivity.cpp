@@ -16,6 +16,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
+#include <OwnedFileRead.h>
 #include <OwnedFileSwap.h>
 
 #include <algorithm>
@@ -2319,6 +2320,7 @@ bool XtcReaderActivity::saveProgress(const uint32_t page) {
   if (!xtc) {
     return false;
   }
+  if (progressSaveDebouncer.preservesFallback(page)) return true;
 
   uint8_t data[4];
   data[0] = page & 0xFF;
@@ -2351,22 +2353,24 @@ bool XtcReaderActivity::flushQueuedProgress() {
 }
 
 void XtcReaderActivity::loadProgress() {
-  HalFile f;
   // A comic converted since it was last read starts on the first screen of the CBZ page it was left on.
   const bool fromComicPage = xtc->isConvertedComic() && !Storage.exists(xtc->progressPath().c_str());
   const std::string path = fromComicPage ? xtc->getCachePath() + "/progress.bin" : xtc->progressPath();
-  if (OwnedFileSwap::recover(path) && Storage.openFileForRead("XTR", path, f)) {
-    uint8_t data[4];
-    if (f.read(data, 4) == 4) {
-      currentPage = data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
-      if (fromComicPage) currentPage = xtc->convertedScreenForComicPage(currentPage);
+  uint8_t data[4];
+  size_t bytes = 0;
+  const auto read = OwnedFileSwap::read("XTR", path, data, sizeof(data), sizeof(data), bytes);
+  if (read == OwnedFileSwap::ReadResult::Unreadable) {
+    LOG_ERR("XTR", "Saved page unreadable: kept until the reader moves");
+    progressSaveDebouncer.protectFallback(currentPage);
+  }
+  if (read != OwnedFileSwap::ReadResult::Loaded) return;
 
-      // Validate page number
-      if (currentPage >= xtc->getPageCount()) {
-        currentPage = 0;
-      }
-    }
-    f.close();
+  currentPage = data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
+  if (fromComicPage) currentPage = xtc->convertedScreenForComicPage(currentPage);
+
+  // Validate page number
+  if (currentPage >= xtc->getPageCount()) {
+    currentPage = 0;
   }
 }
 
