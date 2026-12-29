@@ -1587,6 +1587,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   plus_glass::restoreAfterWake();  // Metalio Plus standby wake: start from the frame on the glass
 #endif
   renderer.begin();
+  // The first paint comes before loop() sets this each round.
+  renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());
 #if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
   // Metalio Plus: images at 16 levels (GfxRenderer::enableGray16); book images cache their levels too.
   ImageBlock::setLevelCache(renderer.enableGray16(plus_gray16::sink));
