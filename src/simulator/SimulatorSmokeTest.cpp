@@ -27,6 +27,7 @@
 #include "BookFontSystem.h"
 #include "BookmarkListSmokeTest.h"
 #include "ChargingLayoutSmokeTest.h"
+#include "FileMoveSmokeTest.h"
 #include "PageAheadSmokeTest.h"
 #include "ClippingSelectionSmokeTest.h"
 #include "OpdsCatalogSmokeTest.h"
@@ -9108,6 +9109,7 @@ class SimulatorSmokeTest {
     if (tickBookmarkListSmokeTest()) return;
     if (tickPageAheadSmokeTest()) return;
     if (tickChargingLayoutSmokeTest()) return;
+    if (tickFileMoveSmokeTest()) return;
 
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();

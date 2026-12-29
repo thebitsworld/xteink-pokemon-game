@@ -1814,26 +1814,31 @@ void CrossPointWebServer::handleMove() const {
     return;
   }
 
-  clearBookCache(itemPath.c_str());
   file.close();
-  const bool success = bookkey::moveFile(itemPath.c_str(), newPath.c_str());
-
-  if (success) {
-    LOG_DBG("WEB", "Moved file: %s -> %s", itemPath.c_str(), newPath.c_str());
-    if (!clearBookCachePreservingUserState(newPath.c_str(), true)) {
-      LOG_ERR("WEB", "File moved but cache refresh failed: %s", newPath.c_str());
-      server->send(500, "text/plain", "File moved, but could not refresh cached reading/sync data");
-      return;
-    }
-    ImageFolderIndex::invalidateForPath(itemPath.c_str());
-    sdFontSystem.markRegistryDirtyForPath(itemPath.c_str());
-    ImageFolderIndex::invalidateForPath(newPath.c_str());
-    sdFontSystem.markRegistryDirtyForPath(newPath.c_str());
-    server->send(200, "text/plain", "Moved successfully");
-  } else {
-    LOG_ERR("WEB", "Failed to move file: %s -> %s", itemPath.c_str(), newPath.c_str());
-    server->send(500, "text/plain", "Failed to move file");
+  // The reading position, bookmarks, clippings and statistics are kept by path: they move with the book.
+  const auto migration = BookMoveUtils::moveFilePreservingBookState(itemPath.c_str(), newPath.c_str());
+  if (migration == BookMoveUtils::RenameMigrationResult::DestinationStateExists) {
+    server->send(409, "text/plain", "That folder has saved reading data for this filename. Rename the file first.");
+    return;
   }
+  if (migration != BookMoveUtils::RenameMigrationResult::Success &&
+      migration != BookMoveUtils::RenameMigrationResult::KeepRenamed) {
+    LOG_ERR("WEB", "Failed to move file: %s -> %s", itemPath.c_str(), newPath.c_str());
+    server->send(500, "text/plain", "Could not move file while preserving saved reading data");
+    return;
+  }
+
+  LOG_DBG("WEB", "Moved file: %s -> %s", itemPath.c_str(), newPath.c_str());
+  ImageFolderIndex::invalidateForPath(itemPath.c_str());
+  sdFontSystem.markRegistryDirtyForPath(itemPath.c_str());
+  ImageFolderIndex::invalidateForPath(newPath.c_str());
+  sdFontSystem.markRegistryDirtyForPath(newPath.c_str());
+  if (migration == BookMoveUtils::RenameMigrationResult::KeepRenamed) {
+    LOG_ERR("WEB", "File moved, but some saved references were not: %s", newPath.c_str());
+    server->send(500, "text/plain", "File moved, but some saved references could not be updated. Refresh the file list.");
+    return;
+  }
+  server->send(200, "text/plain", "Moved successfully");
 }
 
 void CrossPointWebServer::handleDelete() const {
