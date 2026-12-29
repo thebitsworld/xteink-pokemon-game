@@ -91,12 +91,13 @@ constexpr uint32_t SECTION_CACHE_MAGIC = 0x535843FF;  // bytes: 0xFF, "CXS"
 // 163 / 0xB3: positive kerning within words of SD-card fonts counts in the layout (207), and drawn image
 // descriptions no longer count in the text positions but are listed at the end of the file (208). Both
 // numbers share one byte, so neither may be a number the other one had: 161 was the partial 0xA1 before, and 162 the
-// partial 0xA2. Go on in step (164 / 0xB4) and they stay apart.
-constexpr uint8_t SECTION_FILE_VERSION = 163;
+// partial 0xA2. Go on in step and they stay apart.
+// 164 / 0xB4: anchors name the page their own text is on, also inside long paragraphs (231).
+constexpr uint8_t SECTION_FILE_VERSION = 164;
 // Suspended incremental build: valid pages plus LUTs and a parse-watermark trailer.
 // Change this with layout or payload changes so stale partial pages cannot resume
 // under a different layout contract.
-constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xB3;
+constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xB4;
 constexpr uint32_t HEADER_SIZE =
     sizeof(bool) + 4 * sizeof(uint32_t) + sizeof(PublisherFonts) + sizeof(SECTION_CACHE_MAGIC) + sizeof(uint8_t) +
     sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(bool) + sizeof(uint8_t) + sizeof(uint16_t) + sizeof(uint16_t) +
@@ -1382,7 +1383,8 @@ std::optional<AnchorTextPosition> Section::findUnindexedAnchor(const std::string
 std::optional<uint16_t> Section::findAnchorDuringBuild(const std::string& anchor) const {
   if (!build_ || !build_->parser) return std::nullopt;
   for (const auto& [key, page] : build_->parser->getAnchors()) {
-    if (key == anchor) return page;
+    // Not before its page is written: until then the page is unknown (UINT16_MAX) or may still end the chapter.
+    if (key == anchor && page < builtPageCount_) return page;
   }
   return std::nullopt;
 }
