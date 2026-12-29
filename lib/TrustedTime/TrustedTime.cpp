@@ -11,11 +11,14 @@
 // can call the raw, synchronous lwIP sntp_stop rather than its queued wrapper.
 #define ESP_NETIF_COMPONENT_BUILD
 #include <esp_netif.h>
-#include <esp_netif_sntp.h>
+#include <esp_random.h>
 #include <esp_sntp.h>
 #undef SNTP_OPMODE_POLL
 #include <lwip/apps/sntp.h>
 #include <lwip/dns.h>
+#include <lwip/netdb.h>
+#include <lwip/sockets.h>
+#include <sys/time.h>
 #undef ESP_NETIF_COMPONENT_BUILD
 #else
 #include <esp_sntp.h>
@@ -25,6 +28,8 @@
 #include <cstdlib>
 #include <ctime>
 #include <mutex>
+
+#include "SntpQuery.h"
 
 namespace trustedtime {
 
@@ -45,7 +50,7 @@ constexpr int64_t MAX_RTC_LEAD_SECS = 31536000LL;
 // NVS wear guard: only rewrite the floor when it moved by at least this much.
 constexpr int64_t MIN_ADVANCE_SECS = 60;
 
-// xteink-pokemon: three NTP servers, asked together (lwIP keeps up to CONFIG_LWIP_SNTP_MAX_SERVERS = 3). With
+// xteink-pokemon: three NTP servers; syncNow() asks them in turn (SntpQuery.h). With
 // pool.ntp.org alone every reader failed to set its clock when the pool's Vietnamese members stopped answering
 // (2026-12-15: 4 of 5 tries timed out, time.google.com and time.cloudflare.com answered at once).
 #define TRUSTEDTIME_NTP_SERVER_1 "time.google.com"
@@ -101,17 +106,65 @@ void writeFloor(int64_t) {}
 void onTimeSynced(struct timeval*) { note(); }
 
 #ifndef SIMULATOR
-esp_err_t clearDnsCache(void*) {
-  dns_clear_cache();
-  return ESP_OK;
-}
-
 esp_err_t stopBackgroundSntp(void*) {
   // A pending SNTP DNS callback must run under the lwIP core lock before stop.
   dns_clear_cache();
   sntp_stop();
   return ESP_OK;
 }
+
+// The three servers over one UDP socket, for sntpquery::ask().
+class ServerSocket {
+ public:
+  ServerSocket() : socket_(::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) {}
+  ~ServerSocket() {
+    if (socket_ >= 0) ::close(socket_);
+  }
+  ServerSocket(const ServerSocket&) = delete;
+  ServerSocket& operator=(const ServerSocket&) = delete;
+
+  bool ready() const { return socket_ >= 0; }
+  static const char* name(const size_t server) { return NAMES[server]; }
+
+  uint32_t now() const { return millis(); }
+  uint64_t token() const { return static_cast<uint64_t>(esp_random()) << 32 | esp_random(); }
+  void pause(const uint32_t ms) const { delay(ms); }
+
+  bool send(const size_t server, const uint8_t* packet, const size_t length) {
+    sockaddr_in& address = addresses_[server];
+    if (address.sin_family != AF_INET) {
+      addrinfo hints = {};
+      hints.ai_family = AF_INET;
+      hints.ai_socktype = SOCK_DGRAM;
+      addrinfo* found = nullptr;
+      if (getaddrinfo(NAMES[server], "123", &hints, &found) != 0 || !found) {
+        LOG_INF("TIME", "No address for %s", NAMES[server]);
+        return false;
+      }
+      address = *reinterpret_cast<const sockaddr_in*>(found->ai_addr);
+      freeaddrinfo(found);
+    }
+    return ::sendto(socket_, packet, length, 0, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) ==
+           static_cast<int>(length);
+  }
+
+  size_t receive(uint8_t* buffer, const size_t capacity, const uint32_t waitMs) {
+    timeval wait = {static_cast<time_t>(waitMs / 1000), static_cast<suseconds_t>(waitMs % 1000 * 1000)};
+    // A zero wait would mean "for ever" here.
+    if (waitMs == 0) wait.tv_usec = 1000;
+    ::setsockopt(socket_, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof(wait));
+    const int got = ::recvfrom(socket_, buffer, capacity, 0, nullptr, nullptr);
+    return got > 0 ? static_cast<size_t>(got) : 0;
+  }
+
+  static constexpr size_t COUNT = 3;
+
+ private:
+  static constexpr const char* NAMES[COUNT] = {TRUSTEDTIME_NTP_SERVER_1, TRUSTEDTIME_NTP_SERVER_2,
+                                               TRUSTEDTIME_NTP_SERVER_3};
+  int socket_;
+  sockaddr_in addresses_[COUNT] = {};
+};
 #endif
 
 void configureSntp() {
@@ -187,30 +240,32 @@ void startSync() {
 bool syncNow(const uint32_t timeoutMs) {
   std::lock_guard<std::mutex> lock(syncLock);
 #ifndef SIMULATOR
-  // esp-netif deinit cannot stop a client started by Arduino configTzTime.
-  // Explicitly hand off the background client before creating the wait service.
+  // The background client would go on setting the clock beside this query.
   const esp_err_t stopResult = esp_netif_tcpip_exec(stopBackgroundSntp, nullptr);
   if (stopResult != ESP_OK) {
     LOG_ERR("TIME", "Failed to stop background NTP: %s", esp_err_to_name(stopResult));
     return false;
   }
-  esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG_MULTIPLE(
-      3, ESP_SNTP_SERVER_LIST(TRUSTEDTIME_NTP_SERVER_1, TRUSTEDTIME_NTP_SERVER_2, TRUSTEDTIME_NTP_SERVER_3));
-  config.sync_cb = &onTimeSynced;
-  const esp_err_t initResult = esp_netif_sntp_init(&config);
-  if (initResult != ESP_OK) {
-    LOG_ERR("TIME", "Failed to start NTP sync: %s", esp_err_to_name(initResult));
+  ServerSocket servers;
+  if (!servers.ready()) {
+    LOG_ERR("TIME", "NTP sync failed: no socket");
     return false;
   }
-  const esp_err_t syncResult = esp_netif_sntp_sync_wait(pdMS_TO_TICKS(timeoutMs));
-  // Retain HalClock's timeout cleanup: a later hostname lookup must not run a
-  // pending SNTP DNS callback from an application task while clearing the cache.
-  const esp_err_t clearResult = esp_netif_tcpip_exec(clearDnsCache, nullptr);
-  esp_netif_sntp_deinit();
-  if (clearResult != ESP_OK || syncResult != ESP_OK) {
-    LOG_ERR("TIME", "NTP sync failed: sync=%s DNS=%s", esp_err_to_name(syncResult), esp_err_to_name(clearResult));
+  const uint32_t startedAt = millis();
+  sntpquery::Time answer;
+  const int server = sntpquery::ask<ServerSocket::COUNT>(servers, timeoutMs, answer);
+  const unsigned long tookMs = millis() - startedAt;
+  if (server < 0) {
+    LOG_ERR("TIME", "NTP sync failed: no server answered in %lu ms", tookMs);
     return false;
   }
+  if (answer.seconds < MIN_VALID_EPOCH || answer.seconds > MAX_VALID_EPOCH) {
+    LOG_ERR("TIME", "NTP sync failed: %s sent an impossible time", ServerSocket::name(server));
+    return false;
+  }
+  const timeval tv = {static_cast<time_t>(answer.seconds), static_cast<suseconds_t>(answer.micros)};
+  settimeofday(&tv, nullptr);
+  LOG_INF("TIME", "Time from %s in %lu ms", ServerSocket::name(server), tookMs);
   note();
   return true;
 #else
