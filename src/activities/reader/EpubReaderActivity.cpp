@@ -3997,7 +3997,8 @@ void EpubReaderActivity::loop() {
 #endif
 
   const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput,
-                                                      epub && ReaderUtils::isRtlBookLanguage(epub->getLanguage()));
+                                                      epub && ReaderUtils::isRtlBookLanguage(epub->getLanguage()),
+                                                      /*hasMenu=*/true);
   const int bottomTapHeight =
       SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom).hidden ? 0
       : automaticPageTurnActive
@@ -4219,7 +4220,7 @@ void EpubReaderActivity::loop() {
 
   if (automaticPageTurnActive && !endOfBookMenuOpen) {
     if (confirmReleased || (!touch.prev && !touch.next && wasBackReleased()) ||
-        ReaderUtils::isTouchMenuGesture(mappedInput)) {
+        touch.menu || ReaderUtils::isTouchMenuGesture(mappedInput)) {
       automaticPageTurnActive = false;
       // updates chapter title space to indicate page turn disabled
       requestUpdate();
@@ -4280,7 +4281,7 @@ void EpubReaderActivity::loop() {
   }
 
   // Enter reader menu activity.
-  if (!endOfBookMenuOpen && (confirmReleased || ReaderUtils::isTouchMenuGesture(mappedInput))) {
+  if (!endOfBookMenuOpen && (confirmReleased || touch.menu || ReaderUtils::isTouchMenuGesture(mappedInput))) {
     openReaderMenu();
   }
 

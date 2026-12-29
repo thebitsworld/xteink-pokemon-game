@@ -190,7 +190,8 @@ bool isWebSettingAvailable(const SettingInfo& setting) {
   const bool isTouchSetting =
       setting.nameId == StrId::STR_WORD_HOLD_ACTION || setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
       setting.nameId == StrId::STR_NEXT_PAGE || setting.nameId == StrId::STR_PREV_PAGE ||
-      setting.nameId == StrId::STR_TAP_HIDE_STATUS_BAR || setting.nameId == StrId::STR_PINCH_FONT_RESIZE ||
+      setting.nameId == StrId::STR_TAP_ZONES || setting.nameId == StrId::STR_TAP_HIDE_STATUS_BAR ||
+      setting.nameId == StrId::STR_PINCH_FONT_RESIZE ||
       setting.nameId == StrId::STR_TWO_FINGER_ROTATION || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_UP ||
       setting.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT ||
       setting.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT || setting.nameId == StrId::STR_LEFT_EDGE_UP ||

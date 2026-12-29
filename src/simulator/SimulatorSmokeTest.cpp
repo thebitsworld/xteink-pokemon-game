@@ -3275,6 +3275,22 @@ class SimulatorSmokeTest {
         }
       }
     }
+    // The tap zones' menu third belongs to readers with a menu; elsewhere it turns on.
+    SETTINGS.pageTurnGesture = SETTINGS.previousPageGesture = CrossPointSettings::TAP_ONLY;
+    const uint8_t savedZones = SETTINGS.tapZoneLayout;
+    SETTINGS.tapZoneLayout = static_cast<uint8_t>(tap_zones::Layout::MenuMiddle);
+    for (const bool hasMenu : {false, true}) {
+      for (const int x : {1, width / 2, width - 2}) {
+        mappedInputManager.simulatorInjectTouchDown(x, y);
+        mappedInputManager.simulatorInjectTouchRelease(x, y);
+        const auto result = ReaderUtils::detectTouchPageTurn(renderer, mappedInputManager, false, hasMenu);
+        const bool menu = hasMenu && x == width / 2;
+        if (result.menu != menu || result.prev != (x == 1) || result.next != (x != 1 && !menu))
+          fail("Menu tap zone mismatch: hasMenu=%d x=%d", hasMenu, x);
+        mappedInputManager.simulatorClearInputFrame();
+      }
+    }
+    SETTINGS.tapZoneLayout = savedZones;
     // Real vertical swipes must never also produce a page tap.
     for (const bool fromTop : {false, true}) {
       const int startY = fromTop ? 1 : height - 2;

@@ -16,6 +16,7 @@
 #include "ReaderStatusBarTapTarget.h"
 #include "ReaderTiltPageTurn.h"
 #include "components/UITheme.h"
+#include "util/TapZones.h"
 
 namespace ReaderUtils {
 
@@ -139,14 +140,17 @@ struct TouchPageTurn {
   int x;
   int y;
   unsigned long heldMs;
+  bool menu = false;  // the tap zones' menu third (SETTINGS.tapZoneLayout)
 };
 
+// hasMenu: this reader opens a menu on TouchPageTurn::menu; without one that zone turns on.
 inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const MappedInputManager& input,
-                                         const bool rtlBook = false) {
+                                         const bool rtlBook = false, const bool hasMenu = false) {
 #if !CROSSINK_APP_CAP_TOUCH
   (void)renderer;
   (void)input;
   (void)rtlBook;
+  (void)hasMenu;
   return {false, false, false, 0, 0, 0};
 #else
   TouchPageTurn result{false, false, false, 0, 0, 0};
@@ -191,12 +195,19 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
 
   // Give the entire page tap area to the sole tap-enabled direction. When
   // both accept taps, RTL books and Inverted Tap each swap their shared zones.
+  // A menu zone keeps its third either way.
   if (SETTINGS.disablePageTurnGestures) return result;
   const bool nextTaps = allowsTap(SETTINGS.pageTurnGesture);
   const bool previousTaps = allowsTap(SETTINGS.previousPageGesture);
-  const bool invertedTaps = (SETTINGS.pageTurnGesture == CrossPointSettings::INVERTED_TAP ||
-                             SETTINGS.previousPageGesture == CrossPointSettings::INVERTED_TAP) != rtlBook;
-  const bool nextZone = invertedTaps ? x < (width * 2) / 3 : x >= width / 3;
+  const bool invertedTaps = SETTINGS.pageTurnGesture == CrossPointSettings::INVERTED_TAP ||
+                            SETTINGS.previousPageGesture == CrossPointSettings::INVERTED_TAP;
+  const auto zone = tap_zones::zoneAt(static_cast<tap_zones::Layout>(SETTINGS.tapZoneLayout), x, y, width,
+                                      renderer.getScreenHeight(), invertedTaps, rtlBook, hasMenu);
+  if (zone == tap_zones::Zone::Menu) {
+    result.menu = true;
+    return result;
+  }
+  const bool nextZone = zone == tap_zones::Zone::Next;
   result.next = nextTaps && (!previousTaps || nextZone);
   result.prev = previousTaps && (!nextTaps || !nextZone);
   return result;

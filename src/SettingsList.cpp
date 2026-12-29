@@ -457,6 +457,12 @@ constexpr SettingDef BASE_SETTINGS[] = {
      .labels = {StrId::STR_TAP_AND_SWIPE, StrId::STR_TAP_ONLY, StrId::STR_SWIPE_ONLY, StrId::STR_INVERTED_TAP,
                 StrId::STR_DISABLED},
      .key = "previousPageGesture"},
+    // tap_zones::Layout, in its order.
+    {.name = StrId::STR_TAP_ZONES, .type = SettingType::ENUM, .category = StrId::STR_CAT_CONTROLS,
+     .field = &CrossPointSettings::tapZoneLayout,
+     .labels = {StrId::STR_TAP_ZONES_LEFT_THIRD, StrId::STR_TAP_ZONES_LEFT_HALF, StrId::STR_TAP_ZONES_TOP_THIRD,
+                StrId::STR_TAP_ZONES_MENU},
+     .key = "tapZoneLayout"},
     toggle(StrId::STR_TAP_HIDE_STATUS_BAR, &CrossPointSettings::tapToHideStatusBar, "tapToHideStatusBar",
            StrId::STR_CAT_CONTROLS),
 
@@ -838,8 +844,8 @@ bool isEdgeSwipeRow(const StrId name) {
 
 bool isTouchRow(const StrId name) {
   return name == StrId::STR_WORD_HOLD_ACTION || name == StrId::STR_DISABLE_TOUCHSCREEN ||
-         name == StrId::STR_NEXT_PAGE || name == StrId::STR_PREV_PAGE || name == StrId::STR_TAP_HIDE_STATUS_BAR ||
-         isTwoFingerRow(name) || isEdgeSwipeRow(name);
+         name == StrId::STR_NEXT_PAGE || name == StrId::STR_PREV_PAGE || name == StrId::STR_TAP_ZONES ||
+         name == StrId::STR_TAP_HIDE_STATUS_BAR ||         isTwoFingerRow(name) || isEdgeSwipeRow(name);
 }
 
 // What this reader shows of the base rows: which ones, and with which options. Availability controls the UI, never
