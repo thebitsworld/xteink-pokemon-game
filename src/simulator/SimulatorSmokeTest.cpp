@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 
 #include "BookFontSystem.h"
 #include "BookmarkListSmokeTest.h"
@@ -44,8 +45,6 @@
 #include <ScalableBuiltins.h>
 #include <builtinFonts/bitter_12_regular.h>
 #endif
-
-#include <fstream>
 
 #include "FontInstaller.h"
 #include "TtfRenderProfileStore.h"
@@ -4407,8 +4406,58 @@ class SimulatorSmokeTest {
     LOG_INF("SMOKE", "Simulator smoke test passed: tilt settings order, device toggle, disk and JSON persistence");
   }
 
+  // CROSSINK_DUMP_SETTINGS=<file>: every settings row as text, to compare two builds after changing the catalog.
+  static void dumpSettings(const char* path) {
+    std::ofstream out(path);
+    const auto offsetOf = [](const void* field) {
+      return static_cast<long>(static_cast<const char*>(field) - reinterpret_cast<const char*>(&SETTINGS));
+    };
+    const auto dump = [&](const char* title, const std::vector<SettingInfo>& rows) {
+      out << "== " << title << " " << rows.size() << "\n";
+      for (const auto& s : rows) {
+        out << I18N.get(s.nameId) << "|type " << static_cast<int>(s.type) << "|key " << (s.key ? s.key : "-")
+            << "|cat " << I18N.get(s.category) << "|range " << s.valueRange.min << "-" << s.valueRange.max << "/"
+            << s.valueRange.step << "|action " << static_cast<int>(s.action) << "|field "
+            << (s.valuePtr ? offsetOf(&(SETTINGS.*(s.valuePtr))) : -1L) << ","
+            << (s.value16Ptr ? offsetOf(&(SETTINGS.*(s.value16Ptr))) : -1L) << "|text " << s.stringOffset << "+"
+            << s.stringMaxLen << (s.obfuscated ? " obf" : "") << "|dynamic " << (s.valueGetter ? 1 : 0)
+            << (s.valueSetter ? 1 : 0) << (s.stringGetter ? 1 : 0) << (s.stringSetter ? 1 : 0);
+        if (s.valueGetter) out << "=" << static_cast<int>(s.valueGetter());
+        if (s.stringGetter) out << "=" << s.stringGetter();
+        out << "|options";
+        for (size_t i = 0; i < settingEnumOptionCount(s); ++i) {
+          out << " [" << settingEnumOptionLabel(s, static_cast<uint8_t>(i));
+          if (i < s.enumRawValues.size()) out << "=" << static_cast<int>(s.enumRawValues[i]);
+          out << "]";
+        }
+        out << "\n";
+      }
+    };
+    DictionaryRegistry dictionaries;
+    const uint8_t tracking = SETTINGS.trackReadingStats;
+    for (const uint8_t track : {1, 0}) {
+      SETTINGS.trackReadingStats = track;
+      dump("base", getBaseSettingsList());
+      dump("list", getSettingsList());
+      for (const StrId category : {StrId::STR_CAT_DISPLAY, StrId::STR_CAT_READER, StrId::STR_CAT_CONTROLS,
+                                   StrId::STR_CAT_SYSTEM, StrId::STR_CAT_DESK, StrId::STR_SYNC_SERVER}) {
+        dump(I18N.get(category), getSettingsList(&sdFontSystem.registry(), &dictionaries, category));
+      }
+    }
+    SETTINGS.trackReadingStats = tracking;
+    JsonDocument saved;
+    SETTINGS.toJson(saved);
+    std::string json;
+    serializeJsonPretty(saved, json);
+    out << json << "\n";
+  }
+
   // Settings builds a page from the rows of one category only: the page must come out as from every row.
   static void verifySettingsPagesFromTheirCategory() {
+    if (const char* path = std::getenv("CROSSINK_DUMP_SETTINGS")) {
+      dumpSettings(path);
+      std::_Exit(0);
+    }
     using Builder = std::vector<SettingInfo> (*)(const std::vector<SettingInfo>&);
     struct Page {
       const char* name;

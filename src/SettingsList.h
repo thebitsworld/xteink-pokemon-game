@@ -134,16 +134,6 @@ inline std::string sideButtonGroupLabel(const bool up) {
   return std::string(up ? tr(STR_DIR_LEFT) : tr(STR_DIR_RIGHT)) + "/" + (up ? tr(STR_DIR_UP) : tr(STR_DIR_DOWN));
 }
 
-inline SettingInfo buildFontSizeSetting(const SdCardFontRegistry* registry) {
-  if (registry && SETTINGS.sdFontFamilyName[0] != '\0') {
-    const SdCardFontFamilyInfo* family = registry->findFamily(SETTINGS.sdFontFamilyName);
-    if (family && !family->files.empty()) {
-      return buildSdFontSizeSetting(*family);
-    }
-  }
-  return buildBuiltinFontSizeSetting();
-}
-
 inline uint8_t closestPointSizeIndex(const std::vector<uint8_t>& sizes, const uint8_t targetPointSize) {
   if (sizes.empty()) return 0;
 
@@ -342,43 +332,6 @@ inline SettingInfo buildDictionarySetting(const DictionaryRegistry& dictRegistry
     }
   };
 
-  return s;
-}
-
-inline SettingInfo buildSleepScreenSetting() {
-  std::vector<StrId> labels = {StrId::STR_NONE_OPT,
-                               StrId::STR_DARK,
-                               StrId::STR_LIGHT,
-                               StrId::STR_CUSTOM,
-                               StrId::STR_COVER,
-                               StrId::STR_COVER_CUSTOM,
-                               StrId::STR_COVER_TRANSPARENT,
-                               StrId::STR_PAGE_OVERLAY,
-                               StrId::STR_READING_STATS,
-                               StrId::STR_SLEEP_BOOK_CARD,
-                               StrId::STR_SLEEP_BOOK_CARD_STATS,
-                               StrId::STR_QUICK_RESUME};
-  std::vector<uint8_t> rawValues = {
-      static_cast<uint8_t>(CrossPointSettings::BLANK),
-      static_cast<uint8_t>(CrossPointSettings::DARK),
-      static_cast<uint8_t>(CrossPointSettings::LIGHT),
-      static_cast<uint8_t>(CrossPointSettings::CUSTOM),
-      static_cast<uint8_t>(CrossPointSettings::COVER),
-      static_cast<uint8_t>(CrossPointSettings::COVER_CUSTOM),
-      static_cast<uint8_t>(CrossPointSettings::COVER_OVERLAY),
-      static_cast<uint8_t>(CrossPointSettings::OVERLAY),
-      static_cast<uint8_t>(CrossPointSettings::READING_STATS_SLEEP),
-      static_cast<uint8_t>(CrossPointSettings::MINIMAL_SLEEP),
-      static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP),
-      static_cast<uint8_t>(CrossPointSettings::QUICK_RESUME),
-  };
-#if defined(CROSSINK_ENABLE_VANQUYEN)
-  labels.push_back(StrId::STR_VANQUYEN);
-  rawValues.push_back(static_cast<uint8_t>(CrossPointSettings::VANQUYEN_SLEEP));
-#endif
-  SettingInfo s = SettingInfo::Enum(StrId::STR_SLEEP_SCREEN, &CrossPointSettings::sleepScreen, std::move(labels),
-                                    "sleepScreen", StrId::STR_CAT_DISPLAY);
-  s.withEnumRawValues(std::move(rawValues));
   return s;
 }
 
@@ -616,9 +569,8 @@ inline SettingInfo buildHomeButtonActionSetting(const StrId nameId, uint8_t Cros
   return buildShortcutSetting(nameId, valuePtr, key, ShortcutOptionCatalog::HomeButton);
 }
 
-inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t CrossPointSettings::* const valuePtr,
-                                                const char* const key) {
-  SettingInfo setting = buildShortcutSetting(nameId, valuePtr, key, ShortcutOptionCatalog::SideButton);
+// Side and front keys: the reader's own actions after the shared ones.
+inline void appendSideButtonReaderOptions(SettingInfo& setting) {
   constexpr std::pair<CrossPointSettings::SIDE_BUTTON_ACTION, StrId> readerActions[] = {
       {CrossPointSettings::SIDE_PREVIOUS_CHAPTER, StrId::STR_PREVIOUS_CHAPTER},
       {CrossPointSettings::SIDE_NEXT_CHAPTER, StrId::STR_NEXT_CHAPTER},
@@ -631,258 +583,61 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
     setting.enumValues.push_back(label);
     setting.enumRawValues.push_back(action);
   }
-  return setting;
 }
 
 // Shared settings list used by both the device settings UI and the web settings API.
 // Each entry has a key (for JSON API) and category (for grouping).
 // ACTION-type entries and entries without a key are device-only.
 //
-// UI consumers own their descriptors; persistence visits and releases each entry.
-// Counts include conditional publisher-font, touch and slide-switch entries.
-// This fork adds 9 entries (the Wi-Fi switch is the 9th) to upstream's 112 (3 Slideshow, 2 Pokemon, 3 feature switches: Pokemon,
-// Applications, Slideshow), plus Bluetooth and Desk where built. Keep it exact: one entry too many
-// doubles the vector - the simulator smoke test checks it.
-#if CROSSINK_BLUETOOTH
-inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
-#else
-inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
-#endif
-#if FREEINK_DEVICE_METALIO_PLUS
-#if CROSSINK_AI_VOICE
-inline constexpr size_t PLUS_SETTINGS_COUNT = 14;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation, screen sweep, AI key (SettingsList.cpp)
-#else
-inline constexpr size_t PLUS_SETTINGS_COUNT = 13;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation, screen sweep (SettingsList.cpp)
-#endif
-#else
-inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
-#endif
+// The rows are a constant table in SettingsList.cpp (PLAN 236): a new row is one entry there, nothing to count here.
+// UI consumers own their descriptors; persistence and the web page visit and release each entry.
 #if CROSSINK_DESK
-inline constexpr size_t DESK_SETTINGS_COUNT = 19;  // Desk mode (SettingsList.cpp, under CROSSINK_DESK)
+inline constexpr size_t DESK_SETTINGS_COUNT = 19;  // room for the Desk page's rows
 #else
 inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
-#if defined(CROSSINK_ENABLE_VANQUYEN)
-inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 3;  // its on/off switch, its orientation, the cultivator's look
-#else
-inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 0;
-#endif
-#if CROSSINK_TTS
-inline constexpr size_t TTS_SETTINGS_COUNT = 4;  // read aloud voice, size, speed, highlight (SettingsList.cpp)
-#else
-inline constexpr size_t TTS_SETTINGS_COUNT = 0;
-#endif
-// The SD font size range (SettingsList.cpp): not on the Plus, which downloads only its own size set.
-#if (defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS)
-inline constexpr size_t SD_FONT_RANGE_SETTINGS_COUNT = 0;
-#else
-inline constexpr size_t SD_FONT_RANGE_SETTINGS_COUNT = 1;
-#endif
-#if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 137 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
-                                                 BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT +
-                                                 TTS_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
-#else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 136 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
-                                                 BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT +
-                                                 TTS_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
-#endif
-
 #if FREEINK_DEVICE_PICCO
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 1;
 #else
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
 #endif
 
-inline size_t getBaseSettingsCapacity() { return BASE_SETTINGS_CAPACITY + 4 + SLIDE_SWITCH_SETTINGS_COUNT; }
+// The number of rows in the table.
+size_t getBaseSettingsCapacity();
 
 using SettingVisitor = void (*)(SettingInfo&&, void*);
-// Inspect or move each descriptor during the callback; borrowed references expire on return.
-void forEachBaseSetting(SettingVisitor visitor, void* context);
+// One descriptor at a time, for persistence: inspect or move it during the callback; borrowed references expire on
+// return. With a category, only its rows and those without one.
+void forEachBaseSetting(SettingVisitor visitor, void* context, StrId category = StrId::STR_NONE_OPT);
+// The same for the rows this reader shows, with the options it has (getSettingsList() without the dictionary rows).
+void forEachSetting(SettingVisitor visitor, void* context, const SdCardFontRegistry* registry = nullptr,
+                    StrId category = StrId::STR_NONE_OPT);
 
 template <typename Visitor>
-void forEachBaseSetting(Visitor&& visitor) {
-  forEachBaseSetting(
-      [](SettingInfo&& setting, void* context) {
-        (*static_cast<std::remove_reference_t<Visitor>*>(context))(std::move(setting));
-      },
-      &visitor);
+void visitSetting(SettingInfo&& setting, void* context) {
+  (*static_cast<std::remove_reference_t<Visitor>*>(context))(std::move(setting));
+}
+
+template <typename Visitor>
+void forEachBaseSetting(Visitor&& visitor, const StrId category = StrId::STR_NONE_OPT) {
+  forEachBaseSetting(visitSetting<Visitor>, &visitor, category);
+}
+
+template <typename Visitor>
+void forEachSetting(Visitor&& visitor, const SdCardFontRegistry* registry = nullptr,
+                    const StrId category = StrId::STR_NONE_OPT) {
+  forEachSetting(visitSetting<Visitor>, &visitor, registry, category);
 }
 
 // The rows getSettingsList() adds for a dictionary registry.
 inline constexpr size_t DICTIONARY_SETTINGS_COUNT = 3;
 
-// With a category, only its rows and those without one, counted first so that the vector never grows: every row at once
-// is one block of 24 KB, which the X3 / X4 do not have while the Library is scanned (PLAN 227).
+// Owned lists for the UI. Always name a category on the reader: every row at once is one block of 22 KB, which the
+// X3 / X4 do not have while the Library is scanned (PLAN 227).
 std::vector<SettingInfo> getBaseSettingsList(StrId category = StrId::STR_NONE_OPT);
-
-inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* registry = nullptr,
-                                                const DictionaryRegistry* dictRegistry = nullptr,
-                                                const StrId category = StrId::STR_NONE_OPT) {
-  std::vector<SettingInfo> v = getBaseSettingsList(category);
-  // Availability controls the UI, never whether preferences survive a save.
-  if (!QuickActions::supportsTiltPageTurn()) {
-    v.erase(std::remove_if(v.begin(), v.end(), isTiltPageTurnSetting), v.end());
-    for (auto& setting : v) {
-      if (settingKeyIs(setting, "shortPwrBtn") || settingKeyIs(setting, "longPwrBtn")) {
-        removeEnumRawValue(setting, static_cast<uint8_t>(CrossPointSettings::TOGGLE_TILT_PAGE_TURN));
-      } else if (setting.nameId == StrId::STR_LONG_PRESS_MENU_ACTION ||
-                 setting.nameId == StrId::STR_LONG_PRESS_BACK_ACTION) {
-        removeEnumRawValue(setting, static_cast<uint8_t>(CrossPointSettings::LONG_MENU_TOGGLE_TILT_PAGE_TURN));
-      }
-    }
-  }
-  if (!SETTINGS.shouldTrackReadingStats()) {
-    for (auto& setting : v) {
-      if (setting.valuePtr == &CrossPointSettings::sleepScreen) {
-        removeEnumRawValue(setting, static_cast<uint8_t>(CrossPointSettings::READING_STATS_SLEEP));
-        removeEnumRawValue(setting, static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP));
-      } else if (setting.valuePtr == &CrossPointSettings::shortPwrBtn ||
-                 setting.valuePtr == &CrossPointSettings::longPwrBtn ||
-                 setting.valuePtr == &CrossPointSettings::homeButtonTapAction ||
-                 setting.valuePtr == &CrossPointSettings::homeButtonDoubleTapAction ||
-                 setting.valuePtr == &CrossPointSettings::homeButtonLongPressAction ||
-                 isSideButtonActionSetting(setting) || isFrontButtonActionSetting(setting)) {
-        removeEnumRawValue(setting, CrossPointSettings::READING_STATS);
-      } else if (setting.valuePtr == &CrossPointSettings::powerChordAction ||
-                 setting.valuePtr == &CrossPointSettings::sideButtonChordAction) {
-        removeEnumRawValue(setting,
-                           shortcutRawValue(ShortcutOptionCatalog::ButtonChord, CrossPointSettings::READING_STATS));
-      } else if (setting.valuePtr == &CrossPointSettings::longPressMenuAction ||
-                 setting.valuePtr == &CrossPointSettings::longPressBackAction) {
-        removeEnumRawValue(setting, static_cast<uint8_t>(CrossPointSettings::LONG_MENU_READING_STATS));
-      }
-    }
-  }
-  if (!deviceHasFrontButtons()) {
-    v.erase(
-        std::remove_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_MENU_NAVIGATION; }),
-        v.end());
-  }
-  const bool hasTouch = gpio.hasTouch();
-  if (!hasTouch) {
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [](const SettingInfo& s) {
-                             return s.nameId == StrId::STR_WORD_HOLD_ACTION ||
-                                    s.nameId == StrId::STR_DISABLE_TOUCHSCREEN || s.nameId == StrId::STR_NEXT_PAGE ||
-                                    s.nameId == StrId::STR_PREV_PAGE || s.nameId == StrId::STR_TAP_HIDE_STATUS_BAR ||
-                                    s.nameId == StrId::STR_PINCH_FONT_RESIZE ||
-                                    s.nameId == StrId::STR_TWO_FINGER_ROTATION ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_UP ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT ||
-                                    s.nameId == StrId::STR_LEFT_EDGE_UP || s.nameId == StrId::STR_LEFT_EDGE_DOWN ||
-                                    s.nameId == StrId::STR_RIGHT_EDGE_UP || s.nameId == StrId::STR_RIGHT_EDGE_DOWN;
-                           }),
-            v.end());
-  }
-  if (!gpio.supportsMultiTouch()) {
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [](const SettingInfo& s) {
-                             return s.nameId == StrId::STR_PINCH_FONT_RESIZE ||
-                                    s.nameId == StrId::STR_TWO_FINGER_ROTATION ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_UP ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT;
-                           }),
-            v.end());
-  }
-  for (auto& setting : v) {
-    const bool isConfigurableSwipe =
-        setting.nameId == StrId::STR_TWO_FINGER_SWIPE_UP || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN ||
-        setting.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT ||
-        setting.nameId == StrId::STR_LEFT_EDGE_UP || setting.nameId == StrId::STR_LEFT_EDGE_DOWN ||
-        setting.nameId == StrId::STR_RIGHT_EDGE_UP || setting.nameId == StrId::STR_RIGHT_EDGE_DOWN;
-    if (!isConfigurableSwipe) continue;
-    if (!Frontlight.present()) {
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS);
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_BRIGHTNESS);
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_WARMTH);
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_WARMTH);
-    } else if (!Frontlight.hasColorTemperature()) {
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_WARMTH);
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_WARMTH);
-    }
-  }
-  if (hasTouch) {
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [](const SettingInfo& s) {
-                             return s.nameId == StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION ||
-                                    s.nameId == StrId::STR_SUNLIGHT_FADING_FIX;
-                           }),
-            v.end());
-
-  }
-  if (!gpio.hasHomeKey()) {
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [](const SettingInfo& s) {
-                             return s.nameId == StrId::STR_IN_READER || s.nameId == StrId::STR_HOME_BUTTON_TAP ||
-                                    s.nameId == StrId::STR_HOME_BUTTON_DOUBLE_TAP ||
-                                    settingKeyIs(s, "homeButtonLongPressAction");
-                           }),
-            v.end());
-    for (auto& setting : v) {
-      if (settingKeyIs(setting, "shortPwrBtn") || settingKeyIs(setting, "longPwrBtn")) {
-        removeEnumRawValue(setting, CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER);
-      } else if (settingKeyIs(setting, "powerChordAction") || settingKeyIs(setting, "sideButtonChordAction")) {
-        removeEnumRawValue(setting, shortcutRawValue(ShortcutOptionCatalog::ButtonChord,
-                                                     CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER));
-      }
-    }
-  }
-  if (!Frontlight.present() || !gpio.hasTouch()) {
-    for (auto& setting : v) {
-      if (!settingKeyIs(setting, "shortPwrBtn") && !settingKeyIs(setting, "longPwrBtn") &&
-          !settingKeyIs(setting, "powerChordAction") && !settingKeyIs(setting, "sideButtonChordAction")) {
-        continue;
-      }
-      const auto catalog = settingKeyIs(setting, "powerChordAction") || settingKeyIs(setting, "sideButtonChordAction")
-                               ? ShortcutOptionCatalog::ButtonChord
-                               : ShortcutOptionCatalog::PowerButton;
-      if (!Frontlight.present()) {
-        removeEnumRawValue(setting, shortcutRawValue(catalog, CrossPointSettings::TOGGLE_FRONTLIGHT));
-      }
-      if (!gpio.hasTouch()) {
-        removeEnumRawValue(setting, shortcutRawValue(catalog, CrossPointSettings::TOGGLE_TOUCHSCREEN));
-      }
-    }
-  }
-  if (!CrossPointSettings::isRefreshNeverAvailable()) {
-    for (auto& setting : v) {
-      if (setting.nameId == StrId::STR_REFRESH_FREQ) {
-        removeEnumRawValue(setting, CrossPointSettings::REFRESH_NEVER);
-      }
-    }
-  }
-  if (registry && registry->getFamilyCount() > 0) {
-    auto it = std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_FONT_FAMILY; });
-    if (it != v.end()) {
-      *it = buildFontFamilySetting(registry);
-    }
-    auto fontSizeIt =
-        std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_FONT_SIZE; });
-    if (fontSizeIt != v.end()) {
-      *fontSizeIt = buildFontSizeSetting(registry);
-    }
-  }
-  if (dictRegistry && (category == StrId::STR_NONE_OPT || category == StrId::STR_CAT_READER)) {
-    if (dictRegistry->count() > 0) {
-      auto fontSizeIt =
-          std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_FONT_SIZE; });
-      const size_t insertIndex =
-          fontSizeIt == v.end() ? v.size() : static_cast<size_t>(std::distance(v.begin(), fontSizeIt) + 1);
-      v.insert(v.begin() + insertIndex, buildDictionaryFontFamilySetting(registry));
-      v.insert(v.begin() + insertIndex + 1, buildDictionaryFontSizeSetting(registry));
-    }
-    auto guideIt =
-        std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_GUIDE_READING; });
-    const auto insertPos = guideIt == v.end() ? v.end() : guideIt + 1;
-    v.insert(insertPos, buildDictionarySetting(*dictRegistry));
-  }
-  return v;
-}
+std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* registry = nullptr,
+                                         const DictionaryRegistry* dictRegistry = nullptr,
+                                         StrId category = StrId::STR_NONE_OPT);
 
 inline void addSettingByName(std::vector<SettingInfo>& target, const std::vector<SettingInfo>& allSettings,
                              StrId nameId) {
