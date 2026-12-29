@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -28,6 +29,7 @@
 #include "../../../ScalableFont/ScalableFontSizing.h"
 #include "Epub.h"
 #include "Epub/Page.h"
+#include "Epub/ParagraphIndent.h"
 #include "Epub/converters/ImageDecoderFactory.h"
 #include "Epub/converters/ImageDimsProbe.h"
 #include "Epub/converters/ImageToFramebufferDecoder.h"
@@ -921,13 +923,103 @@ bool ChapterHtmlSlimParser::layoutText(const bool includeLastLine) {
   return currentTextBlock->layoutAndExtractLines(renderer, layoutFont, width, emitLine, includeLastLine);
 }
 
-void ChapterHtmlSlimParser::completeCurrentPage() {
+// Spreads what a full page leaves below its last line between its lines. The page breaks are already chosen, so they
+// do not change; the stored page holds the moved lines, which is what drawing, highlights, guide lines, word selection
+// and the page drawn ahead all read.
+void ChapterHtmlSlimParser::fitCurrentPageLineSpacing() {
+  const auto& elements = currentPage->elements;
+  const int baseHeight = std::max(1, static_cast<int>(renderer.getLineHeight(fontId) * lineCompression + 0.5f));
+  int bottom = 0;
+  int gapLimit = baseHeight;
+  int lineCount = 0;
+  for (auto it = elements.rbegin(); it != elements.rend(); ++it) {
+    const auto& element = **it;
+    if (element.getTag() == TAG_PageImage) {
+      bottom = std::max(bottom, element.yPos + static_cast<const PageImage&>(element).getImageBlock().getHeight());
+      continue;
+    }
+    if (element.getTag() == TAG_PageHorizontalRule) {
+      bottom = std::max(bottom, element.yPos + static_cast<const PageHorizontalRule&>(element).getThickness());
+      continue;
+    }
+    // Table cells, border boxes and drop caps have their own linked geometry.
+    if (element.getTag() != TAG_PageLine) return;
+    const bool lastLine = lineCount++ == 0;
+    const auto& block = *static_cast<const PageLine&>(element).getBlock();
+    const auto& style = block.getBlockStyle();
+    const int rowHeight = style.lineHeight ? style.lineHeight : baseHeight;
+    bottom = std::max(bottom, element.yPos - style.ruledTextOffset + rowHeight);
+    if (ruled) {
+      if (lastLine) gapLimit = rowHeight;  // Ruled rows already hold their ink.
+      continue;
+    }
+    // With tight spacing the last lines' ink reaches below their rows.
+    const int nominalHeight =
+        block.maxLineHeight(renderer, fontId) + block.getRubyShift(block.maxAscender(renderer, fontId));
+    if (lastLine || element.yPos + nominalHeight >= bottom) {
+      bottom = std::max(bottom, element.yPos + block.measureInk(renderer, fontId).bottom);
+    }
+  }
+  const int gap = viewportHeight - bottom;
+  // A gap of a row or more belongs to a short page, or comes before something tall on the next one.
+  if (lineCount < 2 || gap <= 0 || gap >= gapLimit) return;
+
+  const int intervals = lineCount - 1;
+  int offset = 0;
+  int lineIndex = 0;
+  int previousRowBottom = -1;
+  int previousLineOffset = 0;
+  auto marker = currentPage->publisherPageMarkers.begin();
+  const auto markersEnd = currentPage->publisherPageMarkers.end();
+  // Markers are in layout order. One exactly at a row's end belongs to what follows it.
+  const auto moveMarkersBefore = [&](const int oldBottom, const int delta) {
+    for (; marker != markersEnd && marker->yPos < oldBottom; ++marker) {
+      marker->yPos = static_cast<int16_t>(std::clamp<int>(marker->yPos + delta, 0, viewportHeight));
+    }
+  };
+  for (const auto& element : elements) {
+    if (element->getTag() == TAG_PageImage) {
+      const auto& image = static_cast<const PageImage&>(*element);
+      const int imageBottom = image.yPos + image.getImageBlock().getHeight();
+      // An inline image follows its text line, a picture of its own the text after it.
+      const int delta = image.isInlineImage() && imageBottom == previousRowBottom ? previousLineOffset : offset;
+      moveMarkersBefore(imageBottom, delta);
+      element->yPos = static_cast<int16_t>(element->yPos + delta);
+      continue;
+    }
+    if (element->getTag() == TAG_PageHorizontalRule) {
+      moveMarkersBefore(element->yPos + static_cast<const PageHorizontalRule&>(*element).getThickness(), offset);
+      element->yPos = static_cast<int16_t>(element->yPos + offset);
+      continue;
+    }
+    auto& block = *static_cast<const PageLine&>(*element).getBlock();
+    auto style = block.getBlockStyle();
+    const int rowHeight = style.lineHeight ? style.lineHeight : baseHeight;
+    previousRowBottom = element->yPos - style.ruledTextOffset + rowHeight;
+    const int nextOffset = std::min(++lineIndex, intervals) * gap / intervals;
+    const int extraHeight = nextOffset - offset;
+    const int centering = ruled ? extraHeight / 2 : 0;
+    previousLineOffset = offset + centering;
+    moveMarkersBefore(previousRowBottom, previousLineOffset);
+    element->yPos = static_cast<int16_t>(element->yPos + previousLineOffset);
+    if (extraHeight > 0) {
+      style.lineHeight = static_cast<uint16_t>(rowHeight + extraHeight);
+      style.ruledTextOffset = static_cast<int16_t>(style.ruledTextOffset + centering);
+      block.setBlockStyle(style);
+    }
+    offset = nextOffset;
+  }
+  moveMarkersBefore(INT_MAX, gap);
+}
+
+void ChapterHtmlSlimParser::completeCurrentPage(const bool allowAutoFit) {
   for (size_t i = 0; i < boxScopeCount; ++i) {
     auto& box = boxScopes[i];
     emitBoxSegment(box, false);
     if (box.top >= 0) box.continued = true;
     box.top = box.bottom = -1;
   }
+  if (allowAutoFit && autoFitLineSpacing) fitCurrentPageLineSpacing();
   completePageFn(std::move(currentPage), currentPageParagraphIndex, currentPageListItemIndex, currentPageVisibleOffset,
                  currentPageReferenceOffset);
 }
@@ -1382,7 +1474,8 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle) {
   // If the pending anchor is a TOC chapter boundary, force a page break after the previous
   // block is flushed so the chapter starts on a fresh page.
   flushPendingAnchor();
-  currentTextBlock.reset(new (std::nothrow) ParsedText(extraParagraphSpacing, forceParagraphIndents,
+  currentTextBlock.reset(new (std::nothrow) ParsedText(extraParagraphSpacing,
+                                                       paragraphIndentation != ParagraphIndent::BOOK_STYLE,
                                                        blockHyphenationEnabled(), focusReadingEnabled,
                                                        guideReadingEnabled, wordSpacing, blockStyle,
                                                        trackReferenceCharacters, characterSpacing));
@@ -3130,7 +3223,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                 if (!keepFirstOpenerImageWithHeading && self->currentPage && !self->currentPage->elements.empty() &&
                     (self->currentPageNextY + imageMarginTop + displayHeight + imageMarginBottom >
                      self->viewportHeight)) {
-                  self->completeCurrentPage();
+                  self->completeCurrentPage(true);
                   self->completedPageCount++;
                   self->stopPreviewIfPageLimitReached();
                   if (self->previewStopRequested) {
@@ -3392,7 +3485,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
 
   // Force paragraph indent to prevent unreadable walls of text.
   // This applies if the publisher set text-indent: 0, omitted it, or if it was stripped by disabling embedded styles.
-  if (self->forceParagraphIndents && strcmp(name, "p") == 0) {
+  if (self->paragraphIndentation == ParagraphIndent::AUTO && strcmp(name, "p") == 0) {
     static constexpr float forcedIndentEm = 1.0f;
     if (userAlignmentBlockStyle.alignment == CssTextAlign::Left ||
         userAlignmentBlockStyle.alignment == CssTextAlign::Justify ||
@@ -3498,6 +3591,8 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       if (self->currentTextBlock && !self->currentTextBlock->isEmpty()) {
         brStyle = brStyle.withoutTop().withoutBottom();
       }
+      // With a chosen indent a line break is not another first line.
+      if (ParagraphIndent::isChosen(self->paragraphIndentation) && brStyle.textIndent > 0) brStyle.textIndent = 0;
       brStyle.fromBrElement = true;
       self->startNewTextBlock(brStyle);
     } else {
@@ -3521,7 +3616,19 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
             accumulated.withoutBottom(), BlockStyle::CombineAxis::Vertical);
         self->currentTextBlock->setBlockStyle(mergedStyle);
       } else {
-        self->startNewTextBlock(accumulated.withoutBottom());
+        auto paragraphStyle = accumulated.withoutBottom();
+        // The chosen indent, in place of the book's own; a hanging indent stays. Set on the block only, so that it is
+        // not inherited.
+        if (ParagraphIndent::isChosen(self->paragraphIndentation) && paragraphStyle.textIndent >= 0 &&
+            self->headingDepth < 0 && (strcmp(name, "p") == 0 || strcmp(name, "div") == 0)) {
+          const int space = self->renderer.getSpaceWidth(blockFontId, EpdFontFamily::REGULAR);
+          paragraphStyle.textIndentDefined = true;
+          paragraphStyle.textIndent = static_cast<int16_t>(
+              std::min<int>(ParagraphIndent::spaces(self->paragraphIndentation) *
+                                (space + WordSpacing::extra(space, self->wordSpacing)),
+                            self->viewportWidth / 4));
+        }
+        self->startNewTextBlock(paragraphStyle);
       }
       self->updateEffectiveInlineStyle();
 
@@ -5005,7 +5112,7 @@ bool ChapterHtmlSlimParser::finishParse() {
     currentTextBlock.reset();
   }
   if (!previewStopRequested && currentPage && !currentPage->elements.empty()) {
-    completeCurrentPage();
+    completeCurrentPage(!malformedMarkupTruncated);
     completedPageCount++;
     stopPreviewIfPageLimitReached();
   }
@@ -5074,7 +5181,7 @@ void ChapterHtmlSlimParser::addLineToPage(std::shared_ptr<TextBlock> line, const
   }
 
   if (currentPageNextY + lineHeight > viewportHeight) {
-    completeCurrentPage();
+    completeCurrentPage(true);
     completedPageCount++;
     stopPreviewIfPageLimitReached();
     if (previewStopRequested) {

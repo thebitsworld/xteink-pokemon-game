@@ -478,6 +478,7 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **TTF Rendering** (X4 Classic, X4 Pro and Metalio E-INK4 Plus): How `.ttf` / `.otf` fonts are drawn: hinting, grayscale or monochrome, weight and slant.
   - **Dictionary Font** and **Dictionary Font Size** (when a dictionary is installed): The font used in word lookups. The default is to use the reader font.
   - **Line Spacing**: The gap between lines, as a percentage from 70% to 200% (default 100%).
+  - **Auto-fit Line Spacing** (off by default): Shares the small gap a full page leaves at the bottom between its lines; see [Reader Features](./reader-features.md#auto-fit-line-spacing).
   - **Word Spacing**: In EPUB books, a slider from -4 (tighter) to +4 (wider) with a live preview; 0 is normal. You can also reach it in the Reader Menu under **Font > Line/Word Spacing**. Changing it reflows the current book, so page positions may change.
   - **Character Spacing**: A slider from -5 (tighter) to +5 (wider) with a live preview; 0 is normal. It is also in the Reader Menu under **Font > Reader Font**.
   - **Text Anti-Aliasing**: Smooths the edges of text using shades of gray.
@@ -490,7 +491,7 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **Paragraph Alignment**: "Justify" (default), "Left", "Center", "Right", or "Book's Style".
   - **Hyphenation**: Whether long words are split with a hyphen at the end of a line. The default is OFF. Korean text wraps at spaces when OFF; when ON, a Korean word may also split at a line end without a hyphen. **Hyphenation Packs** installs per-language rules from Wi-Fi or SD, including compatible packs outside the download catalog. See [Hyphenation packs](./languages.md#hyphenation-packs).
   - **Extra Paragraph Spacing**: ON (default) adds vertical space between paragraphs. OFF removes it and shows the book's first-line indentation when it has one.
-  - **Force Paragraph Indents**: Indents every paragraph, whatever the book's own formatting; see [Reader Features](./reader-features.md#force-paragraph-indents).
+  - **Paragraph Indentation**: "Book's Style" (default), "Automatic", "No indent" or 1 to 5 spaces; see [Reader Features](./reader-features.md#paragraph-indentation).
 
 - **Download dictionaries (Wi-Fi)**: Downloads a dictionary onto the SD card, or deletes a downloaded one. See the [Dictionary guide](./dictionary.md#downloading-a-dictionary-on-the-reader).
 - **Save Looked-up Words** (off by default): Every word the dictionary knew is added to `/Vocabulary.txt` on the card, one JSON line each with its short definition, the time, the book, author, chapter and page, for flashcards or an Anki import.
@@ -550,6 +551,9 @@ Which entries you see depends on your device. Button devices show **Front Button
   - **Next Page** and **Previous Page**: Choose which taps and swipes advance or
     go back one page. Each direction can be set to **Tap & Swipe** (default),
     **Tap Only**, **Swipe Only**, **Inverted Tap**, or **Disabled** independently.
+  - **Tap Zones**: Which part of the page goes back when tapped: the left third
+    (default), the left half, the top third, or the left third with the reader
+    menu in the middle; see [Tap Zones](./controls.md#tap-zones).
   - **Long-press Text**: What holding a word does: **Look Up**, **Clip**, or
     **Ask** (default; shows the selection toolbar).
   - **Pinch to Resize Font** (multi-touch devices): Enable or disable changing

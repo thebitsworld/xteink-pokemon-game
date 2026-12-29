@@ -18,7 +18,7 @@ struct ReaderRenderSpec {
   int fontId = 0;
   float lineCompression = 1.0f;
   bool extraParagraphSpacing = false;
-  bool forceParagraphIndents = false;
+  uint8_t paragraphIndentation = 0;  // ParagraphIndent.h
   uint8_t paragraphAlignment = 0;
   uint16_t viewportWidth = 0;
   uint16_t viewportHeight = 0;
@@ -31,6 +31,7 @@ struct ReaderRenderSpec {
   uint8_t wordSpacing = 0;
   int8_t characterSpacing = 0;
   bool ruled = false;
+  bool autoFitLineSpacing = false;  // a full page's leftover gap goes between its lines (242)
   PublisherFonts publisherFonts = PublisherFonts::Off;
   uint32_t publisherFontSignature = 0;
   EpubRenderMode renderMode = EpubRenderMode::CrossInkDefault;
@@ -45,7 +46,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(static_cast<uint32_t>(spec.fontId));
   mix(static_cast<uint32_t>(spec.lineCompression * 1000.0f));
   mix(spec.extraParagraphSpacing);
-  mix(spec.forceParagraphIndents);
+  mix(spec.paragraphIndentation);
   mix(spec.paragraphAlignment);
   mix(spec.viewportWidth);
   mix(spec.viewportHeight);
@@ -59,6 +60,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(static_cast<uint8_t>(spec.renderMode));
   if (spec.hyphenationEnabled && spec.wholeHeadings) mix(0x4EAD1171u);
   if (spec.ruled) mix(0x52554C34u);  // Preserve existing signatures for unruled books.
+  if (spec.autoFitLineSpacing) mix(0x41554C33u);
   if (spec.publisherFonts != PublisherFonts::Off) {
     mix(static_cast<uint8_t>(spec.publisherFonts));
     mix(spec.publisherFontSignature);

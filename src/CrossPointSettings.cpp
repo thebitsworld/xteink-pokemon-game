@@ -729,6 +729,13 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   }
 #endif
 
+  // Paragraph Indentation replaced the Force Paragraph Indents switch: off is Book's Style, on is Auto.
+  if (doc["paragraphIndentation"].isNull() && !doc["forceParagraphIndents"].isNull()) {
+    paragraphIndentation = (doc["forceParagraphIndents"] | uint8_t{0}) != 0 ? ParagraphIndent::AUTO
+                                                                          : ParagraphIndent::BOOK_STYLE;
+    needsResave = true;
+  }
+
   // The dynamic Images setting is intentionally absent from the generic field loop.
   imageRendering = clamp(doc["imageRendering"] | imageRendering, IMAGE_RENDERING_COUNT, imageRendering);
   imageGrayscale = clamp(doc["imageGrayscale"] | imageGrayscale, 2, imageGrayscale);
@@ -1445,7 +1452,7 @@ ReaderRenderSpec CrossPointSettings::readerRenderSpec(const uint16_t viewportWid
   spec.fontId = getReaderFontId();
   spec.lineCompression = getReaderLineCompression();
   spec.extraParagraphSpacing = extraParagraphSpacing != 0;
-  spec.forceParagraphIndents = forceParagraphIndents != 0;
+  spec.paragraphIndentation = paragraphIndentation;
   spec.paragraphAlignment = paragraphAlignment;
   spec.viewportWidth = viewportWidth;
   spec.viewportHeight = viewportHeight;
@@ -1456,6 +1463,7 @@ ReaderRenderSpec CrossPointSettings::readerRenderSpec(const uint16_t viewportWid
   spec.focusReadingEnabled = focusReadingEnabled != 0;
   spec.guideReadingEnabled = guideReadingEnabled != 0;
   spec.ruled = ruledLines != 0;
+  spec.autoFitLineSpacing = autoFitLineSpacing != 0;
   spec.wordSpacing = wordSpacing;
   spec.characterSpacing = characterSpacingLevel(characterSpacing);
   spec.renderMode = renderMode;

@@ -190,7 +190,8 @@ bool isWebSettingAvailable(const SettingInfo& setting) {
   const bool isTouchSetting =
       setting.nameId == StrId::STR_WORD_HOLD_ACTION || setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
       setting.nameId == StrId::STR_NEXT_PAGE || setting.nameId == StrId::STR_PREV_PAGE ||
-      setting.nameId == StrId::STR_TAP_HIDE_STATUS_BAR || setting.nameId == StrId::STR_PINCH_FONT_RESIZE ||
+      setting.nameId == StrId::STR_TAP_ZONES || setting.nameId == StrId::STR_TAP_HIDE_STATUS_BAR ||
+      setting.nameId == StrId::STR_PINCH_FONT_RESIZE ||
       setting.nameId == StrId::STR_TWO_FINGER_ROTATION || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_UP ||
       setting.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT ||
       setting.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT || setting.nameId == StrId::STR_LEFT_EDGE_UP ||
@@ -2078,10 +2079,8 @@ void CrossPointWebServer::handlePostStatusBars() {
 }
 
 void CrossPointWebServer::handleGetSettings() const {
-  // Own one request-scoped catalog; release descriptors and nested options
-  // when the response completes instead of retaining them throughout reading.
+  // One row at a time, sent and released before the next one is made.
   sdFontSystem.refreshIfDirty();
-  const auto settings = getBaseSettingsList();
   const auto& fontFamilies = sdFontSystem.registry().getFamilies();
   const SdCardFontFamilyInfo* selectedSdFamily =
       SETTINGS.sdFontFamilyName[0] == '\0' ? nullptr : sdFontSystem.registry().findFamily(SETTINGS.sdFontFamilyName);
@@ -2092,10 +2091,11 @@ void CrossPointWebServer::handleGetSettings() const {
 
   WebJsonWriter output(*server);
   bool seenFirst = false;
+  bool failed = false;
   JsonDocument doc;
 
-  for (const auto& s : settings) {
-    if (!s.key || !isWebSettingAvailable(s)) continue;  // Skip ACTION-only and unavailable entries.
+  forEachBaseSetting([&](const SettingInfo& s) {
+    if (failed || !s.key || !isWebSettingAvailable(s)) return;  // Skip ACTION-only and unavailable entries.
 
     doc.clear();
     doc["key"] = s.key;
@@ -2205,13 +2205,12 @@ void CrossPointWebServer::handleGetSettings() const {
         break;
       }
       default:
-        continue;
+        return;
     }
 
     if (doc.overflowed()) {
       LOG_ERR("WEB", "OOM: web settings entry");
-      server->client().stop();
-      sdFontSystem.releaseRegistry();
+      failed = true;
       return;
     }
     if (seenFirst) output.append(",");
@@ -2219,6 +2218,12 @@ void CrossPointWebServer::handleGetSettings() const {
     output.flush();
     seenFirst = true;
     yield();  // Allow WiFi and other tasks to run during a slow send.
+  });
+
+  if (failed) {
+    server->client().stop();
+    sdFontSystem.releaseRegistry();
+    return;
   }
 
   server->sendContent("]");
@@ -2254,14 +2259,13 @@ void CrossPointWebServer::handlePostSettings() {
   const std::string previousFolder = SETTINGS.opdsDownloadFolder;
 
   sdFontSystem.refreshIfDirty();
-  const auto& settings = getSettingsList(&sdFontSystem.registry());
   int applied = 0;
   uint8_t CrossPointSettings::* twoFingerSwipeEdited = nullptr;
 
   std::unique_lock<std::mutex> settingsLock(SETTINGS.getMutex());
-  for (const auto& s : settings) {
-    if (!s.key || !isWebSettingAvailable(s)) continue;
-    if (!doc[s.key].is<JsonVariant>()) continue;
+  auto apply = [&](const SettingInfo& s) {
+    if (!s.key || !isWebSettingAvailable(s)) return;
+    if (!doc[s.key].is<JsonVariant>()) return;
 
     switch (s.type) {
       case SettingType::TOGGLE: {
@@ -2324,7 +2328,8 @@ void CrossPointWebServer::handlePostSettings() {
       default:
         break;
     }
-  }
+  };
+  forEachSetting(apply, &sdFontSystem.registry());
 
   if (twoFingerSwipeEdited != nullptr) {
     CrossPointSettings::normalizeTwoFingerSwipeActions(SETTINGS, twoFingerSwipeEdited);

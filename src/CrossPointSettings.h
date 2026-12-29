@@ -12,6 +12,7 @@
 
 #include "ReaderFontSizeStep.h"
 #include "TiltSensitivity.h"
+#include "util/PressTiming.h"
 #include "util/ReaderStatusBarConfig.h"
 
 class CrossPointSettings : public PersistableStore<CrossPointSettings> {
@@ -533,11 +534,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t clockDateHasBeenSynced = 0;
   // Text rendering settings
   uint8_t extraParagraphSpacing = 1;
-  uint8_t forceParagraphIndents = 0;
+  uint8_t paragraphIndentation = 0;  // ParagraphIndent.h, PLAN 241
   uint8_t textAntiAliasing = 1;
   uint8_t twoToneTextAA = 0;
   uint8_t textDarkness = 0;
   uint8_t ruledLines = 0;
+  uint8_t autoFitLineSpacing = 0;  // PLAN 242, EPUB and TXT
   // Touch screen reader zones/gestures on boards with a touch controller.
   // Shortcut-only pause; keep the saved tap/swipe choices unchanged.
   uint8_t disablePageTurnGestures = 0;
@@ -545,6 +547,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t previousPageGesture = TAP_AND_SWIPE;
   uint8_t customBootscreenEnabled = 1;
   uint8_t tapToHideStatusBar = 1;
+  uint8_t longPressTime = 0;      // tens of ms, 0 = each key's own (src/util/PressTiming.h), PLAN 240
+  uint8_t homeDoubleTapTime = 0;  // the same for the Home key's second tap
+  uint8_t tapZoneLayout = 0;  // tap_zones::Layout (src/util/TapZones.h), PLAN 239
   // Disables all touchscreen input while a reader is active. Reader menus temporarily override this.
   uint8_t disableReaderTouchscreen = 0;
   enum WordHoldAction : uint8_t { WORD_HOLD_LOOKUP, WORD_HOLD_CLIP, WORD_HOLD_ASK };
@@ -920,7 +925,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   ~CrossPointSettings() = default;
 
-  static constexpr uint16_t POWER_BUTTON_LONG_PRESS_MS = 400;
+  static constexpr uint16_t POWER_BUTTON_LONG_PRESS_MS = press_timing::POWER_LONG_PRESS_MS;
   static constexpr uint16_t POWER_BUTTON_WAKE_SHORT_MS = 10;
   static constexpr uint16_t POWER_BUTTON_WAKE_LONG_MS = POWER_BUTTON_LONG_PRESS_MS;
   static constexpr uint8_t MIN_SLEEP_TIMEOUT_MINUTES = 1;
@@ -998,7 +1003,17 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   void* sdFontResolverCtx = nullptr;
 
   uint16_t getPowerButtonDuration() const { return getPowerButtonWakeDuration(); }
-  uint16_t getPowerButtonLongPressDuration() const { return POWER_BUTTON_LONG_PRESS_MS; }
+  // Waking from sleep and turning off without a card keep POWER_BUTTON_LONG_PRESS_MS: they run before the settings.
+  uint16_t getPowerButtonLongPressDuration() const {
+    return press_timing::longPress(longPressTime, press_timing::POWER_LONG_PRESS_MS);
+  }
+  uint16_t getReaderButtonLongPressDuration() const {
+    return press_timing::longPress(longPressTime, press_timing::READER_KEY_LONG_PRESS_MS);
+  }
+  uint16_t getReaderBackLongPressDuration() const {
+    return press_timing::longPress(longPressTime, press_timing::READER_BACK_LONG_PRESS_MS);
+  }
+  uint16_t getHomeKeyDoubleTapDuration() const { return press_timing::doubleTap(homeDoubleTapTime); }
   static uint8_t getActiveReaderFontSizeCount();
   static uint8_t getStoredReaderFontSize(FONT_SIZE size);
   static uint8_t getReaderFontPointSize(FONT_SIZE size);

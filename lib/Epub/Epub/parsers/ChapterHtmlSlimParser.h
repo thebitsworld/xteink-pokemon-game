@@ -100,9 +100,10 @@ class ChapterHtmlSlimParser {
   // Returns true only when a smaller body declaration was normalized.
   bool applyBlockFontSize(const CssStyle& cssStyle, const char* tag, BlockStyle& style);
   bool ruled = false;
+  bool autoFitLineSpacing = false;
   float lineCompression;
   bool extraParagraphSpacing;
-  bool forceParagraphIndents;
+  uint8_t paragraphIndentation;  // ParagraphIndent.h
   uint8_t paragraphAlignment;
   uint16_t viewportWidth;
   uint16_t viewportHeight;
@@ -352,7 +353,9 @@ class ChapterHtmlSlimParser {
   void markCurrentPageFromCurrentTextBlock();
   void markCurrentPageFromCurrentElement();
   void setCurrentPageVisibleOffset(uint32_t offset, uint32_t referenceOffset = UINT32_MAX);
-  void completeCurrentPage();
+  // allowAutoFit: the page is full (or the chapter's last), not cut short by a page break.
+  void completeCurrentPage(bool allowAutoFit = false);
+  void fitCurrentPageLineSpacing();
   void makePages(bool completeBlock = true);
   int textRowHeight(TextBlock& line, int rowFont) const;
   int effectiveLineHeight() const;
@@ -424,7 +427,7 @@ class ChapterHtmlSlimParser {
  public:
   explicit ChapterHtmlSlimParser(
       Epub& epub, const std::string& filepath, GfxRenderer& renderer, const int fontId, const float lineCompression,
-      const bool extraParagraphSpacing, const bool forceParagraphIndents, const uint8_t paragraphAlignment,
+      const bool extraParagraphSpacing, const uint8_t paragraphIndentation, const uint8_t paragraphAlignment,
       const uint16_t viewportWidth, const uint16_t viewportHeight, const bool hyphenationEnabled,
       const bool focusReadingEnabled, const bool guideReadingEnabled, const uint8_t wordSpacing,
       const std::function<void(std::unique_ptr<Page>, uint16_t, uint16_t, uint32_t, uint32_t)>& completePageFn,
@@ -444,7 +447,7 @@ class ChapterHtmlSlimParser {
         fontId(fontId),
         lineCompression(lineCompression),
         extraParagraphSpacing(extraParagraphSpacing),
-        forceParagraphIndents(forceParagraphIndents),
+        paragraphIndentation(paragraphIndentation),
         paragraphAlignment(paragraphAlignment),
         viewportWidth(viewportWidth),
         viewportHeight(viewportHeight),
@@ -471,6 +474,7 @@ class ChapterHtmlSlimParser {
   static constexpr size_t BODY_FONT_PROBE_BYTES = 66 * 1024;  // what scanBodyFont() may read, and a little more
   static uint32_t publisherBodyFontFamily(const std::string& path, const CssParser& css);
   void setRuled(bool enabled) { ruled = enabled; }
+  void setAutoFitLineSpacing(bool enabled) { autoFitLineSpacing = enabled; }
   void setWholeHeadings(bool enabled) { wholeHeadings = enabled; }
   void setPublisherFonts(PublisherFonts mode) { publisherFonts = mode; }
   void setDeferAdvancePrewarm(bool defer) { deferAdvancePrewarm_ = defer; }

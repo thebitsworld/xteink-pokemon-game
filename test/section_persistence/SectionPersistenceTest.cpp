@@ -82,7 +82,7 @@ struct SectionHarness {
     context->parsePath = "/cache/test.html";
     context->parser = makeUniqueNoThrow<ChapterHtmlSlimParser>(
         epub, context->parsePath, renderer, spec.fontId, spec.lineCompression, spec.extraParagraphSpacing,
-        spec.forceParagraphIndents, spec.paragraphAlignment, spec.viewportWidth, spec.viewportHeight,
+        spec.paragraphIndentation, spec.paragraphAlignment, spec.viewportWidth, spec.viewportHeight,
         spec.hyphenationEnabled, spec.focusReadingEnabled, spec.guideReadingEnabled, spec.wordSpacing,
         [](std::unique_ptr<Page>, uint16_t, uint16_t, uint32_t, uint32_t) {}, spec.embeddedStyle, "", "",
         spec.imageRendering, std::vector<std::string>{}, nullptr, nullptr, spec.renderMode);
@@ -317,6 +317,28 @@ TEST_F(SectionPersistenceTest, PartialCommitFiltersFutureAnchorsAndFallsBackBeyo
   EXPECT_EQ(reopened.getVisibleTextOffsetForPage(64), 1088U);
   EXPECT_EQ(reopened.getPageForVisibleTextOffset(1088), 64);
   EXPECT_EQ(reopened.getParagraphIndexForPage(64), 192);
+}
+
+TEST_F(SectionPersistenceTest, AutoFitLineSpacingDistinguishesCompleteAndSuspendedLayouts) {
+  for (const auto version : {kFullVersion, kPartialVersion}) {
+    for (const bool autoFit : {false, true}) {
+      Storage.reset();
+      SectionHarness harness;
+      harness.spec.autoFitLineSpacing = autoFit;
+      harness.begin();
+      harness.appendPages(1);
+      ASSERT_TRUE(harness.commit(version, version == kPartialVersion ? 100 : 0, 200));
+      harness.finishSuccessfulCommit();
+
+      Section reopened(harness.epub, 0, harness.renderer);
+      auto changed = harness.spec;
+      changed.autoFitLineSpacing = !autoFit;
+      EXPECT_TRUE(reopened.loadSectionFile(harness.spec));
+      EXPECT_EQ(reopened.pageCount, 1);
+      Section otherSetting(harness.epub, 0, harness.renderer);
+      EXPECT_FALSE(otherSetting.loadSectionFile(changed));
+    }
+  }
 }
 
 TEST_F(SectionPersistenceTest, ImageTextTableSurvivesCompleteAndPartialCommits) {

@@ -129,6 +129,7 @@ both Power actions itself and the short- and long-press rows are hidden.
 
 - Next Page
 - Previous Page
+- Tap Zones: which part of the page goes back when tapped ([layouts](#tap-zones))
 - Long-press Text: what holding a word does - **Look Up**, **Clip**, or
   **Ask** (default; shows the selection toolbar with look up, highlight and,
   where available, Ask AI)
@@ -169,6 +170,27 @@ to go forward.
 > not turn pages. A **Previous Page** setting that does not allow swipes also
 > stops a right swipe from the left edge from acting as Back/Home while you
 > read.
+
+### Tap Zones
+
+**Settings > Controls > Taps & Gestures > Tap Zones** picks where a tap goes
+back and where it goes forward:
+
+| Layout | Back | Forward | Reader menu |
+| ------ | ---- | ------- | ----------- |
+| **Left third back** (default) | Left third | The rest | - |
+| **Left half back** | Left half | Right half | - |
+| **Top third back** | Top third | The rest | - |
+| **Left back, middle menu** | Left third | Right third | Middle third |
+
+- **Top third back** works the same for either hand, and in right-to-left books.
+- The zones follow the page as you read it, also when it is rotated.
+- **Inverted Tap** swaps back and forward in every layout. A right-to-left book
+  swaps left and right.
+- TXT books have no reader menu: there the middle third goes forward.
+- A footnote link or the status bar under your finger still comes first. The
+  swipe up that opens the reader menu works in every layout.
+- With **Disable page turn gestures** on, the menu third is off too.
 
 ## Pinch to Resize Font
 
@@ -366,6 +388,23 @@ Actions.
 On the Metalio E-INK4 Plus, **Auto-rotate in a book** (off by default) turns
 the book to the way you hold the reader, and Desk's main page too.
 
+## Long-press And Double-tap Time
+
+**Settings > Controls > Long-press Time** sets how long to hold a button before
+its long-press action runs. **Default** keeps the separate times the reader has
+always used: 0.4 seconds for the Power button, 0.6 seconds for the page keys and
+Confirm, 1 second for Back. Any other choice (0.3 to 1.2 seconds) applies to all of them.
+
+It covers the Power button, the page, side and front keys in a book, and Back
+and Confirm there. It does not change waking the reader with Power, holds that
+delete something, holding a row in a list, holding a word or a picture on the
+touchscreen, the keyboard, or the X4 Pro's Home key.
+
+**Settings > Controls > Home Button > Double-tap Time** (X4 Pro) sets how long
+the reader waits for a second tap of the Home key: **Default** (0.3 seconds),
+0.2, 0.4 or 0.5 seconds. A single tap acts only after this time when **Double
+Tap** has an action.
+
 ## Home Button (X4 Pro)
 
 The X4 Pro has a Home key. Open **Settings > Controls > Home Button** to set:
@@ -374,6 +413,7 @@ The X4 Pro has a Home key. Open **Settings > Controls > Home Button** to set:
   locked while you read, which helps avoid accidental presses.
 - **Tap** (default **Back/Home**)
 - **Double Tap** (default **Toggle Frontlight**)
+- **Double-tap Time**: see [above](#long-press-and-double-tap-time)
 - **Long-press** (default **Reader Menu**)
 
 Each can also run any of the shortcut actions above, plus **Reader Menu**.

@@ -94,11 +94,12 @@ class EpubReaderActivity final : public Activity {
     uint8_t textAntiAliasing = 1;
     uint8_t textDarkness = 0;
     uint8_t ruledLines = 0;
+    uint8_t autoFitLineSpacing = 0;
     uint8_t twoToneTextAA = 0;
     uint8_t imageRendering = 0;
     uint8_t imageGrayscale = 1;
     uint8_t extraParagraphSpacing = 1;
-    uint8_t forceParagraphIndents = 0;
+    uint8_t paragraphIndentation = 0;
     uint8_t focusReadingEnabled = 0;
     uint8_t guideReadingEnabled = 0;
     uint8_t epubRenderMode = 0;

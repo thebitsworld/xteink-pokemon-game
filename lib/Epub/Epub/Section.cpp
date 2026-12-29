@@ -114,6 +114,8 @@ uint32_t wordLayoutIdentity(const ReaderRenderSpec& spec, const std::string& lan
   uint32_t identity = spec.hyphenationEnabled ? Hyphenator::patternIdentity(language) : 0u;
   // Headings without hyphenation (171): only books laid out that way rebuild, so the file version stays.
   if (spec.hyphenationEnabled && spec.wholeHeadings) identity ^= 0x4EAD1171u;
+  // Auto-fit line spacing (242): the cache holds the moved lines, so only books read that way rebuild.
+  if (spec.autoFitLineSpacing) identity ^= 0x41554C33u;
 #if CROSSINK_SCALABLE_FONTS
   // Cached drop caps store their source font size and the width reserved for wrapping.
   if (spec.embeddedStyle && spec.renderMode != EpubRenderMode::Light) identity ^= 0xD40C4401u;
@@ -346,7 +348,7 @@ bool Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   static_assert(
       HEADER_SIZE == sizeof(spec.ruled) + 4 * sizeof(uint32_t) + sizeof(PublisherFonts) + sizeof(SECTION_CACHE_MAGIC) +
                          sizeof(SECTION_FILE_VERSION) + sizeof(spec.fontId) + sizeof(spec.lineCompression) +
-                         sizeof(spec.extraParagraphSpacing) + sizeof(spec.forceParagraphIndents) +
+                         sizeof(spec.extraParagraphSpacing) + sizeof(spec.paragraphIndentation) +
                          sizeof(spec.paragraphAlignment) + sizeof(spec.viewportWidth) + sizeof(spec.viewportHeight) +
                          sizeof(spec.hyphenationEnabled) + sizeof(uint32_t) + sizeof(spec.embeddedStyle) +
                          sizeof(spec.imageRendering) + sizeof(spec.focusReadingEnabled) +
@@ -358,7 +360,7 @@ bool Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
          serialization::tryWritePod(file, SECTION_FILE_VERSION) && serialization::tryWritePod(file, spec.fontId) &&
          serialization::tryWritePod(file, spec.lineCompression) &&
          serialization::tryWritePod(file, spec.extraParagraphSpacing) &&
-         serialization::tryWritePod(file, spec.forceParagraphIndents) &&
+         serialization::tryWritePod(file, spec.paragraphIndentation) &&
          serialization::tryWritePod(file, spec.paragraphAlignment) &&
          serialization::tryWritePod(file, spec.viewportWidth) &&
          serialization::tryWritePod(file, spec.viewportHeight) &&
@@ -485,7 +487,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     uint16_t fileViewportWidth, fileViewportHeight;
     float fileLineCompression;
     bool fileExtraParagraphSpacing;
-    bool fileForceParagraphIndents;
+    uint8_t fileParagraphIndentation;
     uint8_t fileParagraphAlignment;
     bool fileHyphenationEnabled;
     uint32_t fileWordLayoutIdentity;
@@ -501,7 +503,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     uint32_t filePublisherFontSignature;
     if (!serialization::tryReadPod(file, fileFontId) || !serialization::tryReadPod(file, fileLineCompression) ||
         !serialization::tryReadPod(file, fileExtraParagraphSpacing) ||
-        !serialization::tryReadPod(file, fileForceParagraphIndents) ||
+        !serialization::tryReadPod(file, fileParagraphIndentation) ||
         !serialization::tryReadPod(file, fileParagraphAlignment) ||
         !serialization::tryReadPod(file, fileViewportWidth) || !serialization::tryReadPod(file, fileViewportHeight) ||
         !serialization::tryReadPod(file, fileHyphenationEnabled) ||
@@ -520,7 +522,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
 
     if (spec.fontId != fileFontId || spec.lineCompression != fileLineCompression ||
         spec.extraParagraphSpacing != fileExtraParagraphSpacing ||
-        spec.forceParagraphIndents != fileForceParagraphIndents || spec.paragraphAlignment != fileParagraphAlignment ||
+        spec.paragraphIndentation != fileParagraphIndentation || spec.paragraphAlignment != fileParagraphAlignment ||
         spec.viewportWidth != fileViewportWidth || spec.viewportHeight != fileViewportHeight ||
         spec.hyphenationEnabled != fileHyphenationEnabled ||
         fileWordLayoutIdentity != wordLayoutIdentity(spec, epub->getLanguage()) ||
@@ -650,7 +652,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
   const int fontId = spec.fontId;
   const float lineCompression = spec.lineCompression;
   const bool extraParagraphSpacing = spec.extraParagraphSpacing;
-  const bool forceParagraphIndents = spec.forceParagraphIndents;
+  const uint8_t paragraphIndentation = spec.paragraphIndentation;
   const uint8_t paragraphAlignment = spec.paragraphAlignment;
   const uint16_t viewportWidth = spec.viewportWidth;
   const uint16_t viewportHeight = spec.viewportHeight;
@@ -850,7 +852,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
     if (layoutFontCache) layoutFontCache->releaseSdLayoutKerning();
   }};
   ChapterHtmlSlimParser visitor(
-      *epub, parsePath, renderer, fontId, lineCompression, extraParagraphSpacing, forceParagraphIndents,
+      *epub, parsePath, renderer, fontId, lineCompression, extraParagraphSpacing, paragraphIndentation,
       paragraphAlignment, viewportWidth, viewportHeight, hyphenationEnabled, effectiveFocusReadingEnabled,
       effectiveGuideReadingEnabled, wordSpacing,
       [this, &pageIndex, &pageCompletionFailed, layoutAbortedForLowMemory, buildOptions](
@@ -893,6 +895,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
     cancelled = true;
   } else {
     visitor.setRuled(spec.ruled);
+    visitor.setAutoFitLineSpacing(spec.autoFitLineSpacing);
     visitor.setWholeHeadings(spec.wholeHeadings);
     visitor.setPublisherFonts(spec.publisherFonts);
     success = visitor.beginParse();
@@ -1028,7 +1031,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   const int fontId = spec.fontId;
   const float lineCompression = spec.lineCompression;
   const bool extraParagraphSpacing = spec.extraParagraphSpacing;
-  const bool forceParagraphIndents = spec.forceParagraphIndents;
+  const uint8_t paragraphIndentation = spec.paragraphIndentation;
   const uint8_t paragraphAlignment = spec.paragraphAlignment;
   const uint16_t viewportWidth = spec.viewportWidth;
   const uint16_t viewportHeight = spec.viewportHeight;
@@ -1225,7 +1228,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
 
   BuildContext* ctxPtr = ctx.get();
   ctx->parser = makeUniqueNoThrow<ChapterHtmlSlimParser>(
-      *epub, ctxPtr->parsePath, renderer, fontId, lineCompression, extraParagraphSpacing, forceParagraphIndents,
+      *epub, ctxPtr->parsePath, renderer, fontId, lineCompression, extraParagraphSpacing, paragraphIndentation,
       paragraphAlignment, viewportWidth, viewportHeight, hyphenationEnabled, focusReadingEnabled, guideReadingEnabled,
       wordSpacing,
       [this, ctxPtr](std::unique_ptr<Page> page, const uint16_t paragraphIndex, const uint16_t listItemIndex,
@@ -1271,6 +1274,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   build_ = std::move(ctx);
   if (auto* cache = renderer.getFontCacheManager()) cache->beginSdLayoutKerning(fontId);
   build_->parser->setRuled(spec.ruled);
+  build_->parser->setAutoFitLineSpacing(spec.autoFitLineSpacing);
   build_->parser->setWholeHeadings(spec.wholeHeadings);
   build_->parser->setPublisherFonts(spec.publisherFonts);
   build_->parser->setDeferAdvancePrewarm(buildOptions.deferAdvancePrewarm);

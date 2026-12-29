@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 
 #include "BookFontSystem.h"
 #include "BookmarkListSmokeTest.h"
@@ -44,8 +45,6 @@
 #include <ScalableBuiltins.h>
 #include <builtinFonts/bitter_12_regular.h>
 #endif
-
-#include <fstream>
 
 #include "FontInstaller.h"
 #include "TtfRenderProfileStore.h"
@@ -3142,7 +3141,7 @@ class SimulatorSmokeTest {
     if (!nonPage.triggered || nonPage.longPress || nonPage.action != C::LIBRARY)
       fail("Non-page shortcut did not fire on release");
     mappedInputManager.simulatorClearInputFrame();
-    static_assert(ReaderUtils::SKIP_HOLD_MS == 600);
+    static_assert(press_timing::READER_KEY_LONG_PRESS_MS == 600);
     SETTINGS.frontButtonLeftLong = C::LIBRARY;
     SETTINGS.frontButtonRightLong = C::FORCE_REFRESH;
     mappedInputManager.setReaderMode(true);
@@ -3276,6 +3275,22 @@ class SimulatorSmokeTest {
         }
       }
     }
+    // The tap zones' menu third belongs to readers with a menu; elsewhere it turns on.
+    SETTINGS.pageTurnGesture = SETTINGS.previousPageGesture = CrossPointSettings::TAP_ONLY;
+    const uint8_t savedZones = SETTINGS.tapZoneLayout;
+    SETTINGS.tapZoneLayout = static_cast<uint8_t>(tap_zones::Layout::MenuMiddle);
+    for (const bool hasMenu : {false, true}) {
+      for (const int x : {1, width / 2, width - 2}) {
+        mappedInputManager.simulatorInjectTouchDown(x, y);
+        mappedInputManager.simulatorInjectTouchRelease(x, y);
+        const auto result = ReaderUtils::detectTouchPageTurn(renderer, mappedInputManager, false, hasMenu);
+        const bool menu = hasMenu && x == width / 2;
+        if (result.menu != menu || result.prev != (x == 1) || result.next != (x != 1 && !menu))
+          fail("Menu tap zone mismatch: hasMenu=%d x=%d", hasMenu, x);
+        mappedInputManager.simulatorClearInputFrame();
+      }
+    }
+    SETTINGS.tapZoneLayout = savedZones;
     // Real vertical swipes must never also produce a page tap.
     for (const bool fromTop : {false, true}) {
       const int startY = fromTop ? 1 : height - 2;
@@ -4407,8 +4422,58 @@ class SimulatorSmokeTest {
     LOG_INF("SMOKE", "Simulator smoke test passed: tilt settings order, device toggle, disk and JSON persistence");
   }
 
+  // CROSSINK_DUMP_SETTINGS=<file>: every settings row as text, to compare two builds after changing the catalog.
+  static void dumpSettings(const char* path) {
+    std::ofstream out(path);
+    const auto offsetOf = [](const void* field) {
+      return static_cast<long>(static_cast<const char*>(field) - reinterpret_cast<const char*>(&SETTINGS));
+    };
+    const auto dump = [&](const char* title, const std::vector<SettingInfo>& rows) {
+      out << "== " << title << " " << rows.size() << "\n";
+      for (const auto& s : rows) {
+        out << I18N.get(s.nameId) << "|type " << static_cast<int>(s.type) << "|key " << (s.key ? s.key : "-")
+            << "|cat " << I18N.get(s.category) << "|range " << s.valueRange.min << "-" << s.valueRange.max << "/"
+            << s.valueRange.step << "|action " << static_cast<int>(s.action) << "|field "
+            << (s.valuePtr ? offsetOf(&(SETTINGS.*(s.valuePtr))) : -1L) << ","
+            << (s.value16Ptr ? offsetOf(&(SETTINGS.*(s.value16Ptr))) : -1L) << "|text " << s.stringOffset << "+"
+            << s.stringMaxLen << (s.obfuscated ? " obf" : "") << "|dynamic " << (s.valueGetter ? 1 : 0)
+            << (s.valueSetter ? 1 : 0) << (s.stringGetter ? 1 : 0) << (s.stringSetter ? 1 : 0);
+        if (s.valueGetter) out << "=" << static_cast<int>(s.valueGetter());
+        if (s.stringGetter) out << "=" << s.stringGetter();
+        out << "|options";
+        for (size_t i = 0; i < settingEnumOptionCount(s); ++i) {
+          out << " [" << settingEnumOptionLabel(s, static_cast<uint8_t>(i));
+          if (i < s.enumRawValues.size()) out << "=" << static_cast<int>(s.enumRawValues[i]);
+          out << "]";
+        }
+        out << "\n";
+      }
+    };
+    DictionaryRegistry dictionaries;
+    const uint8_t tracking = SETTINGS.trackReadingStats;
+    for (const uint8_t track : {1, 0}) {
+      SETTINGS.trackReadingStats = track;
+      dump("base", getBaseSettingsList());
+      dump("list", getSettingsList());
+      for (const StrId category : {StrId::STR_CAT_DISPLAY, StrId::STR_CAT_READER, StrId::STR_CAT_CONTROLS,
+                                   StrId::STR_CAT_SYSTEM, StrId::STR_CAT_DESK, StrId::STR_SYNC_SERVER}) {
+        dump(I18N.get(category), getSettingsList(&sdFontSystem.registry(), &dictionaries, category));
+      }
+    }
+    SETTINGS.trackReadingStats = tracking;
+    JsonDocument saved;
+    SETTINGS.toJson(saved);
+    std::string json;
+    serializeJsonPretty(saved, json);
+    out << json << "\n";
+  }
+
   // Settings builds a page from the rows of one category only: the page must come out as from every row.
   static void verifySettingsPagesFromTheirCategory() {
+    if (const char* path = std::getenv("CROSSINK_DUMP_SETTINGS")) {
+      dumpSettings(path);
+      std::_Exit(0);
+    }
     using Builder = std::vector<SettingInfo> (*)(const std::vector<SettingInfo>&);
     struct Page {
       const char* name;
@@ -4513,6 +4578,18 @@ class SimulatorSmokeTest {
     SETTINGS.fromJson(legacyNavigation.as<JsonVariantConst>());
     if (SETTINGS.menuNavigation != CrossPointSettings::MENU_NAV_DIRECTIONAL)
       fail("Invalid menu navigation must preserve the default");
+    SETTINGS.fromJson(navigationOriginal.as<JsonVariantConst>());
+    // Paragraph Indentation took over from the Force Paragraph Indents switch: off = Book's Style, on = Automatic.
+    for (const uint8_t forced : {0, 1}) {
+      JsonDocument old;
+      old["forceParagraphIndents"] = forced;
+      SETTINGS.paragraphIndentation = 5;
+      SETTINGS.fromJson(old.as<JsonVariantConst>());
+      if (SETTINGS.paragraphIndentation != forced) fail("Force Paragraph Indents %u was not carried over", forced);
+      old["paragraphIndentation"] = 7;
+      SETTINGS.fromJson(old.as<JsonVariantConst>());
+      if (SETTINGS.paragraphIndentation != 7) fail("The old indent switch overrode Paragraph Indentation");
+    }
     SETTINGS.fromJson(navigationOriginal.as<JsonVariantConst>());
     const auto gestures = buildControlsTapsGesturesSettingsList(all);
     if (gpio.hasTouch()) {
@@ -5272,18 +5349,19 @@ class SimulatorSmokeTest {
 
     ButtonShortcutController lock;
     lock.toggleQuickLock(4000, QuickLockTrigger::SideUpShort);
-    if (lock.tryUnlockSide(4100, true, true, false, true, false, false, false, true, ReaderUtils::SKIP_HOLD_MS) ||
+    constexpr unsigned long hold = press_timing::READER_KEY_LONG_PRESS_MS;
+    if (lock.tryUnlockSide(4100, true, true, false, true, false, false, false, true, hold) ||
         !lock.isQuickLocked())
       fail("Side-button Quick Lock unlocked on press instead of release");
-    if (!lock.tryUnlockSide(4200, false, false, true, true, false, false, false, true, ReaderUtils::SKIP_HOLD_MS) ||
+    if (!lock.tryUnlockSide(4200, false, false, true, true, false, false, false, true, hold) ||
         lock.isQuickLocked())
       fail("Side-button short Quick Lock did not unlock on a fresh release");
     lock.toggleQuickLock(5000, QuickLockTrigger::SideDownLong);
-    if (lock.tryUnlockSide(5100, false, false, false, true, true, false, false, true, ReaderUtils::SKIP_HOLD_MS))
+    if (lock.tryUnlockSide(5100, false, false, false, true, true, false, false, true, hold))
       fail("An inherited side-button hold unlocked Quick Lock");
-    lock.tryUnlockSide(5200, false, false, false, true, false, false, true, true, ReaderUtils::SKIP_HOLD_MS);
-    lock.tryUnlockSide(5300, false, false, false, true, true, true, false, true, ReaderUtils::SKIP_HOLD_MS);
-    if (!lock.tryUnlockSide(6000, false, false, false, true, true, false, false, true, ReaderUtils::SKIP_HOLD_MS) ||
+    lock.tryUnlockSide(5200, false, false, false, true, false, false, true, true, hold);
+    lock.tryUnlockSide(5300, false, false, false, true, true, true, false, true, hold);
+    if (!lock.tryUnlockSide(6000, false, false, false, true, true, false, false, true, hold) ||
         lock.isQuickLocked())
       fail("Side-button long Quick Lock did not unlock on a fresh hold");
     LOG_INF("SMOKE", "Side-button migration and press/release checks passed");

@@ -143,6 +143,10 @@ int TextBlock::maxAscender(const GfxRenderer& r, int font) const {
   for (uint16_t i = 0; i < numWords; ++i) result = std::max(result, r.getFontAscenderSize(wordFontId(r, font, i)));
   return result;
 }
+RuledLineLayout::Ink TextBlock::measureInk(const GfxRenderer& r, int font) const {
+  const auto bounds = r.getTextVerticalBounds(font, "");
+  return {bounds.top, bounds.bottom};
+}
 RuledLineLayout TextBlock::ruledLayout(const GfxRenderer& r, int font, int requested) const {
   return RuledLineLayout::center(r, font, requested, {0, r.getFontAscenderSize(font)});
 }

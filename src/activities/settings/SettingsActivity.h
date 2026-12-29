@@ -19,9 +19,9 @@
 #include "components/OptionPopup.h"
 #include "util/ButtonNavigator.h"
 
-enum class SettingType { TOGGLE, ENUM, ACTION, VALUE, STRING, SECTION_HEADER, SUBMENU };
+enum class SettingType : uint8_t { TOGGLE, ENUM, ACTION, VALUE, STRING, SECTION_HEADER, SUBMENU };
 
-enum class SettingAction {
+enum class SettingAction : uint8_t {
   None,
   RemapFrontButtons,
   RemapFrontButtonsReader,
@@ -91,14 +91,16 @@ enum class SettingAction {
 };
 
 struct SettingInfo {
-  StrId nameId;
-  SettingType type;
+  StrId nameId = StrId::STR_NONE_OPT;
+  StrId category = StrId::STR_NONE_OPT;  // Category for web UI grouping
+  SettingType type = SettingType::TOGGLE;
+  SettingAction action = SettingAction::None;
+  bool obfuscated = false;  // Save/load via base64 obfuscation (passwords)
   uint8_t CrossPointSettings::* valuePtr = nullptr;
   uint16_t CrossPointSettings::* value16Ptr = nullptr;
   std::vector<StrId> enumValues;
   std::vector<uint8_t> enumRawValues;
   std::vector<std::string> enumStringValues;  // runtime alternative to StrId enumValues (for SD card fonts etc.)
-  SettingAction action = SettingAction::None;
 
   struct ValueRange {
     uint16_t min;
@@ -107,9 +109,7 @@ struct SettingInfo {
   };
   ValueRange valueRange = {};
 
-  const char* key = nullptr;             // JSON API key (nullptr for ACTION types)
-  StrId category = StrId::STR_NONE_OPT;  // Category for web UI grouping
-  bool obfuscated = false;               // Save/load via base64 obfuscation (passwords)
+  const char* key = nullptr;  // JSON API key (nullptr for ACTION types)
 
   // Direct char[] string fields (for settings stored in CrossPointSettings)
   size_t stringOffset = 0;
@@ -121,22 +121,7 @@ struct SettingInfo {
   std::function<std::string()> stringGetter;
   std::function<void(const std::string&)> stringSetter;
 
-  SettingInfo& withObfuscated() {
-    obfuscated = true;
-    return *this;
-  }
-
-  static SettingInfo Toggle(StrId nameId, uint8_t CrossPointSettings::* ptr, const char* key = nullptr,
-                            StrId category = StrId::STR_NONE_OPT) {
-    SettingInfo s;
-    s.nameId = nameId;
-    s.type = SettingType::TOGGLE;
-    s.valuePtr = ptr;
-    s.key = key;
-    s.category = category;
-    return s;
-  }
-
+  // The settings themselves are rows of the table in SettingsList.cpp.
   static SettingInfo Enum(StrId nameId, uint8_t CrossPointSettings::* ptr, std::vector<StrId> values,
                           const char* key = nullptr, StrId category = StrId::STR_NONE_OPT) {
     SettingInfo s;
@@ -147,11 +132,6 @@ struct SettingInfo {
     s.key = key;
     s.category = category;
     return s;
-  }
-
-  SettingInfo& withEnumRawValues(std::vector<uint8_t> values) {
-    enumRawValues = std::move(values);
-    return *this;
   }
 
   static SettingInfo Action(StrId nameId, SettingAction action) {
@@ -174,69 +154,6 @@ struct SettingInfo {
     SettingInfo s;
     s.nameId = nameId;
     s.type = SettingType::SECTION_HEADER;
-    return s;
-  }
-
-  static SettingInfo Value(StrId nameId, uint8_t CrossPointSettings::* ptr, const ValueRange valueRange,
-                           const char* key = nullptr, StrId category = StrId::STR_NONE_OPT) {
-    SettingInfo s;
-    s.nameId = nameId;
-    s.type = SettingType::VALUE;
-    s.valuePtr = ptr;
-    s.valueRange = valueRange;
-    s.key = key;
-    s.category = category;
-    return s;
-  }
-
-  static SettingInfo Value16(StrId nameId, uint16_t CrossPointSettings::* ptr, const ValueRange valueRange,
-                             const char* key = nullptr, StrId category = StrId::STR_NONE_OPT) {
-    SettingInfo s;
-    s.nameId = nameId;
-    s.type = SettingType::VALUE;
-    s.value16Ptr = ptr;
-    s.valueRange = valueRange;
-    s.key = key;
-    s.category = category;
-    return s;
-  }
-
-  static SettingInfo String(StrId nameId, char* ptr, size_t maxLen, const char* key = nullptr,
-                            StrId category = StrId::STR_NONE_OPT) {
-    SettingInfo s;
-    s.nameId = nameId;
-    s.type = SettingType::STRING;
-    s.stringOffset = (size_t)ptr - (size_t)&SETTINGS;
-    s.stringMaxLen = maxLen;
-    s.key = key;
-    s.category = category;
-    return s;
-  }
-
-  static SettingInfo DynamicEnum(StrId nameId, std::vector<StrId> values, std::function<uint8_t()> getter,
-                                 std::function<void(uint8_t)> setter, const char* key = nullptr,
-                                 StrId category = StrId::STR_NONE_OPT) {
-    SettingInfo s;
-    s.nameId = nameId;
-    s.type = SettingType::ENUM;
-    s.enumValues = std::move(values);
-    s.valueGetter = std::move(getter);
-    s.valueSetter = std::move(setter);
-    s.key = key;
-    s.category = category;
-    return s;
-  }
-
-  static SettingInfo DynamicString(StrId nameId, std::function<std::string()> getter,
-                                   std::function<void(const std::string&)> setter, const char* key = nullptr,
-                                   StrId category = StrId::STR_NONE_OPT) {
-    SettingInfo s;
-    s.nameId = nameId;
-    s.type = SettingType::STRING;
-    s.stringGetter = std::move(getter);
-    s.stringSetter = std::move(setter);
-    s.key = key;
-    s.category = category;
     return s;
   }
 };
