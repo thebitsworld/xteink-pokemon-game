@@ -165,7 +165,8 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
 224. **Có người báo tải gói ngôn ngữ lỗi trên 2.19.2, "Downloads unavailable"** (chủ chuyển lại 2026-12-29, chưa rõ máy).
      Gói trên GitHub tải được, đúng mã. Trong bản này không đường nào mở màn hình có câu đó (tải lỗi thì ghi "Could not
-     download the language pack"). Chờ chủ thử trên X3 (xem `/.crosspoint/language-bundle-log.txt`) và ảnh của người báo.
+     download the language pack"). **Chủ thử trên X3 chạy 2.19.2 ngày 2026-12-29: tải được** (nhật ký: tải và kiểm mã đều 0), không tái
+     hiện được. Chờ ảnh và loại máy của người báo.
 216. **(máy)** **Mỗi lần mở sách lại dàn trang lại** (chủ báo 2026-12-26, Plus, "Toàn bộ phần", font trên thẻ). Hai
      nguyên nhân, tái hiện trên giả lập; sửa cả hai trong đợt 3 (chủ duyệt, 2026-12-27):
      - Font `.cpfont`: tối đa hai cỡ chữ phụ (tiêu đề) chỉ được nạp khi RAM trong còn 96 KB + cỡ đó; cỡ nào nạp được lại

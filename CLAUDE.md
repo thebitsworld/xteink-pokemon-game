@@ -47,6 +47,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     esptool `write-flash 0xe000 <0x2000 bytes of FF> 0x10000 firmware.bin`). Both readers get 395d68706 + `CROSSINK_SERIAL_INPUT`
     (PLAN 225, merged in main, not pushed). `reset=7(WDT)` after a Plus standby is its normal way to restart.
   - X3 card copied to `~/x3-card-backup/2026-12-29`; its settings files were deleted for a language pack test (PLAN 224).
+    The X3 ran 2.19.2; the image of main 30ad46f6b was put on its card as firmware-x3-x4.bin (2026-12-29), not yet installed.
+    Its Library reads all 10,000 books' metadata again: the deleted settings had that switched off.
   - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
     nor that worktree. The other worktrees' branches are merged.
