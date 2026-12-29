@@ -68,6 +68,7 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   5. **188**, X4 Pro và X3, khoảng 10 sách gần đây: vào Thư viện hai lần, đọc vài trang một cuốn, thoát, vào lại. X4 Pro so
      dòng `[LIB] Enter ms` với 744 / 574 ms cũ; X3 nhìn bằng mắt. Phần trăm cuốn vừa đọc đổi đúng ở Thư viện và Hôm nay,
      cuốn khác giữ nguyên (thử cả TXT, XTC).
+     **X4 Pro, 2026-12-29:** ~10.000 sách: lần đầu sau khi đọc 1.310 ms (sách đang đọc 733, trang 572), lần sau 31 ms.
   6. **188**: đánh dấu đã đọc xong rồi bỏ, xoá thống kê một cuốn, xoá hoặc chép sách qua File Transfer, nhận vị trí từ máy ở
      gần: Thư viện hiện đúng ngay.
 
@@ -76,12 +77,13 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      mở lại 5 lần, xen kẽ vào Wi-Fi, Thư viện, tắt mở máy. Đạt: không dàn lại lần nào. Thử với "Toàn bộ phần", rồi với
      "Tăng dần": mở chương dài, để yên trang 1 phút, đóng mở lại; trong lúc máy dàn nốt, bấm lật trang không bị chậm.
      Lặp lại trên X4 Pro; X3 chỉ phần "Tăng dần", xem pin và chương rất dài.
-     **Plus, 2026-12-29:** "Toàn bộ phần": lần mở đầu dàn ~10 giây, ba lần sau không dàn lại (chưa thử qua Wi-Fi, "Tăng dần").
+     **Plus, 2026-12-29:** "Toàn bộ phần": lần mở đầu dàn ~10 giây, ba lần sau không dàn lại. "Từng phần": để yên 45 giây dàn hết
+     chương (164 ước tính thành 188 trang), mở lại hai lần không dàn lại. Còn: xen kẽ Wi-Fi, bấm phím lúc đang dàn nốt, X4 Pro, X3.
   2. **214, vẽ sẵn trang sau, bản kiểm tra**, X4 Pro rồi Plus: bản build `-DCROSSINK_PAGE_AHEAD_CHECK=1`, đọc 10 phút với
      font có sẵn, font thẻ, font TTF, sáng và Dark Mode, lưu log serial. Đạt: không có dòng `DIFFERS`, số `served` tăng.
      Cách đọc log: docs/development/reader-speed-ideas.md. Làm trước khi phát hành.
-     **Plus, 2026-12-29 (06b0604d0):** 25 trang, một font, nền sáng: 75 mặt giống, 0 khác. Còn: 10 phút, các font khác, Dark Mode,
-     X4 Pro.
+     **Plus, 2026-12-29 (06b0604d0):** font thẻ 25 trang, rồi TTF, Noto Sans và Dark Mode 33 trang: 0 mặt khác.
+     **X4 Pro, 2026-12-29:** TTF, sáng và Dark Mode, 16 trang: 0 khác. Còn: đọc liền 10 phút, trang có ảnh.
   3. **214 / 168**, X4 Pro và Plus, bản thường: sách có chương rất dài mở lần đầu phải nhanh, thoát sau 10 giây rồi mở lại
      đúng chỗ; đọc 20 trang có viền xám chữ, lật nhanh, lật lùi: không sai trang, không mất viền xám, không thêm bóng mờ.
      Dừng 2 giây ở một trang rồi đổi Dark Mode, cỡ chữ, hướng, thêm dấu trang, tô sang trang sau; lật sau mỗi lần: trang
@@ -101,6 +103,8 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      docs/development/testing-debugging.md "Panel trials on a reader". Chủ chọn kiểu nào bật.
 
 - Đợt 4 (mới qua test máy chủ và giả lập):
+  - **Plus, 2026-12-29:** 213 đạt (tới giờ tự đổi màu trong sách, tắt tay giữ nguyên, chưa thử ngủ qua mốc). 173 đạt với Lobster
+    (7.496 ms, không khởi động lại, còn sau khi khởi động lại; trả về Mặc định được).
   1. **213**, X4 Pro hoặc X3: đặt giờ bật sau 2 phút, để yên trong sách. Đạt: đổi màu trong khoảng 10 giây sau mốc. Tắt chế
      độ tối bằng tay: giữ tới mốc kế tiếp. Cho máy ngủ qua một mốc rồi thức: màn đầu tiên đã đúng màu. X4: dòng bị mờ, ghi lý do.
   2. **215**, X3: ở Hôm nay giữ Chọn, thả, bấm Quay lại. Đạt: menu sách mở một lần, không mục nào bị chọn. Trong sách, giữ phím
@@ -144,15 +148,21 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   4. Để qua đêm với cục sạc. Đạt: dòng `done`; máy ngủ hẳn; Thư viện không quét lại sau khi thức.
   5. Sách có cài đặt riêng và font thẻ: sau đó cài đặt chung và font chung không đổi.
   - **Plus, 2026-12-29 (7b544fece):** bước 1 và 2 đạt, cắm vào laptop: 597 giây, 49 chương mới, 22.824 trang (~9-15 giây mỗi
-    chương hơn 300 trang), dừng 113 ms, thức về Hôm nay, mở sách ngay; pin 61% lên 64%. Còn: độ nóng, bước 3-5, X3, X4 Pro.
+    chương hơn 300 trang), dừng 113 ms, thức về Hôm nay, mở sách ngay; pin 61% lên 64%.
+  - **Plus, 2026-12-29 (06b0604d0):** bước 3 đạt: `unplugged`, 615 giây, 50 chương, dừng 23 ms, ngủ 29 giây rồi thức về Hôm nay.
+  - **X4 Pro, 2026-12-29:** bước 1 và 2 đạt: 587 giây, 228 chương của 3 sách, 11.166 trang, dừng 193 ms. Còn: độ nóng, bước 4-5, X3.
 
-- 223, Plus: đã thử trên máy 2026-12-29, đạt. X3 / X4 Pro: chưa.
+- 223, Plus và X4 Pro: đã thử trên máy 2026-12-29, đạt. X3: chưa.
+- 66 E trên X4 Pro: chưa thử được 2026-12-29, chỗ này không có mạng Wi-Fi đã lưu trong máy.
 
 ## A. Lỗi đang mở
 
 223. **(máy)** **Mở lại sách lệch một trang** (thấy trên Plus 2026-12-29; có từ v2.0.0): lật tới rồi lật về đúng trang đã lưu,
      thoát: trang kề bên bị lưu. `savePlaceAndPrepareNext` so với trang đã lưu nên không báo trang này cho
      `ReaderProgressSaveDebouncer`; nay hỏi `settledAt`. TXT / XTC không bị. Đã gộp vào main 2026-12-29; 3.251 test và 16 đường giả lập ở 06b0604d0.
+225. **Danh sách phông trong menu đọc đánh dấu "Đã chọn" lệch một dòng** khi dùng phông trên thẻ (thấy trên Plus 2026-12-29; chọn
+     phông vẫn đúng). `currentFontSelectionIndex` tính hai phông có sẵn, danh sách chỉ hiện một. Nhánh
+     `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
 224. **Có người báo tải gói ngôn ngữ lỗi trên 2.19.2, "Downloads unavailable"** (chủ chuyển lại 2026-12-29, chưa rõ máy).
      Gói trên GitHub tải được, đúng mã. Trong bản này không đường nào mở màn hình có câu đó (tải lỗi thì ghi "Could not
      download the language pack"). Chờ chủ thử trên X3 (xem `/.crosspoint/language-bundle-log.txt`) và ảnh của người báo.

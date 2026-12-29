@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive a Metalio Plus test build (-DCROSSINK_SERIAL_INPUT=1) over ONE serial connection and keep its whole log.
+"""Drive a reader running a test build (-DCROSSINK_SERIAL_INPUT=1) over ONE serial connection and keep its whole log.
 
   serial_session.py OUTDIR "tap:340,390;wait:5000;shot:book;key:BACK;cmd:HEAP"
 Steps: tap:X,Y  swipe:X1,Y1,X2,Y2  key:NAME[:ms]  wait:ms  shot:NAME (OUTDIR/NAME.png)  cmd:TEXT (sends CMD:TEXT).
@@ -10,7 +10,8 @@ import sys,time,os,re
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from serial_screenshot import open_port,write_png
 out=sys.argv[1]; os.makedirs(out,exist_ok=True)
-W,H=1216,684
+# Native frame buffer size by its byte count; PANEL=WxH overrides.
+PANELS={103968:(1216,684),48000:(800,480),52272:(792,528)}
 l=open_port(os.environ.get('PORT','/dev/ttyACM0')); l.timeout=0.05
 log=open(out+'/log.txt','ab'); t0=time.time()
 def pump(s,until=None):
@@ -27,7 +28,9 @@ def shot(name):
         if m and len(b)-m.end()>=int(m[1]): break
     else: print('shot failed',name,len(b)); return
     n=int(m[1]); buf=b[m.end():m.end()+n]; log.write(b[:m.start()]+b[m.end()+n:])
-    st=(W+7)//8
+    size=tuple(map(int,os.environ['PANEL'].split('x'))) if 'PANEL' in os.environ else PANELS.get(n)
+    if not size: print('shot: no panel size for',n,'bytes'); return
+    W,H=size; st=(W+7)//8
     px=[[255 if buf[y*st+(x>>3)]>>(7-(x&7))&1 else 0 for x in range(W)] for y in range(H)]
     rows=[[px[H-1-x][y] for x in range(H)] for y in range(W)]
     write_png(f'{out}/{name}.png',H,W,rows)
