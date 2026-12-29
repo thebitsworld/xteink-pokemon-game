@@ -33,6 +33,7 @@ import argparse
 from collections import namedtuple
 
 from cpfont_version import CPFONT_VERSION
+from gpos_kerning import add_gpos_kerning
 
 # --- Unicode interval presets ---
 
@@ -262,61 +263,6 @@ def extract_ligature_glyph_indices_fonttools(font_path):
     return overrides
 
 
-def _extract_pairpos_subtable(subtable, glyph_to_cp, raw_kern):
-    """Extract kerning from a PairPos subtable (Format 1 or 2)."""
-    if subtable.Format == 1:
-        # Individual pairs
-        for i, coverage_glyph in enumerate(subtable.Coverage.glyphs):
-            if coverage_glyph not in glyph_to_cp:
-                continue
-            pair_set = subtable.PairSet[i]
-            for pvr in pair_set.PairValueRecord:
-                if pvr.SecondGlyph not in glyph_to_cp:
-                    continue
-                xa = 0
-                if hasattr(pvr, 'Value1') and pvr.Value1:
-                    xa = getattr(pvr.Value1, 'XAdvance', 0) or 0
-                if xa != 0:
-                    key = (coverage_glyph, pvr.SecondGlyph)
-                    raw_kern[key] = raw_kern.get(key, 0) + xa
-    elif subtable.Format == 2:
-        # Class-based pairs — iterate by class, not by glyph, to avoid
-        # O(glyphs²) explosion for CJK fonts with many requested glyphs.
-        class_def1 = subtable.ClassDef1.classDefs if subtable.ClassDef1 else {}
-        class_def2 = subtable.ClassDef2.classDefs if subtable.ClassDef2 else {}
-        coverage_set = set(subtable.Coverage.glyphs)
-
-        # Build reverse mappings: class_id -> list of glyph names
-        left_by_class = {}   # only glyphs in coverage AND glyph_to_cp
-        for glyph in glyph_to_cp:
-            if glyph not in coverage_set:
-                continue
-            c1 = class_def1.get(glyph, 0)
-            left_by_class.setdefault(c1, []).append(glyph)
-
-        right_by_class = {}  # all glyphs in glyph_to_cp
-        for glyph in glyph_to_cp:
-            c2 = class_def2.get(glyph, 0)
-            right_by_class.setdefault(c2, []).append(glyph)
-
-        # Iterate class pairs (typically << glyph pairs)
-        for c1, class1_rec in enumerate(subtable.Class1Record):
-            if c1 not in left_by_class:
-                continue
-            for c2, c2_rec in enumerate(class1_rec.Class2Record):
-                xa = 0
-                if hasattr(c2_rec, 'Value1') and c2_rec.Value1:
-                    xa = getattr(c2_rec.Value1, 'XAdvance', 0) or 0
-                if xa == 0:
-                    continue
-                if c2 not in right_by_class:
-                    continue
-                for lg in left_by_class[c1]:
-                    for rg in right_by_class[c2]:
-                        key = (lg, rg)
-                        raw_kern[key] = raw_kern.get(key, 0) + xa
-
-
 def extract_kerning_fonttools(font_path, codepoints, ppem):
     """Extract kerning pairs from a font file using fonttools.
 
@@ -353,39 +299,7 @@ def extract_kerning_fonttools(font_path, codepoints, ppem):
 
     # 2. GPOS 'kern' feature
     if 'GPOS' in font:
-        gpos = font['GPOS'].table
-        kern_lookup_indices = set()
-        if gpos.FeatureList:
-            for fr in gpos.FeatureList.FeatureRecord:
-                if fr.FeatureTag == 'kern':
-                    kern_lookup_indices.update(fr.Feature.LookupListIndex)
-        for li in kern_lookup_indices:
-            lookup = gpos.LookupList.Lookup[li]
-            for st in lookup.SubTable:
-                actual = st
-                # Unwrap Extension (lookup type 9) wrappers. After unwrapping,
-                # `lookup.LookupType` is still 9, so we must look at the
-                # *effective* type carried on the extension subtable to know
-                # whether `actual` is a PairPos table.
-                if lookup.LookupType == 9 and hasattr(st, 'ExtSubTable'):
-                    actual = st.ExtSubTable
-                effective_type = getattr(st, 'ExtensionLookupType', lookup.LookupType)
-                if hasattr(actual, 'Format'):
-                    # _extract_pairpos_subtable assumes a Type-2 (PairPos)
-                    # subtable. Other lookup types reachable through the kern
-                    # feature (cursive attachment, mark-to-mark, contextual,
-                    # etc.) have a different shape and crash inside the
-                    # extractor. Skip them with a debug note rather than
-                    # aborting the whole build. Modern fonts often ship kern
-                    # via Extension-wrapped PairPos, so checking the effective
-                    # type instead of the outer type is what makes those
-                    # lookups actually reach the extractor.
-                    if effective_type == 2:
-                        _extract_pairpos_subtable(actual, glyph_to_cp, raw_kern)
-                    else:
-                        print(f"  Debug: skipping unsupported GPOS kern lookupType="
-                              f"{effective_type} (outer={lookup.LookupType}, Format={actual.Format})",
-                              file=sys.stderr)
+        add_gpos_kerning(font['GPOS'].table, glyph_to_cp, raw_kern)
 
     font.close()
 
