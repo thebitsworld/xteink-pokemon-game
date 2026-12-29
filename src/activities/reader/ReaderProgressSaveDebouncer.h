@@ -49,6 +49,12 @@ class ReaderProgressSaveDebouncer {
            (pendingPageChanges_ >= PAGE_CHANGE_INTERVAL || now - lastPersistedAtMs_ >= MAX_SAVE_INTERVAL_MS);
   }
 
+  // Nothing to tell observe(): this place is the last one seen and it is saved. Comparing with the last SAVED place is
+  // not enough: one page on and back again returns to it with the page in between still waiting to be saved.
+  bool settledAt(const uint32_t positionKey, const uint32_t metadataKey) const {
+    return initialized_ && !pending_ && positionKey == lastPositionKey_ && metadataKey == lastMetadataKey_;
+  }
+
   bool hasPending() const { return pending_; }
   uint32_t lastObservedPosition() const { return lastPositionKey_; }
   uint32_t lastObservedMetadata() const { return lastMetadataKey_; }

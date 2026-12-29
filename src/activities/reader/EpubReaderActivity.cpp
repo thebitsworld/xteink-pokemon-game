@@ -7478,8 +7478,10 @@ inline __attribute__((always_inline)) void EpubReaderActivity::savePlaceAndPrepa
     const int totalPages = section->estimatedTotalPages();
     // render() also runs on menu/bookmark/screenshot re-renders. Avoid repeating
     // the same progress.bin write unless the rendered position or estimated total changed.
-    if (progressSaveRequiredAfterRelayout || currentSpineIndex != lastSavedSpineIndex ||
-        section->currentPage != lastSavedPage || totalPages != lastSavedPageCount) {
+    const uint32_t positionKey =
+        (static_cast<uint32_t>(currentSpineIndex) << 16) | static_cast<uint16_t>(section->currentPage);
+    if (progressSaveRequiredAfterRelayout ||
+        !progressSaveDebouncer.settledAt(positionKey, static_cast<uint32_t>(totalPages))) {
       if (!queueProgressSave(currentSpineIndex, section->currentPage, totalPages, progressSaveRequiredAfterRelayout)) {
         pendingSyncSaveError = true;
       } else if (progressSaveRequiredAfterRelayout) {
@@ -8807,7 +8809,6 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
   const bool saved = EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, visibleTextOffset);
   if (saved) {
     lastSavedSpineIndex = spineIndex;
-    lastSavedPage = currentPage;
     lastSavedPageCount = pageCount;
     // Home reads this lightweight value instead of opening the EPUB, so keep it
     // in sync with the position file written above.

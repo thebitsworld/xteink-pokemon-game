@@ -440,7 +440,6 @@ class EpubReaderActivity final : public Activity {
   // Last position successfully persisted by saveProgress, used to skip redundant
   // writeAtomic calls on no-op re-renders.
   int lastSavedSpineIndex = -1;
-  int lastSavedPage = -1;
   int lastSavedPageCount = -1;
   ReaderProgressSaveDebouncer progressSaveDebouncer;
   // Records this book on the sync pending-push list once per reading session.

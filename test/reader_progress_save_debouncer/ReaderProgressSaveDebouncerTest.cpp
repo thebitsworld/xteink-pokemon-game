@@ -55,3 +55,22 @@ TEST(ReaderProgressSaveDebouncer, PositionOnlyCallersKeepExistingBehavior) {
   EXPECT_TRUE(debouncer.hasPending());
   EXPECT_EQ(debouncer.lastObservedMetadata(), 0U);
 }
+
+// One page on and back to the saved page, then out of the book: the page in between used to be saved.
+TEST(ReaderProgressSaveDebouncer, ReturningToTheSavedPageIsNotSettled) {
+  ReaderProgressSaveDebouncer debouncer;
+  EXPECT_FALSE(debouncer.settledAt(26, 316));
+  debouncer.observe(26, 316);
+  EXPECT_FALSE(debouncer.settledAt(26, 316));
+  debouncer.markPersisted(26, 316);
+  EXPECT_TRUE(debouncer.settledAt(26, 316));
+  EXPECT_FALSE(debouncer.settledAt(26, 320));
+
+  debouncer.observe(27, 316);
+  ASSERT_FALSE(debouncer.settledAt(26, 316));
+  debouncer.observe(26, 316);
+  EXPECT_EQ(debouncer.lastObservedPosition(), 26U);
+  EXPECT_FALSE(debouncer.settledAt(26, 316));
+  debouncer.markPersisted(26, 316);
+  EXPECT_TRUE(debouncer.settledAt(26, 316));
+}
