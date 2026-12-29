@@ -1458,6 +1458,10 @@ pixel-cache names are ignored and can be regenerated without invalidating
 chapter layout or reading progress. Optimizer sidecars are only usable for Gray
 and at their exact dimensions; mismatches fall back to the source EPUB image.
 
+The picture zoom keeps the same format in `zoom1` ... `zoom4` (the whole picture at that
+step) and `zoomview<level>` (the visible part only) beside them. These files belong to the picture
+that is open and are removed when it closes, and again before the next one opens.
+
 ## `section.bin`
 
 ### Version 164 (this fork)

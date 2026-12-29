@@ -1018,7 +1018,7 @@ EPUB books use the same five icon tabs on touch and button devices:
 | **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Text Darkness, Focus Reading, Guide Dots, Page Background |
 | **Layout** (text lines)  | Margins, Orientation, Alignment, Images, Hyphenation, Publisher Page Numbers, paragraph spacing and publisher styling                                           |
 | **Go to** (book)         | Select Chapter, Go to %, Go to Stable Page when available, Search in book, Auto Page Turn, Footnotes, add/remove and view bookmarks |
-| **Tools** (three dots)   | Ask AI and Read aloud (Metalio Plus), Word lookup and history, create/view clippings, Reading Stats, Sync Book, Nearby Position Sync and Send Nearby Book on button devices, screenshot, position QR |
+| **Tools** (three dots)   | Zoom Image on a page with a picture, Ask AI and Read aloud (Metalio Plus), Word lookup and history, create/view clippings, Reading Stats, Sync Book, Nearby Position Sync and Send Nearby Book on button devices, screenshot, position QR |
 | **Settings** (gear)      | Status Bars, Controls, Long-press Text for this book (touch), Book Dictionary, EPUB Render Mode, Indexing Method, finished status, Track Reading Stats, cache/stats resets, Reset Book Reader Settings |
 
 Some actions appear only when the book or device supports them. On touch
