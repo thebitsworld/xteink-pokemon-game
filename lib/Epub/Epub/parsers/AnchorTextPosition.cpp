@@ -10,6 +10,7 @@
 #include <initializer_list>
 
 #include "../htmlEntities.h"
+#include "AnchorAttributes.h"
 
 namespace {
 
@@ -43,9 +44,9 @@ void XMLCALL onStart(void* userData, const XML_Char* name, const XML_Char** atts
   bool hidden = isOneOf(name, {"head", "style", "script", "title", "rp"});
   if (hidden && f.sourceExcludedAt == 0) f.sourceExcludedAt = f.depth;
   hidden = hidden || strcmp(name, "rt") == 0;
+  if (AnchorAttributes(name, atts).matches(f.anchor)) f.anchorSeen = true;
   for (int i = 0; atts[i]; i += 2) {
     if (strcmp(atts[i], "hidden") == 0) hidden = true;
-    if (strcmp(atts[i], "id") == 0 && strcmp(atts[i + 1], f.anchor) == 0) f.anchorSeen = true;
   }
   if (hidden && f.visibleExcludedAt == 0) f.visibleExcludedAt = f.depth;
 }

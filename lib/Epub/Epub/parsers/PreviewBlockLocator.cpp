@@ -3,6 +3,8 @@
 #include <cstring>
 #include <initializer_list>
 
+#include "AnchorAttributes.h"
+
 PreviewBlockLocator::Kind PreviewBlockLocator::kindOfNoteTag(const char* tagName) {
   for (const char* tag : {"aside", "dd", "dt", "tr"}) {
     if (strcmp(tagName, tag) == 0) return Kind::Block;
@@ -51,15 +53,7 @@ void XMLCALL PreviewBlockLocator::handleStartElement(void* userData, const XML_C
   self->ordinal_ += 1;
 
   const Kind kind = self->kindOfTag_(name);
-  const char* id = nullptr;
-  for (int i = 0; atts && atts[i]; i += 2) {
-    if (strcmp(atts[i], "id") == 0) {
-      id = atts[i + 1];
-      break;
-    }
-  }
-
-  if (id && strcmp(id, self->anchorId_) == 0) {
+  if (AnchorAttributes(name, atts).matches(self->anchorId_)) {
     // A block that carries the anchor itself is already the right starting point. An inline anchor
     // resolves outwards to its innermost enclosing block so that block's leading text is kept.
     const uint32_t enclosing = self->openBlockCount_ ? self->openBlockOrdinals_[self->openBlockCount_ - 1] : 0;

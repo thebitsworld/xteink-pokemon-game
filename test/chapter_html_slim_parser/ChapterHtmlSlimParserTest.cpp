@@ -3482,6 +3482,34 @@ TEST_F(ChapterHtmlSlimParserTest, PreviewFindsAPercentEncodedAnchorButKeepsALite
   }
 }
 
+// CrossInk #1041: books converted from older HTML name their targets with <a name>.
+TEST_F(UnindexedAnchorTest, LegacyNamesAreLinkTargets) {
+  std::string body;
+  for (int i = 0; i < 60; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p><a name=\"n" + n + "\"></a>NOTE" + n + " text</p>";
+  }
+  const auto at = [&] {
+    layOut(body);
+    return findAnchorTextPosition(filepath, "n40");
+  }();
+  ASSERT_TRUE(at.has_value());
+  EXPECT_EQ(wordAt(at->sourceOffset).first, "NOTE40");
+  const auto& anchors = parser.getAnchors();
+  const auto recorded =
+      std::find_if(anchors.begin(), anchors.end(), [](const auto& entry) { return entry.first == "n40"; });
+  ASSERT_NE(recorded, anchors.end());
+  EXPECT_EQ(recorded->second, wordAt(at->sourceOffset).second);
+
+  renewParser();
+  parser.previewAnchor = "n40";
+  parser.previewMaxPages = 1;
+  pages.clear();
+  layOut(body);
+  ASSERT_FALSE(pages.empty());
+  EXPECT_EQ(pages[0].words.front().first, "NOTE40");
+}
+
 // CrossInk #1034: notes in boxes the page layout does not know as blocks.
 TEST_F(UnindexedAnchorTest, PreviewStartsAtTheNoteThatWasOpened) {
   cssParser.rulesBySelector_["aside"] = CssParser::parseInlineStyle("display: none");
