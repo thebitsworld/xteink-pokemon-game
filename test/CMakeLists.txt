@@ -209,6 +209,8 @@ add_test(NAME EpubBookMetadataBounds
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_book_metadata_bounds.py)
 add_test(NAME EpubMetadataBuildIo
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_metadata_build_io.py)
+add_test(NAME EpubSizeBatches
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_size_batches.py)
 add_test(NAME PngdecRomCrcPatch
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_patch_pngdec.py)
 add_subdirectory(frontlight_settings_boot)
