@@ -82,6 +82,7 @@
 #include "ProgressMapper.h"
 #include "QrDisplayActivity.h"
 #include "QuickActions.h"
+#include "ReadFolderMove.h"
 #include "ReaderFontLoading.h"
 #include "ReaderRefreshScope.h"
 #include "ReaderRuling.h"
@@ -3010,6 +3011,12 @@ void EpubReaderActivity::onExit() {
 
   APP_STATE.readerActivityLoadCount = 0;
   APP_STATE.saveToFile();
+
+  if (epub) {
+    const bool atEndOfBook = currentSpineIndex > 0 && currentSpineIndex >= epub->getSpineItemsCount();
+    pendingReadFolderMove = confirmReadFolderMove(pendingReadFolderMove, stats.isCompleted, atEndOfBook,
+                                                  [this] { return setBookCompleted(true); });
+  }
 
   finalizeReadingStatsOnExit();
 
@@ -6954,9 +6961,9 @@ void EpubReaderActivity::suppressPowerShortcutRelease() {
   mappedInput.suppressNextPowerConfirmRelease();
 }
 
-void EpubReaderActivity::setBookCompleted(bool isCompleted) {
+bool EpubReaderActivity::setBookCompleted(bool isCompleted) {
   if (stats.isCompleted == isCompleted) {
-    return;
+    return true;
   }
 
   stats.isCompleted = isCompleted;
@@ -6983,7 +6990,7 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
     pendingReadFolderMove = false;
   }
   refreshCachedTimeLeftEstimate();
-  if (!stats.save(epub->getCachePath())) return;
+  if (!stats.save(epub->getCachePath())) return false;
   pendingSync.mark(epub->getPath(), SyncPending::STATS_BIT);
   BookSyncFile::onFinishedChanged(epub->getPath(), isCompleted);
   if (statsTrackingActive) {
@@ -6994,6 +7001,7 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
     }
     globalStats.save();
   }
+  return true;
 }
 
 void EpubReaderActivity::showCompletedFeedback(bool isCompleted) {

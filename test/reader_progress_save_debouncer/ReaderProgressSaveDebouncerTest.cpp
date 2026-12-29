@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "ReadFolderMove.h"
 #include "ReaderProgressSaveDebouncer.h"
 
 TEST(ReaderProgressSaveDebouncer, MetadataChangeQueuesSamePosition) {
@@ -99,4 +100,21 @@ TEST(ReaderProgressSaveDebouncer, APositionFromElsewhereReplacesTheFallback) {
   EXPECT_FALSE(debouncer.hasPending());
   EXPECT_FALSE(debouncer.hasUnreadableProgress());
   EXPECT_EQ(debouncer.lastObservedPosition(), 5U);
+}
+
+TEST(ReadFolderMove, LeavingAtTheEndMarksTheBookFinishedAndPagingBackCancels) {
+  int marks = 0;
+  bool saves = true;
+  const auto mark = [&] {
+    ++marks;
+    return saves;
+  };
+  EXPECT_TRUE(confirmReadFolderMove(true, false, true, mark));
+  EXPECT_EQ(marks, 1);
+  EXPECT_FALSE(confirmReadFolderMove(true, false, false, mark));  // paged back into the book
+  EXPECT_TRUE(confirmReadFolderMove(true, true, false, mark));    // finished by hand, anywhere in the book
+  EXPECT_FALSE(confirmReadFolderMove(false, false, true, mark));  // the setting is off
+  EXPECT_EQ(marks, 1);
+  saves = false;
+  EXPECT_FALSE(confirmReadFolderMove(true, false, true, mark));
 }
