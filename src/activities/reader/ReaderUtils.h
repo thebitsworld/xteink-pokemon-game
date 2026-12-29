@@ -20,8 +20,9 @@
 
 namespace ReaderUtils {
 
-constexpr unsigned long SKIP_HOLD_MS = 600;
-constexpr unsigned long GO_HOME_MS = 1000;
+// Long press of a reader key, and of Back (Settings > Controls > Long-press Time).
+inline unsigned long keyHoldMs() { return SETTINGS.getReaderButtonLongPressDuration(); }
+inline unsigned long backHoldMs() { return SETTINGS.getReaderBackLongPressDuration(); }
 // Hold duration to delete a row in the bookmark and clipping lists. Shared so the
 // same gesture cannot drift apart between the two lists.
 constexpr unsigned long DELETE_HOLD_MS = 1000;

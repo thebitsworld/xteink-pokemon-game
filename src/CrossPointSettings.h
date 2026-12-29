@@ -12,6 +12,7 @@
 
 #include "ReaderFontSizeStep.h"
 #include "TiltSensitivity.h"
+#include "util/PressTiming.h"
 #include "util/ReaderStatusBarConfig.h"
 
 class CrossPointSettings : public PersistableStore<CrossPointSettings> {
@@ -545,6 +546,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t previousPageGesture = TAP_AND_SWIPE;
   uint8_t customBootscreenEnabled = 1;
   uint8_t tapToHideStatusBar = 1;
+  uint8_t longPressTime = 0;      // tens of ms, 0 = each key's own (src/util/PressTiming.h), PLAN 240
+  uint8_t homeDoubleTapTime = 0;  // the same for the Home key's second tap
   uint8_t tapZoneLayout = 0;  // tap_zones::Layout (src/util/TapZones.h), PLAN 239
   // Disables all touchscreen input while a reader is active. Reader menus temporarily override this.
   uint8_t disableReaderTouchscreen = 0;
@@ -921,7 +924,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   ~CrossPointSettings() = default;
 
-  static constexpr uint16_t POWER_BUTTON_LONG_PRESS_MS = 400;
+  static constexpr uint16_t POWER_BUTTON_LONG_PRESS_MS = press_timing::POWER_LONG_PRESS_MS;
   static constexpr uint16_t POWER_BUTTON_WAKE_SHORT_MS = 10;
   static constexpr uint16_t POWER_BUTTON_WAKE_LONG_MS = POWER_BUTTON_LONG_PRESS_MS;
   static constexpr uint8_t MIN_SLEEP_TIMEOUT_MINUTES = 1;
@@ -999,7 +1002,17 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   void* sdFontResolverCtx = nullptr;
 
   uint16_t getPowerButtonDuration() const { return getPowerButtonWakeDuration(); }
-  uint16_t getPowerButtonLongPressDuration() const { return POWER_BUTTON_LONG_PRESS_MS; }
+  // Waking from sleep and turning off without a card keep POWER_BUTTON_LONG_PRESS_MS: they run before the settings.
+  uint16_t getPowerButtonLongPressDuration() const {
+    return press_timing::longPress(longPressTime, press_timing::POWER_LONG_PRESS_MS);
+  }
+  uint16_t getReaderButtonLongPressDuration() const {
+    return press_timing::longPress(longPressTime, press_timing::READER_KEY_LONG_PRESS_MS);
+  }
+  uint16_t getReaderBackLongPressDuration() const {
+    return press_timing::longPress(longPressTime, press_timing::READER_BACK_LONG_PRESS_MS);
+  }
+  uint16_t getHomeKeyDoubleTapDuration() const { return press_timing::doubleTap(homeDoubleTapTime); }
   static uint8_t getActiveReaderFontSizeCount();
   static uint8_t getStoredReaderFontSize(FONT_SIZE size);
   static uint8_t getReaderFontPointSize(FONT_SIZE size);

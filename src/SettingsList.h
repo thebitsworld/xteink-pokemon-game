@@ -764,7 +764,7 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   settings.reserve(3 + SLIDE_SWITCH_SETTINGS_COUNT + (hasHomeKey ? 1u : 0u) + (hasFrontButtons ? 2u : 0u) +
                    (hasTiltPageTurnSetting ? 1u : 0u) + (hasTiltPageTurnDirectionSetting ? 1u : 0u) +
                    (hasTiltNextPageOnlySetting ? 1u : 0u) + (hasTiltSensitivitySetting ? 1u : 0u) +
-                   (hasTapsGestures ? 1u : 0u) + 2u);
+                   (hasTapsGestures ? 1u : 0u) + 3u);
   if (hasHomeKey) {
     settings.push_back(SettingInfo::Submenu(StrId::STR_HOME_BUTTON, SettingAction::ControlsHomeButton));
   }
@@ -788,6 +788,7 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   // xteink-pokemon: the AI key (BOOT) opens the voice assistant from any screen.
   addSettingByKey(settings, allSettings, "plusAiKey");
 #endif
+  addSettingByKey(settings, allSettings, "longPressTime");
   if (hasFrontButtons) addSettingByKey(settings, allSettings, "menuNavigation");
 #if FREEINK_DEVICE_PICCO
   addSettingByKey(settings, allSettings, "slideSwitchAction");
@@ -859,11 +860,12 @@ inline std::vector<SettingInfo> buildControlsEdgeGestureSettingsList(const std::
 
 inline std::vector<SettingInfo> buildControlsHomeButtonSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(4);
+  settings.reserve(5);
   addSettingByName(settings, allSettings, StrId::STR_IN_READER);
   addSettingByName(settings, allSettings, StrId::STR_HOME_BUTTON_TAP);
   addSettingByName(settings, allSettings, StrId::STR_HOME_BUTTON_DOUBLE_TAP);
   addSettingByKey(settings, allSettings, "homeButtonLongPressAction");
+  addSettingByKey(settings, allSettings, "homeDoubleTapTime");
   return settings;
 }
 

@@ -3141,7 +3141,7 @@ class SimulatorSmokeTest {
     if (!nonPage.triggered || nonPage.longPress || nonPage.action != C::LIBRARY)
       fail("Non-page shortcut did not fire on release");
     mappedInputManager.simulatorClearInputFrame();
-    static_assert(ReaderUtils::SKIP_HOLD_MS == 600);
+    static_assert(press_timing::READER_KEY_LONG_PRESS_MS == 600);
     SETTINGS.frontButtonLeftLong = C::LIBRARY;
     SETTINGS.frontButtonRightLong = C::FORCE_REFRESH;
     mappedInputManager.setReaderMode(true);
@@ -5337,18 +5337,19 @@ class SimulatorSmokeTest {
 
     ButtonShortcutController lock;
     lock.toggleQuickLock(4000, QuickLockTrigger::SideUpShort);
-    if (lock.tryUnlockSide(4100, true, true, false, true, false, false, false, true, ReaderUtils::SKIP_HOLD_MS) ||
+    constexpr unsigned long hold = press_timing::READER_KEY_LONG_PRESS_MS;
+    if (lock.tryUnlockSide(4100, true, true, false, true, false, false, false, true, hold) ||
         !lock.isQuickLocked())
       fail("Side-button Quick Lock unlocked on press instead of release");
-    if (!lock.tryUnlockSide(4200, false, false, true, true, false, false, false, true, ReaderUtils::SKIP_HOLD_MS) ||
+    if (!lock.tryUnlockSide(4200, false, false, true, true, false, false, false, true, hold) ||
         lock.isQuickLocked())
       fail("Side-button short Quick Lock did not unlock on a fresh release");
     lock.toggleQuickLock(5000, QuickLockTrigger::SideDownLong);
-    if (lock.tryUnlockSide(5100, false, false, false, true, true, false, false, true, ReaderUtils::SKIP_HOLD_MS))
+    if (lock.tryUnlockSide(5100, false, false, false, true, true, false, false, true, hold))
       fail("An inherited side-button hold unlocked Quick Lock");
-    lock.tryUnlockSide(5200, false, false, false, true, false, false, true, true, ReaderUtils::SKIP_HOLD_MS);
-    lock.tryUnlockSide(5300, false, false, false, true, true, true, false, true, ReaderUtils::SKIP_HOLD_MS);
-    if (!lock.tryUnlockSide(6000, false, false, false, true, true, false, false, true, ReaderUtils::SKIP_HOLD_MS) ||
+    lock.tryUnlockSide(5200, false, false, false, true, false, false, true, true, hold);
+    lock.tryUnlockSide(5300, false, false, false, true, true, true, false, true, hold);
+    if (!lock.tryUnlockSide(6000, false, false, false, true, true, false, false, true, hold) ||
         lock.isQuickLocked())
       fail("Side-button long Quick Lock did not unlock on a fresh hold");
     LOG_INF("SMOKE", "Side-button migration and press/release checks passed");

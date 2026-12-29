@@ -20,9 +20,6 @@ extern MappedInputManager mappedInputManager;
 
 namespace plus_front_keys {
 namespace {
-// A key held this long runs its hold action (once) and no tap on release.
-constexpr unsigned long kHoldMs = 600;
-
 struct KeyState {
   bool down = false;
   bool holdFired = false;
@@ -69,6 +66,8 @@ void tick() {
   }
   const uint8_t mask = gpio.plusCoverKeys();
   const unsigned long now = millis();
+  // A key held this long runs its hold action (once) and no tap on release.
+  const unsigned long holdMs = SETTINGS.getReaderButtonLongPressDuration();
   for (int k = 0; k < 2; ++k) {
     KeyState& key = s_keys[k];
     const bool down = mask & (1u << k);
@@ -80,7 +79,7 @@ void tick() {
       key.downAt = now;
       plus_haptics::pulse();
       comic_background::stop();
-    } else if (down && !key.holdFired && now - key.downAt >= kHoldMs) {
+    } else if (down && !key.holdFired && now - key.downAt >= holdMs) {
       key.holdFired = true;
       if (!s_releasePending) run(holdAction, k == 0 ? "left hold" : "right hold");
     } else if (!down && key.down) {

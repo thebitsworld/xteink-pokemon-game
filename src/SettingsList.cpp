@@ -466,6 +466,18 @@ constexpr SettingDef BASE_SETTINGS[] = {
     toggle(StrId::STR_TAP_HIDE_STATUS_BAR, &CrossPointSettings::tapToHideStatusBar, "tapToHideStatusBar",
            StrId::STR_CAT_CONTROLS),
 
+    // press_timing::LONG_PRESS_CHOICES and DOUBLE_TAP_CHOICES after the default.
+    {.name = StrId::STR_LONG_PRESS_TIME, .type = SettingType::ENUM, .category = StrId::STR_CAT_CONTROLS,
+     .field = &CrossPointSettings::longPressTime,
+     .labels = {StrId::STR_DEFAULT_VALUE, StrId::STR_PRESS_0_3_S, StrId::STR_PRESS_0_4_S, StrId::STR_PRESS_0_5_S,
+                StrId::STR_PRESS_0_6_S, StrId::STR_PRESS_0_8_S, StrId::STR_PRESS_1_S, StrId::STR_PRESS_1_2_S},
+     .raw = {0, 30, 40, 50, 60, 80, 100, 120},
+     .key = "longPressTime"},
+    {.name = StrId::STR_DOUBLE_TAP_TIME, .type = SettingType::ENUM, .category = StrId::STR_CAT_CONTROLS,
+     .field = &CrossPointSettings::homeDoubleTapTime,
+     .labels = {StrId::STR_DEFAULT_VALUE, StrId::STR_PRESS_0_2_S, StrId::STR_PRESS_0_4_S, StrId::STR_PRESS_0_5_S},
+     .raw = {0, 20, 40, 50},
+     .key = "homeDoubleTapTime"},
     {.name = StrId::STR_MENU_NAVIGATION, .type = SettingType::ENUM, .category = StrId::STR_CAT_CONTROLS,
      .field = &CrossPointSettings::menuNavigation,
      .labels = {StrId::STR_MENU_DIRECTIONAL, StrId::STR_MENU_CLASSIC}, .key = "menuNavigation"},
@@ -875,7 +887,7 @@ struct DeviceRows {
     if (touch && (name == StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION || name == StrId::STR_SUNLIGHT_FADING_FIX)) {
       return false;
     }
-    if (!homeKey && (name == StrId::STR_IN_READER || homeKeyAction)) return false;
+    if (!homeKey && (name == StrId::STR_IN_READER || name == StrId::STR_DOUBLE_TAP_TIME || homeKeyAction)) return false;
 
     const auto dropPowerAction = [&](const CrossPointSettings::SHORT_PWRBTN action) {
       if (power) removeEnumRawValue(setting, shortcutRawValue(ShortcutOptionCatalog::PowerButton, action));

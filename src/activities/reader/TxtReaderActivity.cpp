@@ -35,7 +35,6 @@
 
 namespace {
 constexpr size_t CHUNK_SIZE = 8 * 1024;  // 8KB chunk for reading
-constexpr unsigned long LONG_PRESS_MENU_MS = 600;
 // Cache file magic and version
 constexpr uint32_t CACHE_MAGIC = 0x54585449;  // "TXTI"
 constexpr uint8_t CACHE_VERSION = 10;         // Increment when cache format or page breaks change
@@ -275,14 +274,16 @@ void TxtReaderActivity::loop() {
   }
 
   if (SETTINGS.longPressMenuAction == CrossPointSettings::LONG_MENU_ROTATE_FLIP &&
-      mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= LONG_PRESS_MENU_MS) {
+      mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+      mappedInput.getHeldTime() >= ReaderUtils::keyHoldMs()) {
     longPressMenuHandled = true;
     applyReaderOrientation(ReaderUtils::flippedOrientation(SETTINGS.orientation));
     return;
   }
 
   if (SETTINGS.longPressMenuAction == CrossPointSettings::LONG_MENU_CHANGE_FONT &&
-      mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= LONG_PRESS_MENU_MS) {
+      mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+      mappedInput.getHeldTime() >= ReaderUtils::keyHoldMs()) {
     longPressMenuHandled = true;
     cycleReaderFont();
     return;
@@ -290,7 +291,7 @@ void TxtReaderActivity::loop() {
 
   if ((SETTINGS.longPressMenuAction == CrossPointSettings::LONG_MENU_LIBRARY ||
        ReaderUtils::isNavigationLongPressAction(SETTINGS.longPressMenuAction)) &&
-      mappedInput.getHeldTime() >= LONG_PRESS_MENU_MS &&
+      mappedInput.getHeldTime() >= ReaderUtils::keyHoldMs() &&
       (mappedInput.isPressed(MappedInputManager::Button::Confirm) || confirmReleased)) {
     longPressMenuHandled = mappedInput.isPressed(MappedInputManager::Button::Confirm);
     mappedInput.suppressNextConfirmRelease();
@@ -307,7 +308,7 @@ void TxtReaderActivity::loop() {
   }
 
   if (!longPressBackHandled && mappedInput.isPressed(MappedInputManager::Button::Back) &&
-      mappedInput.getHeldTime() >= ReaderUtils::GO_HOME_MS) {
+      mappedInput.getHeldTime() >= ReaderUtils::backHoldMs()) {
     longPressBackHandled = true;
     mappedInput.suppressNextBackRelease();
     executeLongPressBackAction();
@@ -316,7 +317,7 @@ void TxtReaderActivity::loop() {
 
   // Short press BACK goes directly to home
   if (!touch.prev && !touch.next && mappedInput.wasReleased(MappedInputManager::Button::Back) &&
-      mappedInput.getHeldTime() < ReaderUtils::GO_HOME_MS) {
+      mappedInput.getHeldTime() < ReaderUtils::backHoldMs()) {
     onGoHome();
     return;
   }
