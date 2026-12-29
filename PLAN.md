@@ -734,6 +734,48 @@ AfterUSBPower riêng.)
 Đã có, không cần: không ngủ khi tự lật trang (#4636). Không liên quan: EEGO A4, Picco, Plugin Hub, chữ Indic.
 Sync on Sleep: xem 172.
 
+## P3. Học từ CrossInk 2.1.0 chính thức và phần sau đó (đọc 2026-12-29, chờ chủ dự án chọn)
+
+Nguồn: CrossInk v2.1.0 (2026-12-23) và nhánh `development` tới 2026-12-26; CrossPoint `develop` tới 2026-12-27 (2.1.0 của họ đã đọc ở
+mục P). Các mục chọn từ P và P2 đã làm. Đối chiếu bằng cách đọc code; chỉ mục 229 đã chạy thử. `#số` = PR CrossPoint, mã hex =
+commit CrossInk.
+
+Lỗi có trong code của fork:
+
+229. [vừa] **Thư viện gộp nhầm tác giả Việt** (68f7db9bf): khóa tác giả chỉ giữ 12 byte (`CLIX_AUTHOR_KEY_BYTES`), rồi cả nhóm hiện theo
+     một tên. Chạy `authorKey()` của fork: Nguyễn Ngọc Tư / Thuần / Thạch / Tiến chung khóa "ngoc nguyen"; Nguyễn Huy Thiệp / Huy Tưởng,
+     Nguyễn Đình Thi / Đình Tú, Nguyễn Quang Thiều / Quang Sáng cũng vậy. Sửa: khóa là dấu vân tay của cả tên. Phải quét lại Thư viện.
+230. [nhỏ] **Ghép remote Bluetooth thứ hai làm mất remote thứ nhất** (#4995), X3 / X4 / X4 Pro / X4 Classic: `MAX_CONNECTIONS=1` nên bảng CSFC
+     có 1 chỗ dù cho 4 remote. Thêm cờ `MYNEWT_VAL_BLE_STORE_MAX_CSFCS=4`. Plus dùng thư viện khác, không bị.
+231. [vừa] **Chú thích, liên kết trong đoạn dài nhảy sai trang** (#4924): neo giữa đoạn trải nhiều trang bị ghi vào trang cuối đoạn; phần còn lại
+     sau mục 208. Phải tăng phiên bản cache chương: mọi sách dàn trang lại một lần.
+232. [nhỏ] **Đọc hỏng tệp vị trí thì mở từ đầu rồi ghi đè** (9ff5b10fc, #4866): giữ tệp cũ tới khi người đọc lật trang. Đáng làm vì X3 của chủ
+     có lần đọc thẻ lỗi dù tệp còn tốt (mục 228).
+233. [nhỏ] **Gói lỗi nhỏ**: ảnh bìa ghi dở khi mất điện vẫn được dùng (7a949638e); sách tự chuyển vào Read không được đánh dấu đã đọc
+     (1774143d3); X3 / X4: khung hình đầu sau khi bật chưa áp dụng chống phai nắng (192e97f79); danh sách plugin giải phóng font khi màn còn
+     đang vẽ (cùng kiểu #4949, `PluginCatalogActivity::allocateItems`).
+
+Tốn ít bộ nhớ, nhanh hơn:
+
+234. [nhỏ] **Cờ `-fno-ipa-sra`** (#4959): họ bớt được 44 KB flash trên X4, danh sách chậm thêm 2-3 ms. X4 Pro của fork đầy 98,7%. Chưa đo trên fork.
+     Kèm bảng CRC của PNGdec lấy từ ROM: 9 KB (#4960).
+235. [nhỏ] **X3 / X4: bớt phân mảnh RAM khi mở sách** (#4954, 7b7d2f992): gọi `time()` sớm lúc khởi động, không dùng `%f` ở thanh trạng thái,
+     trả hẳn bộ đệm của kho trích đoạn.
+236. [vừa] **Khai báo cài đặt nằm trong flash** (#4935, 9ef47398a): tiếp mục 227, đỡ cấp phát RAM mỗi lần duyệt cài đặt.
+237. [vừa] **Mở sách và vẽ chữ TTF nhanh hơn**: đọc mục lục ZIP theo khối 2 KB khớp sector (8d4e0f43b), đệm lúc đọc danh mục sách (dbf0ae174), nhớ
+     kerning TTF ở máy có PSRAM (401ad9c0f, f025d7a40). Đo trước và sau.
+
+Tính năng:
+
+238. [vừa] **Phóng to và kéo ảnh trong EPUB** tới 4x (14eb34ae0).
+239. [nhỏ] **Vùng chạm lật trang tùy chỉnh** (#4820), máy cảm ứng.
+240. [nhỏ] **Chỉnh thời gian nhấn giữ và nhấn đúp** (caa9c2208).
+241. [nhỏ] **Thụt đầu dòng theo sách / tự động / 0-5 khoảng** (356dcd0bc, #4940), thay "Luôn thụt đầu dòng".
+242. [vừa] **Tự giãn dòng cho đầy trang** (Auto-fit Line Spacing của CrossInk), không đổi số trang.
+
+Đã có: tìm trong sách, vẽ sẵn trang sau, dàn trang khi sạc, đồng bộ khi ngủ, hẹn giờ chế độ tối, đặt làm mặc định, số từ mỗi phút. Không cần:
+Dessen (app của họ; fork có app Lua), chữ Indic, EEGO A4, Picco, giao diện Lyra / Dashboard, CrossInk cho Plus (fork có cổng riêng).
+
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
 - 13. Cấp nguồn màn hình an toàn: chờ sau WAKEUP, chờ PWR_GOOD 200 ms, thử lại 3 lần có tắt nguồn
