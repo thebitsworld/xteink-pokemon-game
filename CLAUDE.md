@@ -27,7 +27,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     without a failure (13 skipped), 14 simulator routes, four firmwares built (`~/.cache/xteink-firmware/98161a43c`).
     On no real reader.
   - v2.19.2 (2026-12-28, X3 crash entering Settings) came from `hotfix/2.19.2`; that branch is in main.
-  - **Batch 5 (125, 172, 124, 126, 127, 59, 60, 122, 220, 222) is merged in main** (7ba6848d7, 2026-12-28), not pushed. Checked
+  - **Batch 5 (125, 172, 124, 126, 127, 59, 60, 122, 220, 222) is merged in main** (7ba6848d7, 2026-12-28). Checked
     at ea7eaf704: 3244 host tests without a failure, 14 simulator routes (X4 Pro `--clipping-selection` fails now and then,
     PLAN 219), firmwares in `~/.cache/xteink-firmware/ea7eaf704`. On no real reader. Pushing main publishes the App Store
     catalog (two new apps) and the flasher site.
@@ -37,8 +37,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     simulator routes (new: `--charging-layout`), four firmwares in `~/.cache/xteink-firmware/7b544fece`. On no real
     reader. The layout task takes the RenderLock: a caller holding it hangs the S3 readers and the Plus at sleep.
     123 and 61 were dropped (owner, 2026-12-28).
-  - Next: push main (the owner said yes on 2026-12-28; GitHub refuses it until they run
-    `gh auth refresh -h github.com -s workflow`), then the one session of on-unit checks.
+  - main was pushed on 2026-12-29 (8cc75ef67; gh on the laptop has the `workflow` scope now): flasher site and App Store
+    catalog checked live, the two new apps use nothing 2.19.2 lacks. Next: the one session of on-unit checks.
   - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,
     nor that worktree. The other worktrees' branches are merged.
