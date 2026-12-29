@@ -517,7 +517,9 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   ctx.caching = !config.cachePath.empty();
   if (ctx.caching) {
     if (!ctx.cache.begin(config.cachePath, config.cacheWidth(ctx.dstWidth), config.cacheHeight(ctx.dstHeight),
-                         config.cacheOriginX(), config.cacheOriginY(), 1, config.cacheLevels)) {
+                         config.cacheOriginX(), config.cacheOriginY(), 1, config.cacheLevels,
+                         config.cacheOnly ? MemoryBudget::cacheBandLimit() : SIZE_MAX)) {
+      if (config.cacheOnly) return false;  // xteink-pokemon: the cache is all that was asked for
       LOG_ERR("PNG", "Failed to start cache stream, continuing without caching");
       ctx.caching = false;
     }

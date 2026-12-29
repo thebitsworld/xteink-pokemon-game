@@ -10,8 +10,10 @@
 // xteink-pokemon: with PSRAM (X4 Pro, Metalio Plus) the large pictures decode once per frame
 // (GfxRenderer::beginBitmapRowCache) and the B/W page of the first pass is kept and put back at
 // the end instead of drawn a fourth time. Without PSRAM (X3) every pass decodes as before.
+// allowGrayscale false draws black and white only. baseRefresh is the waveform where the panel leaves a choice.
 template <typename DrawFrame>
-bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrameOnce) {
+bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrameOnce, const bool allowGrayscale = true,
+                                const decltype(HalDisplay::FAST_REFRESH) baseRefresh = HalDisplay::FAST_REFRESH) {
   struct RowCacheScope {
     GfxRenderer& renderer;
     explicit RowCacheScope(GfxRenderer& r) : renderer(r) { renderer.beginBitmapRowCache(); }
@@ -26,12 +28,12 @@ bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrameOnce
     renderer.clearScreen();
     if (!drawFrame(false, true)) return false;
     renderer.cleanupGrayscaleWithFrameBuffer();
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    renderer.displayBuffer(baseRefresh);
     return true;
   };
   const bool absolute = !renderer.isDisplayInverted() && renderer.supportsAbsoluteGrayscale();
   const bool grayscale = absolute || (!renderer.isDisplayInverted() && renderer.supportsTextGrayscale());
-  if (!grayscale) return monochrome();
+  if (!allowGrayscale || !grayscale) return monochrome();
 
   renderer.setRenderMode(GfxRenderer::BW);
   renderer.clearScreen();
@@ -50,7 +52,7 @@ bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrameOnce
                          renderer.displayAbsoluteGrayscaleBase();
     if (!started) return fallBack();
   } else {
-    renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
+    renderer.displayGrayscaleBase(baseRefresh);
   }
   for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
     renderer.setRenderMode(mode);

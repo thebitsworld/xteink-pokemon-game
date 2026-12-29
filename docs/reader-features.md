@@ -247,6 +247,25 @@ show at full resolution when there is memory for them (otherwise, and on the
 X3/X4, they are decoded at 1/8 size and look blurrier), and the next page is
 read ahead while you read.
 
+### Enlarging A Picture
+
+On an EPUB page with a JPEG or PNG picture, open the Reader Menu and choose
+**Zoom Image**, the first entry of the **Tools** tab. It opens the largest picture of the
+page over the whole screen, twice as large as it fits there. The entry is shown only
+when the page has such a picture; small ornaments and pictures within a line do not count.
+
+- **Buttons:** **Confirm** goes on to 3x, 4x, the whole picture and 2x again (the hint bar
+  shows the next step). The other front buttons and the side buttons move
+  over the picture; the hint bar names the front pair's directions.
+  **Back** returns to the page.
+- **Touch:** you can also hold the picture itself for about one second. Tap to go on to the
+  next step at that spot, drag to move. Tap the box in the corner, swipe from the left edge
+  or press **Back** to return to the page.
+
+The first look at each step takes longer while the reader prepares it on the SD card; those
+files are removed when you return to the page. On the X3 and X4 a step that needs too much
+memory is prepared again after every move, or left out.
+
 ## Text Darkness And Page Background
 
 **Text Darkness** (**Settings > Reader > Font Options**, or the Reader Menu's

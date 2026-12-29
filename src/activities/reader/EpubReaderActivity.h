@@ -337,6 +337,15 @@ class EpubReaderActivity final : public Activity {
   OptionPopup quickActionsPopup;
   ReaderButtonShortcuts readerButtonShortcuts;
   bool touchDictionaryLookupHandled = false;
+  // xteink-pokemon: the pictures of the page last drawn that can be enlarged (PLAN 238), by their place in the page.
+  struct ZoomTarget {
+    int16_t x, y, width, height;
+    uint16_t element;
+  };
+  std::array<ZoomTarget, 4> zoomTargets{};
+  uint8_t zoomTargetCount = 0;
+  int zoomTargetSpine = -1;
+  int zoomTargetPage = -1;
   int pageLoadRetryCount = 0;
   enum class BookmarkFeedbackType : uint8_t {
     Added,
@@ -667,6 +676,10 @@ class EpubReaderActivity final : public Activity {
   bool executeLongPowerButtonAction();
   void handleClippingJump(const ClippingJumpResult& clipping);
   bool handleTouchDictionaryLookup();
+  void collectZoomTargets(const Page& page, int left, int top);
+  // The picture at a spot of the page on the screen, or the largest one for -1; nullptr when there is none.
+  const ZoomTarget* zoomTargetAt(int x = -1, int y = -1) const;
+  bool openImageZoom(int touchX = -1, int touchY = -1);
   void openWordSelect(bool framebufferContainsPage, int initialTouchX = -1, int initialTouchY = -1,
                       bool autoLookupInitialWord = false);
   std::unique_ptr<Page> reloadDictionaryLookupPage(int pageOffset = 0);

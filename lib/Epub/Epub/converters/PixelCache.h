@@ -62,7 +62,7 @@ struct PixelCache {
   // Open the cache file, write the header, and allocate a band buffer big enough
   // to hold the tallest single decode block (maxBlockDstRows output rows).
   bool begin(const std::string& cachePath, int w, int h, int ox, int oy, int maxBlockDstRows,
-             bool withLevels = false) {
+             bool withLevels = false, size_t mostBytes = SIZE_MAX) {
     width = w;
     height = h;
     originX = ox;
@@ -93,6 +93,10 @@ struct PixelCache {
     maxBlockRows = maxBlockDstRows;
 
     const size_t bufSize = (size_t)(bandRows + 1) * bytesPerRow;  // +1 spare zero row
+    if (bufSize > mostBytes) {
+      LOG_ERR("IMG", "Cache band of %u bytes leaves too little memory", (unsigned)bufSize);
+      return false;
+    }
     buffer = (uint8_t*)malloc(bufSize);
     if (!buffer) {
       LOG_ERR("IMG", "OOM cache band: %u bytes", (unsigned)bufSize);

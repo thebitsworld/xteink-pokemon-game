@@ -62,6 +62,7 @@
 #include "DictionaryNotice.h"
 #include "DictionaryWordSelectActivity.h"
 #include "EpubGrayscale.h"
+#include "EpubImageZoomActivity.h"
 #include "EpubReaderBookmarkListActivity.h"
 #include "EpubReaderChapterSelectionActivity.h"
 #include "EpubReaderClippingListActivity.h"
@@ -3086,6 +3087,7 @@ void EpubReaderActivity::openReaderMenu() {
   uint32_t stablePageCount = 0;
   bool isBookCompleted;
   bool previewActive = false;
+  bool canZoomImage = false;
   // Only the button menu has a book header to show it in.
   const bool showChapterTitle = !mappedInput.hasTouchHardware();
   std::string chapterTitle;
@@ -3112,6 +3114,7 @@ void EpubReaderActivity::openReaderMenu() {
       uint32_t resolvedPageCount = 0;
       epub->resolveReferencePage(currentSpineIndex, sectionProgress, stableCurrentPage, resolvedPageCount);
     }
+    canZoomImage = zoomTargetAt() != nullptr;
     isBookCompleted = stats.isCompleted;
     bookProgress = getCurrentBookProgressPercent();
     if (showChapterTitle && !previewActive) chapterTitle = currentChapterTitle();
@@ -3165,6 +3168,7 @@ void EpubReaderActivity::openReaderMenu() {
     return saveBookReaderSettingsFile(cachePath, data);
   });
   menuActivity->setChapterTitle(std::move(chapterTitle));
+  menuActivity->setCanZoomImage(canZoomImage);
 #if CROSSINK_TTS
   menuActivity->setReadAloudFollowing(!readAloud.active() || readAloud.following());
 #endif
@@ -4728,7 +4732,80 @@ bool EpubReaderActivity::handleTouchDictionaryLookup() {
   }
 
   touchDictionaryLookupHandled = true;
+  // A picture has no word to look up: holding it enlarges it.
+  if (openImageZoom(touchX, touchY)) return true;
   openWordSelect(/*framebufferContainsPage=*/true, touchX, touchY, /*autoLookupInitialWord=*/true);
+  return true;
+}
+
+void EpubReaderActivity::collectZoomTargets(const Page& page, const int left, const int top) {
+  zoomTargetCount = 0;
+  zoomTargetSpine = currentSpineIndex;
+  zoomTargetPage = section ? section->currentPage : -1;
+  if (activeFootnotePreview || SETTINGS.imageRendering != CrossPointSettings::IMAGES_DISPLAY || !page.hasImages()) return;
+  // Ornaments and pictures within a line are not worth a screen of their own.
+  const int smallest = std::min(renderer.getScreenWidth(), renderer.getScreenHeight()) / 8;
+  for (size_t i = 0; i < page.elements.size() && i <= UINT16_MAX; ++i) {
+    if (page.elements[i]->getTag() != TAG_PageImage) continue;
+    const auto& item = static_cast<const PageImage&>(*page.elements[i]);
+    const auto& image = item.getImageBlock();
+    const std::string& path = image.getImagePath();
+    if (item.isInlineImage() || std::min(image.getWidth(), image.getHeight()) < smallest) continue;
+    if (!FsHelpers::hasJpgExtension(path) && !FsHelpers::hasPngExtension(path)) continue;
+    if (zoomTargetCount == zoomTargets.size()) break;
+    zoomTargets[zoomTargetCount++] = {static_cast<int16_t>(left + item.xPos), static_cast<int16_t>(top + item.yPos),
+                                      image.getWidth(), image.getHeight(), static_cast<uint16_t>(i)};
+  }
+}
+
+const EpubReaderActivity::ZoomTarget* EpubReaderActivity::zoomTargetAt(const int x, const int y) const {
+  if (!section || onCoverPage || activeFootnotePreview || zoomTargetSpine != currentSpineIndex ||
+      zoomTargetPage != section->currentPage) {
+    return nullptr;
+  }
+  const ZoomTarget* found = nullptr;
+  for (size_t i = 0; i < zoomTargetCount; ++i) {
+    const auto& target = zoomTargets[i];
+    if (x >= 0 && (x < target.x || x >= target.x + target.width || y < target.y || y >= target.y + target.height)) {
+      continue;
+    }
+    if (!found || target.width * target.height > found->width * found->height) found = &target;
+  }
+  return found;
+}
+
+bool EpubReaderActivity::openImageZoom(const int touchX, const int touchY) {
+  const bool held = touchX >= 0;
+  std::unique_ptr<EpubImageZoomActivity> viewer;
+  {
+    RenderLock lock(*this);
+    const ZoomTarget* target = zoomTargetAt(touchX, touchY);
+    if (!target) return false;
+    const auto page = section->loadPageFromSectionFile();
+    if (!page || target->element >= page->elements.size() ||
+        page->elements[target->element]->getTag() != TAG_PageImage) {
+      return false;
+    }
+    const auto& image = static_cast<const PageImage&>(*page->elements[target->element]).getImageBlock();
+    const int anchorX = held ? (touchX - target->x) * 1000 / target->width : 500;
+    const int anchorY = held ? (touchY - target->y) * 1000 / target->height : 500;
+    // From the menu the frame buffer holds the menu, not the page.
+    const bool screenIsPage = held && !pageBufferStale.load(std::memory_order_relaxed);
+    viewer = makeUniqueNoThrow<EpubImageZoomActivity>(renderer, mappedInput, image, SETTINGS.imageGrayscale != 0,
+                                                      screenIsPage, anchorX, anchorY);
+  }
+  if (!viewer) {
+    LOG_ERR("ERS", "Could not allocate the picture zoom");
+    return false;
+  }
+  if (held) mappedInput.suppressCurrentTouchContact();
+  pauseReadingPaceTimer("image_zoom");
+  startActivityForResult(std::move(viewer), [this](const ActivityResult&) {
+    resumeReadingPaceTimer("image_zoom_return");
+    lastPageTurnTime = millis();
+    pagesUntilFullRefresh = 1;
+    requestUpdate();
+  });
   return true;
 }
 
@@ -4974,6 +5051,9 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       });
       break;
     }
+    case EpubReaderMenuAction::ZOOM_IMAGE:
+      if (!openImageZoom()) requestUpdate();
+      break;
     case EpubReaderMenuAction::DISPLAY_QR: {
       if (section && section->currentPage >= 0 && section->currentPage < section->pageCount) {
         auto p = section->loadPage(section->currentPage);
@@ -9049,6 +9129,8 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
 #if CROSSINK_APP_CAP_TOUCH
   buildFootnoteTouchTargets(*page, fontId, orientedMarginTop, orientedMarginLeft);
 #endif
+
+  if (updatePanel) collectZoomTargets(*page, orientedMarginLeft, orientedMarginTop);
 
   const bool pageHasImages = page->hasImages();
   const auto refreshContent = pageHasImages ? GfxRenderer::RefreshContent::Image

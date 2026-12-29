@@ -132,6 +132,7 @@ struct Epub {
   int guide = 2, guideReads = 0;
   bool cover = false;
   bool hasCoverImage() const { return cover; }
+  std::string getCachePath() const { return "/cache"; }
   int getSpineItemsCount() const { return spine.size(); }
   const Spine& getSpineItem(int i) const { return spine.at(i); }
   int resolveHrefToSpineIndex(const std::string&) const;
@@ -146,10 +147,12 @@ struct Progress {
   bool hasPageCount = true, hasVisibleTextOffset = false, offsetCountsImageText = true;
   unsigned visibleTextOffset = 12;
 } saved;
-bool valid = true;
-bool loadProgress(Epub&, Progress& progress) {
-  progress = saved;
-  return valid;
+enum class ProgressRead : uint8_t { Loaded, Missing, Unreadable };
+ProgressRead stored = ProgressRead::Loaded;
+ProgressRead readProgressPath(const std::string& path, Progress& progress) {
+  assert(path == "/cache/progress.bin");
+  if (stored == ProgressRead::Loaded) progress = saved;
+  return stored;
 }
 }  // namespace EpubReaderUtils
 struct AppState {
@@ -159,7 +162,16 @@ struct AppState {
   uint16_t pendingClippingIndex = UINT16_MAX;
   void saveToFile() {}
 } APP_STATE;
+struct SaveDebouncer {
+  int protections = 0;
+  uint32_t fallback = 0;
+  void protectFallback(uint32_t position) {
+    ++protections;
+    fallback = position;
+  }
+};
 struct Reader {
+  SaveDebouncer progressSaveDebouncer;
   std::unique_ptr<Epub> epub = std::make_unique<Epub>();
   int currentSpineIndex = 0, nextPageNumber = 0, cachedSpineIndex = -1;
   int openedSpine = -1, openedPage = -1;
@@ -238,7 +250,7 @@ int main() {
       EpubReaderUtils::saved = {};
       EpubReaderUtils::saved.spineIndex = spine;
       EpubReaderUtils::saved.hasVisibleTextOffset = offset;
-      EpubReaderUtils::valid = true;
+      EpubReaderUtils::stored = EpubReaderUtils::ProgressRead::Loaded;
       APP_STATE = {};
       Reader reader;
       reader.restore();
@@ -247,12 +259,14 @@ int main() {
       assert(reader.pendingRelayoutReposition == offset);
       assert(!offset || reader.cachedVisibleTextOffset == 12);
       assert(reader.cachedOffsetCountsImageText == offset);
+      assert(reader.progressSaveDebouncer.protections == 0);
     }
   }
-  EpubReaderUtils::valid = false;
+  EpubReaderUtils::stored = EpubReaderUtils::ProgressRead::Missing;
   Reader fresh;
   fresh.restore();
   assert(fresh.currentSpineIndex == 2 && fresh.epub->guideReads == 1);
+  assert(fresh.progressSaveDebouncer.protections == 0);  // nothing saved, nothing to protect
   Reader noGuide;
   noGuide.epub->guide = 0;
   noGuide.restore();
@@ -267,7 +281,7 @@ int main() {
 
   // Only a first open of a book with a cover starts on the virtual cover page,
   // returning to the page the guide chose.
-  EpubReaderUtils::valid = false;
+  EpubReaderUtils::stored = EpubReaderUtils::ProgressRead::Missing;
   Reader firstOpen;
   firstOpen.epub->cover = true;
   firstOpen.restore();
@@ -278,17 +292,26 @@ int main() {
   resumedBuild.resumePageBuildAfterRestart = true;
   resumedBuild.restore();
   assert(resumedBuild.coverPageAvailable && !resumedBuild.onCoverPage);
-  EpubReaderUtils::valid = true;
+  EpubReaderUtils::stored = EpubReaderUtils::ProgressRead::Loaded;
   EpubReaderUtils::saved = {};
   Reader saved;
   saved.epub->cover = true;
   saved.restore();
   assert(saved.coverPageAvailable && !saved.onCoverPage && saved.nextPageNumber == 3);
-  EpubReaderUtils::valid = false;
+  EpubReaderUtils::stored = EpubReaderUtils::ProgressRead::Missing;
   APP_STATE.pendingBookmarkSpine = 0;
   APP_STATE.pendingBookmarkProgress = 0.3f;
   Reader coverBookmark;
   coverBookmark.epub->cover = true;
   coverBookmark.restore();
   assert(coverBookmark.coverPageAvailable && !coverBookmark.onCoverPage && coverBookmark.pendingPercentJump);
+
+  // A saved position that cannot be read opens the book like a new one, and the page it opens on is not saved over it.
+  APP_STATE = {};
+  EpubReaderUtils::stored = EpubReaderUtils::ProgressRead::Unreadable;
+  Reader unreadable;
+  unreadable.restore();
+  assert(unreadable.currentSpineIndex == 2 && unreadable.nextPageNumber == 0 && unreadable.openedSpine == -1);
+  assert(unreadable.progressSaveDebouncer.protections == 1);
+  assert(unreadable.progressSaveDebouncer.fallback == 2u << 16);
 }
