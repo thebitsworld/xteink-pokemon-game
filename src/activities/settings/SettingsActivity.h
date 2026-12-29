@@ -368,6 +368,8 @@ class SettingsActivity final : public Activity {
   static constexpr int CATEGORY_CONNECTIONS = 3;
   static constexpr int CATEGORY_APPS = 4;
   static constexpr int CATEGORY_SYSTEM = 5;
+  // The category of the rows (SettingsList.cpp) that a page of Settings is made of.
+  static StrId settingRowsCategory(int categoryIndex, SettingAction submenu);
 
  private:
 

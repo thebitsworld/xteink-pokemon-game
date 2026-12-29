@@ -97,7 +97,7 @@ void ControlsOptionsActivity::rebuildSettingsList() {
   edgeGestureSettings.clear();
   tiltSettings.clear();
 
-  const auto allSettings = getSettingsList();
+  const auto allSettings = getSettingsList(nullptr, nullptr, StrId::STR_CAT_CONTROLS);
   settings = buildControlsSettingsParentList(allSettings);
   powerSettings = buildControlsPowerSettingsList(allSettings);
   homeButtonSettings = buildControlsHomeButtonSettingsList(allSettings);

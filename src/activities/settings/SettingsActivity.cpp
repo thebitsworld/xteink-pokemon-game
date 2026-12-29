@@ -350,6 +350,24 @@ SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& ma
       view(view),
       entryOrientation(renderer.getOrientation()) {}
 
+StrId SettingsActivity::settingRowsCategory(const int categoryIndex, const SettingAction submenu) {
+  switch (categoryIndex) {
+    case CATEGORY_DISPLAY:
+      return StrId::STR_CAT_DISPLAY;
+    case CATEGORY_READER:
+      return StrId::STR_CAT_READER;
+    case CATEGORY_CONTROLS:
+      return StrId::STR_CAT_CONTROLS;
+    case CATEGORY_APPS:
+#if CROSSINK_DESK
+      if (submenu == SettingAction::SystemDesk) return StrId::STR_CAT_DESK;
+#endif
+      return StrId::STR_CAT_SYSTEM;
+    default:
+      return StrId::STR_CAT_SYSTEM;
+  }
+}
+
 void SettingsActivity::rebuildSettingsLists() {
   settingsListStale = true;
   setCurrentSettingsForCategory();
@@ -373,7 +391,7 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   settingsListStale = false;
 
   if (target == &fileBrowserSettings) {
-    fileBrowserSettings = buildFileBrowserSettingsList(getBaseSettingsList());
+    fileBrowserSettings = buildFileBrowserSettingsList(getBaseSettingsList(StrId::STR_CAT_SYSTEM));
     return;
   }
 
@@ -383,7 +401,8 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   if (needsFonts) sdFontSystem.refreshIfDirty();
 
   dictionaryRegistry.refreshIfDirty();
-  const auto allSettings = getSettingsList(needsFonts ? &sdFontSystem.registry() : nullptr, &dictionaryRegistry);
+  const auto allSettings = getSettingsList(needsFonts ? &sdFontSystem.registry() : nullptr, &dictionaryRegistry,
+                                           settingRowsCategory(selectedCategoryIndex, activeSubmenu));
   if (target == &displaySettings) displaySettings = buildGroupedDisplaySettingsList(allSettings);
 #ifndef SIMULATOR
   if (!CrossPointSettings::fadingFixSupported()) {

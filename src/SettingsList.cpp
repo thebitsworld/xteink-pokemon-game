@@ -670,9 +670,21 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_SYSTEM));
 }
 
-std::vector<SettingInfo> getBaseSettingsList() {
+std::vector<SettingInfo> getBaseSettingsList(const StrId category) {
   std::vector<SettingInfo> settings;
-  settings.reserve(getBaseSettingsCapacity());
-  forEachBaseSetting([&settings](SettingInfo&& setting) { settings.push_back(std::move(setting)); });
+  if (category == StrId::STR_NONE_OPT) {
+    settings.reserve(getBaseSettingsCapacity());
+    forEachBaseSetting([&settings](SettingInfo&& setting) { settings.push_back(std::move(setting)); });
+    return settings;
+  }
+  const auto wanted = [category](const SettingInfo& setting) {
+    return setting.category == category || setting.category == StrId::STR_NONE_OPT;
+  };
+  size_t count = 0;
+  forEachBaseSetting([&](const SettingInfo& setting) { count += wanted(setting) ? 1 : 0; });
+  settings.reserve(count + DICTIONARY_SETTINGS_COUNT);
+  forEachBaseSetting([&](SettingInfo&& setting) {
+    if (wanted(setting)) settings.push_back(std::move(setting));
+  });
   return settings;
 }
