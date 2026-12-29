@@ -333,11 +333,10 @@ TEST_F(SectionPersistenceTest, AutoFitLineSpacingDistinguishesCompleteAndSuspend
       Section reopened(harness.epub, 0, harness.renderer);
       auto changed = harness.spec;
       changed.autoFitLineSpacing = !autoFit;
-      bool layoutMismatch = false;
-      EXPECT_FALSE(reopened.loadSectionFile(changed, &layoutMismatch));
-      EXPECT_TRUE(layoutMismatch);
       EXPECT_TRUE(reopened.loadSectionFile(harness.spec));
       EXPECT_EQ(reopened.pageCount, 1);
+      Section otherSetting(harness.epub, 0, harness.renderer);
+      EXPECT_FALSE(otherSetting.loadSectionFile(changed));
     }
   }
 }

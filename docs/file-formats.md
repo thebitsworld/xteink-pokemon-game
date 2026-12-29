@@ -798,7 +798,7 @@ if (parsedSize != fileSize) {
 
 ## `reader_settings.bin`
 
-### Version 17
+### Version 18
 
 Each EPUB cache directory may contain `reader_settings.bin`. Missing files mean
 the book uses global Reader settings and the default auto-page-turn interval.
@@ -823,6 +823,9 @@ Version 11 appends the image-grayscale toggle after the mask and moves the SD-fo
 mask bit from 18 to 19. Older records retain their existing overrides and inherit
 the global image-grayscale setting. This drawing-only setting does not invalidate
 EPUB layout or image caches.
+Version 18 appends `u8 autoFitLineSpacing` (override bit 25). It is written only
+for a book with its own Auto-fit Line Spacing choice; other books are still
+saved as version 16 or 17, which older firmware reads.
 Version 17 appends `u8 wordHoldAction` when the book overrides the global
 Long-press Text setting. Books that use the global setting are still saved as
 version 16. Versions 1–16 inherit the global action. This setting does not
@@ -867,7 +870,7 @@ struct ReaderSettingsBin {
     u8 textAntiAliasing;
     u8 imageRendering; // 0 = display, 1 = placeholder, 2 = hide
     u8 extraParagraphSpacing;
-    u8 forceParagraphIndents;
+    u8 paragraphIndentation; // 0 book, 1 automatic (these two were forceParagraphIndents), 2-7 = 0-5 spaces
     u8 focusReadingEnabled;
     u8 guideReadingEnabled;
     u8 snapshotRenderMode;
@@ -882,7 +885,8 @@ struct ReaderSettingsBin {
     u8 textDarkness; // 0 Normal, 1 Dark, 2 Darker, 3 Bold, 4 Bolder; override bit 22
     u8 twoToneTextAA; // 0 off, 1 on; override bit 23
     u8 ruledLines; // Page Background: 0 Off, 1-3 lines, 4-6 grid, 7-9 dots (Light/Medium/Dark); bit 24
-    u8 wordHoldAction; // version 17 only: 0 Look Up, 1 Clip, 2 Ask
+    u8 wordHoldAction; // versions 17-18: 0 Look Up, 1 Clip, 2 Ask, 3 the global setting
+    u8 autoFitLineSpacing; // version 18 only: 0 off, 1 on; override bit 25
 };
 ```
 
@@ -2048,7 +2052,7 @@ struct SectionBin {
     s32 fontId;
     float lineCompression;
     bool extraParagraphSpacing;
-    bool forceParagraphIndents;
+    u8 paragraphIndentation; // as in reader_settings.bin
     u8 paragraphAlignment;
     u16 viewportWidth;
     u16 viewportHeight;

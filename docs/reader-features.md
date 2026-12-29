@@ -171,6 +171,18 @@ Font Options**.
 Changing a spacing setting lays the book out again, so the number and positions
 of pages may change.
 
+### Auto-fit Line Spacing
+
+A full page often ends with a gap at the bottom that is too small for one more
+line. **Auto-fit Line Spacing** (off by default) shares that gap out between the
+lines, a pixel or two each, so every full page ends at the same height. The page
+breaks stay exactly where they are. Short pages, such as the end of a chapter,
+and pages with a table, a box or a large initial letter are left alone.
+
+It works in EPUB and TXT books. Turn it on under **Settings > Reader > Font
+Options**. An EPUB can have its own choice: use the **Font** tab of its Reader
+Menu. TXT books follow the setting for all books.
+
 ## Publisher Page Numbers
 
 Publisher Page Numbers show page labels supplied by the EPUB, such as the
@@ -279,11 +291,19 @@ Guide Dots adds small dots between words. The idea comes from speed-reading guid
 Turn it on from **Settings > Reader > Font Options > Guide Dots**, or from the Reader Menu's
 **Font** tab.
 
-## Force Paragraph Indents
+## Paragraph Indentation
 
-Some books do not show paragraph indents correctly, which can make the page look like one large wall of text.
+Sets how far the first line of each paragraph is indented in EPUB books:
 
-Force Paragraph Indents adds an indent at each new paragraph regardless of how the book is formatted.
+- **Book's Style** (default): as the book asks. While Extra Paragraph Spacing is
+  on, the book's indents are hidden.
+- **Automatic**: also indents the paragraphs the book leaves without an indent,
+  which helps when a page looks like one large wall of text. This is what
+  **Force Paragraph Indents** did in earlier versions, and a reader that had it
+  on now shows Automatic.
+- **No indent**, or **1** to **5 spaces**: the same for every paragraph, in place
+  of the book's own indent. The space is as wide as in the text, with your Word
+  Spacing. Hanging indents, headings and list items keep the book's layout.
 
 This works when **Paragraph Alignment** is set to:
 
@@ -291,8 +311,8 @@ This works when **Paragraph Alignment** is set to:
 - **Justify**
 - **Book's Style**
 
-Turn it on from **Settings > Reader > Page Layout > Force Paragraph Indents**,
-or from the Reader Menu's **Layout** tab.
+Change it in **Settings > Reader > Page Layout > Paragraph Indentation**,
+or for one book from the Reader Menu's **Layout** tab.
 
 ## Auto Page Turn
 
