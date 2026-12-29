@@ -172,7 +172,7 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 227. **(máy)** **X3 treo khi vào một mục trong Cài đặt lúc Thư viện đang quét** (2026-12-29, bản 30ad46f6b; 2.19.2 cũng có): chép tạm
      cả 165 dòng cài đặt = một khối liền 24 KB (mục 221 chỉ bỏ lần xin 45 KB). Sửa trên nhánh `fix/settings-page-memory`, chưa gộp:
      mỗi trang chỉ tạo dòng thuộc nhóm của nó (nhiều nhất 45 dòng trên X3), menu điều khiển trong sách cũng vậy. Giả lập so 30
-     trang với cách cũ. Bản 6ff900f55 trên thẻ X3: vào từng mục trong Cài đặt lúc Thư viện đang quét. Còn: trang cài đặt trên web
+     trang với cách cũ. **Đạt trên X3** (bản 6ff900f55, chủ báo 2026-12-29: vào Cài đặt không treo nữa; chưa xem nhật ký thẻ). Còn: trang cài đặt trên web
      (`CrossPointWebServer::handleGetSettings` và lúc lưu) vẫn chép cả danh sách.
 228. **X3: quét Thư viện báo "prior index read failed"** (nhật ký thẻ 2026-12-29, ở cuốn 141 rồi 359; tệp `library.idx` giống hệt
      bản sao lưu nên không hỏng), hai lần liền thì thôi quét. Cũng có hai lần khựng 15-17 giây khi đang quét. Chưa rõ nguyên nhân;
