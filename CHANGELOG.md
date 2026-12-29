@@ -40,6 +40,8 @@
 
 ### Fixed
 
+- **A book reopens on the page you left** also when you turned one or more pages on and back again before leaving it;
+  the page in between was saved instead (EPUB, every version since 2.0.0 at least).
 - **The web settings page no longer shows saved KOReader custom headers**, which often hold an access key.
 - **Library filters no longer go through every book again** each time you change them: the first visit to Unread or
   Finished looks at the books once, after that only books that changed are looked at. On X3 and X4 with more than 1,024
