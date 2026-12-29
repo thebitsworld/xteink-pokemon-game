@@ -166,11 +166,11 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
 226. **(máy)** **Đồng bộ giờ hay hỏng qua điểm phát của điện thoại** (2026-12-29). Nguyên nhân chính là điểm phát "VuTQ" mất Internet từng đợt
      (Wi-Fi vẫn nối, không tra được tên máy chủ): X4 Pro và Plus cùng hỏi một lúc thì cùng hỏng; chủ nói điện thoại hay tự tắt Wi-Fi.
-     Firmware cũng yếu: trong 10 giây chỉ kịp hỏi một máy chủ. Trên nhánh `fix/ntp-ask-all-servers`, chưa gộp: hỏi lần lượt ba máy chủ,
+     Firmware cũng yếu: trong 10 giây chỉ kịp hỏi một máy chủ. Đã sửa trên main: hỏi lần lượt ba máy chủ,
      mỗi máy chủ 2 giây (`lib/TrustedTime/SntpQuery.h`), không tiết kiệm điện Wi-Fi lúc hỏi. Bốn lượt cùng lúc: X4 Pro bản mới
      được 3, Plus bản cũ (395d68706) được 1. Khi không tra được tên, một lượt kéo tới 14 giây. Còn: thử qua mạng ổn định.
 227. **(máy)** **X3 treo khi vào một mục trong Cài đặt lúc Thư viện đang quét** (2026-12-29, bản 30ad46f6b; 2.19.2 cũng có): chép tạm
-     cả 165 dòng cài đặt = một khối liền 24 KB (mục 221 chỉ bỏ lần xin 45 KB). Sửa trên nhánh `fix/settings-page-memory`, chưa gộp:
+     cả 165 dòng cài đặt = một khối liền 24 KB (mục 221 chỉ bỏ lần xin 45 KB). Đã sửa trên main:
      mỗi trang chỉ tạo dòng thuộc nhóm của nó (nhiều nhất 45 dòng trên X3), menu điều khiển trong sách cũng vậy. Giả lập so 30
      trang với cách cũ. **Đạt trên X3** (bản 6ff900f55, chủ báo 2026-12-29: vào Cài đặt không treo nữa; chưa xem nhật ký thẻ). Còn: trang cài đặt trên web
      (`CrossPointWebServer::handleGetSettings` và lúc lưu) vẫn chép cả danh sách.
