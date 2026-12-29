@@ -49,7 +49,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   - X3 card copied to `~/x3-card-backup/2026-12-29`; its settings files were deleted for a language pack test (PLAN 224).
     The X3 ran 2.19.2; the image of main 30ad46f6b was put on its card as firmware-x3-x4.bin (2026-12-29), not yet installed.
     Its Library reads all 10,000 books' metadata again: the deleted settings had that switched off.
-  - **2026-12-29, later, merged in main, not pushed (code 6ff900f55):** PLAN 227, X3 abort in Settings during a Library scan
+  - **2026-12-29, later, merged in main and pushed (2b01ad7b8, code 6ff900f55):** PLAN 227, X3 abort in Settings during a Library scan
     (still in the released 2.19.2; a page now loads its category's rows only: a new page needs its category in
     `SettingsActivity::settingRowsCategory`, the smoke test compares every page), works on the X3; PLAN 226, clock sync asks
     three servers. The X4 Pro runs 6ff900f55 + `CROSSINK_SERIAL_INPUT`, the Plus still 395d68706. The hotspot "VuTQ" loses the
