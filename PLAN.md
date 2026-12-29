@@ -13,7 +13,10 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 Chủ chọn làm hết các mục dưới đây (2026-12-29), giao theo team; mỗi team một nhánh, chủ duyệt rồi mới gộp vào main. Chi tiết từng
 mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đợt 1-5 và mục 212 đã vào main (xem "Đã xong"), chỉ còn thử trên máy.
 
-- Không còn đợt nào đang làm. Đợt 6-8 (229-242) đã phát hành ở v2.21.0, chỉ còn thử trên máy. Đang chờ chủ chọn: 243-257 (nhóm P4).
+- Đợt 6-8 (229-242) đã phát hành ở v2.21.0, chỉ còn thử trên máy.
+- **Đợt 9-10 (243-257, nhóm P4):** chủ chọn làm hết ngày 2026-12-29. Đợt 9 sửa lỗi: 243-250. Đợt 10 tính năng, tốc độ: 251-257. Ba nhánh:
+  `fix/card-and-network` (243, 244, 249, 256, 257), `fix/book-content` (245-248, 251, 254), `feat/reader-display` (250, 252, 253, 255). Chủ duyệt
+  rồi mới gộp vào main.
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
@@ -787,7 +790,7 @@ Tính năng:
 Đã có: tìm trong sách, vẽ sẵn trang sau, dàn trang khi sạc, đồng bộ khi ngủ, hẹn giờ chế độ tối, đặt làm mặc định, số từ mỗi phút. Không cần:
 Dessen (app của họ; fork có app Lua), chữ Indic, EEGO A4, Picco, giao diện Lyra / Dashboard, CrossInk cho Plus (fork có cổng riêng).
 
-## P4. Học từ PR đang mở của CrossPoint và lỗi báo ở CrossInk (đọc 2026-12-29, chờ chủ dự án chọn)
+## P4. Học từ PR đang mở của CrossPoint và lỗi báo ở CrossInk (đọc 2026-12-29, chủ chọn làm hết cùng ngày)
 
 Nguồn: CrossPoint `develop` tới 2026-12-29 (từ lần đọc trước chỉ thêm #4999), khoảng 100 PR đang mở (đọc kỹ 35), lỗi đang mở của CrossInk
 (`development` không có commit mới từ 2026-12-26). Đối chiếu bằng cách đọc code; chưa tái hiện, chưa đo. PR đang mở có thể còn sửa: lấy ý tưởng,
