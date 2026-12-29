@@ -540,6 +540,7 @@ void EpubReaderDrawerActivity::refreshRootRows() {
   availability.readAloudFollowing = readAloudFollowing;
 #endif
   availability.hasBookReaderOverrides = hasBookReaderOverrides;
+  availability.canZoomImage = canZoomImage;
   const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(availability);
   for (size_t tab = 0; tab < rootRows.size(); ++tab) {
     rootRows[tab].reserve(catalog[tab].count);
@@ -2102,6 +2103,9 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::DisplayQr:
       action = EpubReaderMenuAction::DISPLAY_QR;
       break;
+    case RowId::ZoomImage:
+      action = EpubReaderMenuAction::ZOOM_IMAGE;
+      break;
     case RowId::Footnotes:
       action = EpubReaderMenuAction::FOOTNOTES;
       break;
@@ -3419,6 +3423,8 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_SCREENSHOT_BUTTON);
     case RowId::DisplayQr:
       return tr(STR_DISPLAY_QR);
+    case RowId::ZoomImage:
+      return tr(STR_ZOOM_IMAGE);
     case RowId::Footnotes:
       return tr(STR_FOOTNOTES);
     case RowId::Lookup:

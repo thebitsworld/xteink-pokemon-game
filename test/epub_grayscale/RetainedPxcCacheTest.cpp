@@ -316,3 +316,28 @@ TEST_F(RetainedPxcCacheTest, MemoryImageFailureFallsBackToSdExtraction) {
   EXPECT_FALSE(decoder.memory);
   EXPECT_EQ(decoder.calls, 1);
 }
+
+// The picture zoom keeps larger copies of an image beside the page's own cache.
+TEST_F(RetainedPxcCacheTest, ANamedCopyLeavesTheImagesOwnCacheAlone) {
+  Storage.put("/book.x/img_1_gray_v4.pxc", cache(40, 20));
+  Storage.put("/book.x/zoom2_gray_v4.pxc", cache(80, 40));
+  ImageBlock page("/book.x/img_1.jpg", "", 40, 20);
+  ImageBlock copy("/book.x/img_1.jpg", "", 80, 40);
+  EXPECT_FALSE(copy.hasValidCache(true));  // the page's cache is of another size
+  copy.setCacheName("/book.x/zoom2.img");
+  EXPECT_TRUE(copy.hasValidCache(true));
+  copy.removeCache();
+  EXPECT_FALSE(copy.hasValidCache(true));
+  EXPECT_TRUE(page.hasValidCache(true));
+
+  // Nor does a copy that could not be made count against the image itself.
+  GfxRenderer renderer(800, 480);
+  struct FailingDecoder : SourceDecoder {
+    bool decodeToFramebuffer(const std::string&, GfxRenderer&, const RenderConfig&) override { return false; }
+  } failing;
+  testDecoder = &failing;
+  EXPECT_FALSE(copy.decodeToCache(renderer));
+  Storage.remove("/book.x/img_1_gray_v4.pxc");
+  EXPECT_FALSE(copy.needsDecode(true));
+  EXPECT_TRUE(page.needsDecode(true));
+}

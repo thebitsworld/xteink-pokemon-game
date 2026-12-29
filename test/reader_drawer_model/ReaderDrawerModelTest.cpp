@@ -224,6 +224,19 @@ TEST(ReaderDrawerModel, StatsRowsFollowGlobalAndBookTrackingChoices) {
   }
 }
 
+TEST(ReaderDrawerModel, ZoomImageLeadsTheToolsOnlyOnAPageWithAPicture) {
+  ReaderDrawerAvailability available{true, true, true, true, true, true};
+  available.buttonDevice = true;
+  const auto toolsOf = [&] { return makeReaderDrawerCatalog(available)[static_cast<size_t>(ReaderDrawerTab::Tools)]; };
+  const auto without = toolsOf();
+  available.canZoomImage = true;
+  const auto with = toolsOf();
+  ASSERT_EQ(with.count, without.count + 1);
+  ASSERT_LE(with.count, with.items.size());
+  EXPECT_EQ(with.items[0], ReaderDrawerCatalogItem::ZoomImage);
+  for (uint8_t i = 0; i < without.count; ++i) EXPECT_EQ(with.items[i + 1], without.items[i]);
+}
+
 TEST(ReaderDrawerModel, ButtonDevicesRestoreStatsAndTransfersInTheirTabs) {
   ReaderDrawerAvailability available{};
   available.buttonDevice = true;

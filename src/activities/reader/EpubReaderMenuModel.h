@@ -44,6 +44,7 @@ enum class EpubReaderMenuAction : uint8_t {
 #endif
   SEARCH_BOOK,  // appended: earlier values are kept in saved overlay state
   SET_BOOK_READER_SETTINGS_AS_DEFAULT,
+  ZOOM_IMAGE,
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, GoTo = 2, Tools = 3, Settings = 4, Count };
@@ -175,6 +176,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   ReadAloudSettings,
 #endif
   SetBookReaderSettingsAsDefault,
+  ZoomImage,
 };
 
 struct ReaderDrawerAvailability {
@@ -192,6 +194,7 @@ struct ReaderDrawerAvailability {
   bool readAloudFollowing = true;  // the view follows the speech; else "Go to reading position" is offered
 #endif
   bool hasBookReaderOverrides = false;
+  bool canZoomImage = false;  // the page shown has a picture worth enlarging
 };
 
 struct ReaderDrawerTabCatalog {
@@ -253,6 +256,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   }
 
   auto& tools = catalog[static_cast<size_t>(ReaderDrawerTab::Tools)];
+  if (available.canZoomImage) tools.add(ReaderDrawerCatalogItem::ZoomImage);
 #if CROSSINK_ASK_AI || CROSSINK_AI_VOICE  // "AI assistant" without Ask AI
   tools.add(ReaderDrawerCatalogItem::AskAi);
 #endif

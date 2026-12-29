@@ -446,7 +446,7 @@ bool renderFromCache(GfxRenderer& renderer, const std::string& cachePath, int x,
 }  // namespace
 
 bool ImageBlock::hasValidCache(const bool grayscale) const {
-  const auto cachePath = getCachePath(imagePath, grayscale);
+  const auto cachePath = getCachePath(cacheKey(), grayscale);
   FsFile cacheFile;
   if (!Storage.openFileForRead("IMG", cachePath, cacheFile)) {
     return false;
@@ -458,13 +458,21 @@ bool ImageBlock::hasValidCache(const bool grayscale) const {
   return valid;
 }
 
+void ImageBlock::removeCache() const {
+  for (const bool grayscale : {false, true}) {
+    const auto cachePath = getCachePath(cacheKey(), grayscale);
+    invalidateRetainedPxcPath(cachePath);
+    if (Storage.exists(cachePath.c_str())) Storage.remove(cachePath.c_str());
+  }
+}
+
 void ImageBlock::prepareCache(const bool grayscale) const {
   if (hasValidCache(grayscale)) {
     LOG_DBG("IMG", "Local image cache hit: %s", imagePath.c_str());
     return;
   }
   if (sourcePath.empty()) return;
-  const std::string cache = getCachePath(imagePath, grayscale);
+  const std::string cache = getCachePath(cacheKey(), grayscale);
   // Seed/extract replaces this path's PXC payload. Invalidate before it is
   // regenerated so a retained previous payload cannot outlive that write.
   invalidateRetainedPxcPath(cache);
@@ -482,7 +490,7 @@ void ImageBlock::prepareCache(const bool grayscale) const {
 }
 
 bool ImageBlock::needsDecode(const bool grayscale) const {
-  return !imageFailedThisSession(imagePath, grayscale) && !hasValidCache(grayscale);
+  return !imageFailedThisSession(failureKey(), grayscale) && !hasValidCache(grayscale);
 }
 
 void ImageBlock::clearSessionRenderFailures() {
@@ -555,13 +563,13 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
 
   // Inverted pages have no grayscale overlay; use the monochrome cache.
   const bool grayscale = imageGrayscale && !renderer.isDisplayInverted();
-  std::string cachePath = getCachePath(imagePath, grayscale);
+  std::string cachePath = getCachePath(cacheKey(), grayscale);
   if (renderFromCache(renderer, cachePath, x, y, width, height, grayscale)) {
     renderer.preserveImagePolarity(x, y, width, height);
     return true;  // Successfully rendered from cache
   }
 
-  if (imageFailedThisSession(imagePath, grayscale)) {
+  if (imageFailedThisSession(failureKey(), grayscale)) {
     renderPlaceholder(renderer, x, y, foregroundBlack);
     return true;
   }
@@ -582,7 +590,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
       source = loadFn(extractContext, sourcePath.c_str(), sourceSize);
     if (!source && extractFn && !extractFn(extractContext, sourcePath.c_str(), imagePath.c_str())) {
       LOG_ERR("IMG", "Image extraction failed: %s", sourcePath.c_str());
-      rememberImageFailure(imagePath, grayscale);
+      rememberImageFailure(failureKey(), grayscale);
       renderPlaceholder(renderer, x, y, foregroundBlack);
       return true;
     }
@@ -594,7 +602,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
     file.close();
     if (fileSize == 0) {
       LOG_ERR("IMG", "Missing or empty image: %s", imagePath.c_str());
-      rememberImageFailure(imagePath, grayscale);
+      rememberImageFailure(failureKey(), grayscale);
       renderPlaceholder(renderer, x, y, foregroundBlack);
       return true;
     }
@@ -624,7 +632,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
   ImageToFramebufferDecoder* decoder = ImageDecoderFactory::getDecoder(imagePath);
   if (!decoder) {
     LOG_ERR("IMG", "No decoder found for image: %s", imagePath.c_str());
-    rememberImageFailure(imagePath, grayscale);
+    rememberImageFailure(failureKey(), grayscale);
     renderPlaceholder(renderer, x, y, foregroundBlack);
     return true;
   }
@@ -632,7 +640,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
   bool success = decoder->decodeToFramebuffer(imagePath, renderer, config);
   if (!success) {
     LOG_ERR("IMG", "Failed to decode image: %s", imagePath.c_str());
-    rememberImageFailure(imagePath, grayscale);
+    rememberImageFailure(failureKey(), grayscale);
     renderPlaceholder(renderer, x, y, foregroundBlack);
     return true;
   }
@@ -652,7 +660,7 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale,
   }
   const bool grayscale = imageGrayscale && !renderer.isDisplayInverted();
   if (!grayMap && hasValidCache(grayscale)) return true;
-  if (imageFailedThisSession(imagePath, grayscale)) return false;
+  if (imageFailedThisSession(failureKey(), grayscale)) return false;
 
   HeapByteBuffer source;
   size_t sourceSize = 0;
@@ -661,14 +669,14 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale,
       source = loadFn(extractContext, sourcePath.c_str(), sourceSize);
     if (!source && extractFn && !extractFn(extractContext, sourcePath.c_str(), imagePath.c_str())) {
       LOG_ERR("IMG", "Image extraction failed: %s", sourcePath.c_str());
-      rememberImageFailure(imagePath, grayscale);
+      rememberImageFailure(failureKey(), grayscale);
       return false;
     }
   }
 
   ImageToFramebufferDecoder* decoder = ImageDecoderFactory::getDecoder(imagePath);
   if (!decoder) return false;
-  const std::string cachePath = getCachePath(imagePath, grayscale);
+  const std::string cachePath = getCachePath(cacheKey(), grayscale);
   RenderConfig config;
   config.sourceData = source.get();
   config.sourceSize = sourceSize;
@@ -701,7 +709,7 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale,
       return false;
     }
     LOG_ERR("IMG", "Failed to decode image to cache: %s", imagePath.c_str());
-    rememberImageFailure(imagePath, grayscale);
+    rememberImageFailure(failureKey(), grayscale);
     return false;
   }
   return hasValidCache(grayscale);

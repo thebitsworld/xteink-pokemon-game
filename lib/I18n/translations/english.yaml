@@ -3017,3 +3017,5 @@ STR_SYNC_ON_OPEN_CLOSE_WARNING: "When a book opens or closes, join a saved Wi-Fi
 STR_SYNC_ON_SLEEP_WARNING: "Before sleep, join a saved Wi-Fi network and send the open book's position, and what is on under What to Sync, to %s? Needs 20% battery. Takes up to 30 seconds; Power stops it."
 STR_SYNC_BOOKMARKS_WARNING: "Send a book's bookmarks, with the words they start with, to %s when it syncs, and add those of your other readers?"
 STR_BOTH_MOVED_FORMAT: "This book was read here and on %s since the last sync. Here: %d%%. There: %d%%."
+STR_ZOOM_IMAGE: "Zoom Image"
+STR_IMAGE_ZOOM_FAILED: "This image cannot be enlarged."

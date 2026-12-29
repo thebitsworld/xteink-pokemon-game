@@ -3056,3 +3056,5 @@ STR_SYNC_ON_OPEN_CLOSE_WARNING: "Khi mở hoặc đóng một cuốn sách, máy
 STR_SYNC_ON_SLEEP_WARNING: "Trước khi ngủ, máy nối Wi-Fi đã lưu rồi gửi vị trí của sách đang mở, cùng các mục đang bật ở Nội dung đồng bộ, tới %s? Cần pin từ 20%. Mất tối đa 30 giây; bấm nút nguồn để dừng."
 STR_SYNC_BOOKMARKS_WARNING: "Gửi dấu trang của sách, kèm vài chữ đầu ở chỗ đánh dấu, tới %s mỗi khi đồng bộ, và thêm dấu trang từ các máy khác của bạn?"
 STR_BOTH_MOVED_FORMAT: "Từ lần đồng bộ trước, sách này được đọc cả ở đây và trên %s. Ở đây: %d%%. Ở đó: %d%%."
+STR_ZOOM_IMAGE: "Phóng to hình"
+STR_IMAGE_ZOOM_FAILED: "Không phóng to được hình này."

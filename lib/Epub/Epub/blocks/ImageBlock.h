@@ -14,6 +14,7 @@ class ImageBlock final : public Block {
   ~ImageBlock() override = default;
 
   const std::string& getImagePath() const { return imagePath; }
+  const std::string& getSourcePath() const { return sourcePath; }
   int16_t getWidth() const { return width; }
   int16_t getHeight() const { return height; }
 
@@ -60,6 +61,10 @@ class ImageBlock final : public Block {
     cropX = x;
     cropY = y;
   }
+  // xteink-pokemon: names the pixel cache after this path (its extension is replaced) instead of the image's own, for
+  // a second copy of the image at another size (the picture zoom).
+  void setCacheName(std::string path) { cacheName = std::move(path); }
+  void removeCache() const;
   // xteink-pokemon: paints an area white the way a cached image's white pixels are drawn, in whichever pass the
   // renderer is in (CBZ panel view hides the panels around the one shown).
   static void paintWhite(GfxRenderer& renderer, int x, int y, int width, int height, bool imageGrayscale = true);
@@ -69,12 +74,17 @@ class ImageBlock final : public Block {
  private:
   std::string imagePath;
   std::string sourcePath;
+  std::string cacheName;
   int16_t width;
   int16_t height;
   int cropFullWidth = 0;
   int cropFullHeight = 0;
   int cropX = 0;
   int cropY = 0;
+
+  const std::string& cacheKey() const { return cacheName.empty() ? imagePath : cacheName; }
+  // A failed copy at one size says nothing about the others, nor about another image's copy of the same name.
+  std::string failureKey() const { return imagePath + cacheName; }
 
   static void* extractContext;
   static ExtractFn extractFn;

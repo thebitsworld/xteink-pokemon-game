@@ -63,6 +63,7 @@ class EpubReaderDrawerActivity final : public Activity {
   }
 
   // Button menu only: shown under the book title. Set before the activity starts.
+  void setCanZoomImage(const bool canZoom) { canZoomImage = canZoom; }
   void setChapterTitle(std::string title) { chapterTitle = std::move(title); }
 #if CROSSINK_TTS
   // The reader's view follows the speech (no "Go to reading position" row). Set before the activity starts.
@@ -185,6 +186,7 @@ class EpubReaderDrawerActivity final : public Activity {
   bool percentConfirmLongPressFired = false;
   int percentBeforeKeypad = 0;
   bool hasFootnotes = false;
+  bool canZoomImage = false;
   bool hasDictionary = false;
   bool hasBookmarks = false;
   bool hasClippings = false;

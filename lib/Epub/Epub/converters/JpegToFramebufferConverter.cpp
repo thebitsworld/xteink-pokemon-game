@@ -531,7 +531,9 @@ bool decodeProgressiveFull(const std::string& imagePath, const RenderConfig& con
   if (ctx.caching) {
     const int maxBlockDstRows = (int)(((int64_t)PROGRESSIVE_BLOCK_ROWS * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
     if (!ctx.cache.begin(config.cachePath, config.cacheWidth(ctx.dstWidth), config.cacheHeight(ctx.dstHeight),
-                         config.cacheOriginX(), config.cacheOriginY(), maxBlockDstRows, config.cacheLevels)) {
+                         config.cacheOriginX(), config.cacheOriginY(), maxBlockDstRows, config.cacheLevels,
+                         config.cacheOnly ? MemoryBudget::cacheBandLimit() : SIZE_MAX)) {
+      if (config.cacheOnly) return false;  // xteink-pokemon: the cache is all that was asked for
       ctx.caching = false;
     }
   }
@@ -706,7 +708,9 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   if (ctx.caching) {
     const int maxBlockDstRows = (int)(((int64_t)16 * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
     if (!ctx.cache.begin(config.cachePath, config.cacheWidth(destWidth), config.cacheHeight(destHeight),
-                         config.cacheOriginX(), config.cacheOriginY(), maxBlockDstRows, config.cacheLevels)) {
+                         config.cacheOriginX(), config.cacheOriginY(), maxBlockDstRows, config.cacheLevels,
+                         config.cacheOnly ? MemoryBudget::cacheBandLimit() : SIZE_MAX)) {
+      if (config.cacheOnly) return false;  // xteink-pokemon: the cache is all that was asked for
       LOG_ERR("JPG", "Failed to start cache stream, continuing without caching");
       ctx.caching = false;
     }

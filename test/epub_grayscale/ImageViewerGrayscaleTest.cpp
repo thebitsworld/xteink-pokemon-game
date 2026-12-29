@@ -91,6 +91,21 @@ TEST(ImageViewerGrayscale, UnsupportedOrInvertedDisplayUsesDitheredMono) {
     EXPECT_EQ(r.events, (std::vector<std::string>{"cleanup", "display"}));
   }
 }
+TEST(ImageViewerGrayscale, BlackAndWhiteCanBeAskedForOnAGrayPanel) {
+  GfxRenderer r(32, 32);
+  int calls = 0;
+  ASSERT_TRUE(renderImageViewerGrayscale(
+      r,
+      [&](bool grayscale, bool chrome) {
+        EXPECT_FALSE(grayscale);
+        EXPECT_TRUE(chrome);
+        ++calls;
+        return true;
+      },
+      false));
+  EXPECT_EQ(calls, 1);
+  EXPECT_EQ(r.events, (std::vector<std::string>{"cleanup", "display"}));
+}
 TEST(ImageViewerGrayscale, EveryReplayFailureCancelsAndDrawsMonoRatherThanLeavingAPlane) {
   for (int failure = 2; failure <= 4; ++failure) {
     GfxRenderer r(32, 32);
