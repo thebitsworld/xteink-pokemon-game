@@ -13,9 +13,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 Chủ chọn làm hết các mục dưới đây (2026-12-29), giao theo team; mỗi team một nhánh, chủ duyệt rồi mới gộp vào main. Chi tiết từng
 mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đợt 1-5 và mục 212 đã vào main (xem "Đã xong"), chỉ còn thử trên máy.
 
-- **Đợt 6, sửa lỗi:** đang làm (229, 230, 231, 232, 233).
-- **Đợt 7, bộ nhớ và tốc độ:** đang làm (234, 235, 236, 237).
-- **Đợt 8, tính năng:** chưa làm (238, 239, 240, 241, 242).
+- **Đợt 6-8 (229-242):** code xong cả 14 mục, trên nhánh `trial/batches-6-8`, chờ chủ duyệt gộp vào main (xem "Đã xong").
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
@@ -147,6 +145,23 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
     chương hơn 300 trang), dừng 113 ms, thức về Hôm nay, mở sách ngay; pin 61% lên 64%.
   - **Plus, 2026-12-29 (06b0604d0):** bước 3 đạt: `unplugged`, 615 giây, 50 chương, dừng 23 ms, ngủ 29 giây rồi thức về Hôm nay.
   - **X4 Pro, 2026-12-29:** bước 1 và 2 đạt: 587 giây, 228 chương của 3 sách, 11.166 trang, dừng 193 ms. Còn: độ nóng, bước 4-5, X3.
+
+- Đợt 6-8 (mới qua test máy chủ và giả lập). Mỗi chương dàn trang lại một lần sau khi cập nhật:
+  1. **229**, X3 và X4 Pro: sau khi cập nhật Thư viện tự sắp lại một lần (ghi thời gian với 10.000 sách); các tác giả họ Nguyễn tách đúng.
+  2. **230**, X3 hoặc X4 Pro: ghép hai remote, khởi động lại. Đạt: cả hai tự nối lại, không phải ghép lại.
+  3. **231**: bấm chú thích hoặc mục lục trỏ vào giữa đoạn dài hơn một trang. Đạt: tới đúng trang.
+  4. **233**: bật tự chuyển vào Read, đọc hết một cuốn: Thư viện ghi đã đọc. Bật chống phai nắng: màn hình đầu sau khi bật máy rõ.
+  5. **234, 235, 236**, X3: đi trong Cài đặt và Thư viện có chậm hơn 2.20.0 không; mở mọi trang Cài đặt, cả lúc Thư viện đang quét;
+     xem một ảnh bìa PNG; RAM trống và khối lớn nhất khi mở sách.
+  6. **237**, X4 Pro và Plus: thời gian mở lần đầu và lần hai một EPUB lớn, lật trang với font TTF có đậm và nghiêng, so với 2.20.0.
+     Plus: khởi động, Bluetooth (bản đầu có `thread_local`).
+  7. **238**, X3 trước tiên: ảnh JPEG khoảng 1200x1500 trở lên, qua 2x, 3x, 4x: chờ bao lâu, có 4x không, kéo có chậm không; để máy
+     ngang thì phím cạnh dời ảnh đúng hướng. X4 Pro và Plus: giữ ảnh, kéo nhanh và chậm, chạm ô góc, bóng mờ sau vài lần kéo.
+     Ngủ lúc đang phóng to rồi thức: sách mở đúng trang.
+  8. **239**, X4 Pro và Plus: từng kiểu vùng chạm, dọc và ngang.
+  9. **240**: nhấn giữ 0,3 và 1,2 giây với nút nguồn, phím cạnh, Back, cả mở Khóa nhanh; nhấn đúp Home 200 và 500 ms.
+  10. **241**: máy từng bật Luôn thụt đầu dòng: hàng mới ghi Tự động, trang sách như cũ.
+  11. **242**, EPUB và TXT: bật lên số trang không đổi; chọn từ khi giãn dòng dưới 100%.
 
 - 223, Plus và X4 Pro: đã thử trên máy 2026-12-29, đạt. X3: chưa.
 - 66 E, X4 Pro, 2026-12-29, Bluetooth tắt: đạt. Vòng đầu tốn 1,7 KB, 9 vòng sau mỗi vòng 0 đến 0,15 KB, không treo (gồm cảnh nối mạng thứ
@@ -883,6 +898,21 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- 2026-12-29, đợt 6-8 (nhánh `trial/batches-6-8`, chờ chủ duyệt gộp; chờ thử trên máy, xem "Thử trên máy một thể"):
+  - **229** Khóa tác giả là dấu vân tay của cả tên, so lại tên đầy đủ trước khi gộp; tên chỉ khác dấu (Nguyễn Du / Nguyễn Dữ) cũng tách.
+    `CLIX_FOLD_VERSION` 4. **230** `MYNEWT_VAL_BLE_STORE_MAX_CSFCS=4`.
+  - **231** Neo giữ vị trí chữ rồi mới gán trang; cache chương 164 / 0xB4. **232** Tệp vị trí đọc hỏng được giữ tới khi lật trang
+    (`ReaderProgressSaveDebouncer::protectFallback`; EPUB, TXT, XTC).
+  - **233** Ảnh bìa ghi qua tệp tạm (`CoverCacheWriter`), ảnh nhỏ ghi dở thì làm lại, chống phai nắng từ khung hình đầu, sách tự vào Read
+    được đánh dấu đã đọc. Phần plugin bỏ: nơi gọi đã giữ RenderLock.
+  - **234** `-fno-ipa-sra`: X3 bớt 62.772 byte, X4 Pro 60.688; CRC của PNGdec từ ROM: thêm khoảng 9 KB. Chưa đo danh sách chậm thêm.
+  - **235** Phần trăm không dùng `%f`, đọc giờ sớm lúc khởi động. Bỏ phần kho trích đoạn và NCX: CrossInk đo thấy khối lớn nhất nhỏ đi.
+    Chưa đo lợi trên máy.
+  - **236** Cài đặt là bảng trong flash (`src/SettingsList.cpp`): X3 bớt 26 KB. **237** Mục lục ZIP theo khối 2 KB và giữ trong RAM ở máy có
+    PSRAM, đệm danh mục sách, bộ nhớ chữ TTF 8 chỗ, kerning 2.048 cặp; một khóa cho mỗi từ.
+  - **238** `EpubImageZoomActivity`: tối đa 4x, chưa có chụm hai ngón, GIF, phím tắt. **239** `src/util/TapZones.h`. **240**
+    `src/util/PressTiming.h`; nhấn giữ của SDK, xóa, từ điển, Desk giữ thời gian riêng. **241** `ParagraphIndent.h`. **242** EPUB và TXT, tắt
+    sẵn; trang có bảng, khung hoặc chữ đầu lớn bỏ qua. Chuỗi mới chỉ có tiếng Anh và tiếng Việt.
 - 2026-12-29, mục cuối (gộp vào main, chờ thử trên máy, xem "Thử trên máy một thể"):
   - **212** Dàn trang sẵn khi ngủ và cắm sạc (`src/util/ChargingLayout.*`, `EpubReaderActivity::layOutBook`; tắt sẵn): sách
     đang đọc rồi các EPUB chưa đọc xong trong danh sách gần đây, không quét thư mục. Bấm nguồn (khởi động lại như thức máy)
