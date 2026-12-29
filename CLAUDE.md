@@ -45,7 +45,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     `~/plus-backup/plus-1c2904d53abe-20261229.bin`, tool `scripts/dev/serial_session.py`. `layOutWhileCharging` is on there.
   - The X4 Pro ran 2.15.0; whole flash in `~/pro-backup/x4pro-98c377b99a58-20261229.bin`. On the laptop it is /dev/ttyACM1 (flash:
     esptool `write-flash 0xe000 <0x2000 bytes of FF> 0x10000 firmware.bin`). Both readers get 395d68706 + `CROSSINK_SERIAL_INPUT`
-    (`fix/reader-font-list-mark`, PLAN 225, not merged). `reset=7(WDT)` after a Plus standby is its normal way to restart.
+    (PLAN 225, merged in main, not pushed). `reset=7(WDT)` after a Plus standby is its normal way to restart.
   - X3 card copied to `~/x3-card-backup/2026-12-29`; its settings files were deleted for a language pack test (PLAN 224).
   - A new row in the base settings list needs `BASE_SETTINGS_CAPACITY` (src/SettingsList.h) raised.
   - `.worktrees/system/.pio/s3-core` (11 GB) is the PlatformIO core of the X4 Pro / X4 Classic builds: never delete it,

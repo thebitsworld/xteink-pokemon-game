@@ -162,7 +162,7 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      `ReaderProgressSaveDebouncer`; nay hỏi `settledAt`. TXT / XTC không bị. Đã gộp vào main 2026-12-29; 3.251 test và 16 đường giả lập ở 06b0604d0.
 225. **Danh sách phông trong menu đọc đánh dấu "Đã chọn" lệch một dòng** khi dùng phông trên thẻ (thấy trên Plus 2026-12-29; chọn
      phông vẫn đúng). `currentFontSelectionIndex` tính hai phông có sẵn, danh sách chỉ hiện một. Nhánh
-     `fix/reader-font-list-mark`, thử trên Plus đạt, chờ gộp.
+     `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
 224. **Có người báo tải gói ngôn ngữ lỗi trên 2.19.2, "Downloads unavailable"** (chủ chuyển lại 2026-12-29, chưa rõ máy).
      Gói trên GitHub tải được, đúng mã. Trong bản này không đường nào mở màn hình có câu đó (tải lỗi thì ghi "Could not
      download the language pack"). Chờ chủ thử trên X3 (xem `/.crosspoint/language-bundle-log.txt`) và ảnh của người báo.
