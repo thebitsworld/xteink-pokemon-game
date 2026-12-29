@@ -160,6 +160,87 @@ bool isSingleCodepoint(const std::string_view text) {
   return cursor == reinterpret_cast<const unsigned char*>(text.data() + text.size());
 }
 
+constexpr size_t MAX_NAME_WORDS = 12;
+constexpr size_t MAX_WORD_MARKS = 4;
+
+// One word of a name: a hash of its folded letters and its sorted accents, one
+// byte each (0x80 + the offset from U+0300, 0 for none; the stroke of "đ" counts as one).
+struct NameWord {
+  uint32_t letters = 2166136261u;  // FNV-1a
+  uint8_t letterCount = 0;
+  uint8_t marks[MAX_WORD_MARKS] = {};
+
+  static constexpr uint8_t markByte(const uint32_t mark) { return static_cast<uint8_t>(0x80 | mark); }
+  void addMark(const uint32_t mark) {
+    uint8_t value = markByte(mark);
+    for (uint8_t& slot : marks) {
+      if (value > slot) std::swap(value, slot);
+    }
+  }
+  bool hasMarks() const { return marks[0] != 0; }
+  bool sameMarks(const NameWord& other) const { return std::equal(marks, marks + MAX_WORD_MARKS, other.marks); }
+  bool operator<(const NameWord& other) const {
+    if (letters != other.letters) return letters < other.letters;
+    return std::lexicographical_compare(marks, marks + MAX_WORD_MARKS, other.marks, other.marks + MAX_WORD_MARKS);
+  }
+};
+
+struct AccentedName {
+  NameWord words[MAX_NAME_WORDS];
+  size_t count = 0;
+  bool vietnamese = false;  // carries an accent only Vietnamese names have
+
+  explicit AccentedName(const std::string_view author) {
+    const std::string name = cleanPersonName(author);
+    const auto* cursor = reinterpret_cast<const unsigned char*>(name.c_str());
+    NameWord word;
+    const auto endWord = [this, &word] {
+      // The words authorKey() keeps, and one-letter names with an accent ("Như Ý").
+      const bool initial = word.letterCount < 2 && (!word.hasMarks() || word.marks[0] == NameWord::markByte(STROKE));
+      if (!initial && count < MAX_NAME_WORDS) words[count++] = word;
+      word = NameWord{};
+    };
+    while (uint32_t cp = utf8NextCodepoint(&cursor)) {
+      if (isUnicodeMark(cp)) {
+        if (cp >= 0x0300 && cp <= 0x036F) addMark(word, cp);
+        continue;
+      }
+      uint8_t markCount = 0;
+      uint32_t mark = 0;
+      for (uint32_t base; (base = utf8DecomposedBase(cp, &mark)) != 0; cp = base) {
+        addMark(word, mark);
+        if (++markCount > 1) vietnamese = true;
+      }
+      if (cp == 0x0110 || cp == 0x0111) {
+        addMark(word, STROKE);
+        cp = 'd';
+      }
+      if (cp != '\'' && cp != 0x2019 && cp != 0x2018 && !isAsciiAlnum(cp) && !isUnicodeLetter(cp) &&
+          !isUnicodeNumber(cp)) {
+        endWord();
+        continue;
+      }
+      if (cp >= 'A' && cp <= 'Z') cp += 'a' - 'A';
+      word.letters = (word.letters ^ cp) * 16777619u;
+      if (word.letterCount < UINT8_MAX) word.letterCount++;
+    }
+    endWord();
+    std::sort(words, words + count);
+  }
+
+  bool hasMarks() const {
+    return std::any_of(words, words + count, [](const NameWord& word) { return word.hasMarks(); });
+  }
+
+ private:
+  static constexpr uint32_t STROKE = 0x0335;
+  void addMark(NameWord& word, const uint32_t mark) {
+    word.addMark(mark);
+    // Hook above, horn, dot below and the stroke.
+    if (mark == 0x0309 || mark == 0x031B || mark == 0x0323 || mark == STROKE) vietnamese = true;
+  }
+};
+
 }  // namespace
 
 std::string fold(const std::string_view text) {
@@ -311,10 +392,12 @@ std::string authorKey(const std::string_view author) {
   // irrelevant to the key.
   const std::string folded = fold(cleanPersonName(author));
 
-  constexpr size_t MAX_TOKENS = 12;
-  std::string_view tokens[MAX_TOKENS];
+  constexpr size_t MAX_TOKENS = MAX_NAME_WORDS;
+  std::string_view tokens[MAX_TOKENS + 1];
   size_t count = 0;
-  splitTokens(folded, tokens, MAX_TOKENS, count);
+  splitTokens(folded, tokens, MAX_TOKENS + 1, count);
+  // A truncated token list is not a safe identity.
+  if (count > MAX_TOKENS) return {};
 
   // Initials carry no identity and appear inconsistently ("Herbert G Wells" vs
   // "Herbert Wells"), so they must not change the key.
@@ -329,15 +412,23 @@ std::string authorKey(const std::string_view author) {
     if (!key.empty()) key.push_back(' ');
     key.append(tokens[i]);
   }
-  // Truncate on bytes, not on a token boundary. Sorting puts a short forename
-  // first, so a whole-token cut would reduce "Wollstonecraft, Mary" to the key
-  // "alex" and merge every Alex in the library; the byte cut keeps
-  // "mary wollsto", which stays a prefix of the full key and discriminates.
-  if (key.size() > AUTHOR_KEY_MAX_BYTES) {
-    key.resize(static_cast<size_t>(utf8SafeTruncateBuffer(key.data(), AUTHOR_KEY_MAX_BYTES)));
-  }
-  while (!key.empty() && key.back() == ' ') key.pop_back();
   return key;
+}
+
+bool authorAccentsDiffer(const std::string_view a, const std::string_view b) {
+  const AccentedName first(a);
+  const AccentedName second(b);
+  if (!first.hasMarks() || !second.hasMarks()) return false;
+  // Vietnamese writes every accent, and a word without one is a word of its own ("Du" beside "Dữ").
+  const bool strict = first.vietnamese && second.vietnamese;
+  if (strict && first.count != second.count) return true;
+  for (size_t i = 0; i < std::min(first.count, second.count); i++) {
+    const NameWord& left = first.words[i];
+    const NameWord& right = second.words[i];
+    if (left.letters != right.letters) return strict;
+    if (!left.sameMarks(right) && (strict || (left.hasMarks() && right.hasMarks()))) return true;
+  }
+  return false;
 }
 
 // fold() keeps the apostrophe, which is right for sorting — "L'Eneide" belongs

@@ -590,13 +590,13 @@ even though its fold and permutations are regenerated.
 
 CrossInk's format version is `6`; older indexes rebuild automatically. Versions
 2 through 5 can be read for reconciliation so arrival history survives. The fold
-version is `3`.
+version is `4`.
 
 ```c++
 struct ClixHeader {            // 64 bytes, padded to the first 512-byte sector
     char magic[4];              // "CLX1"
     u8 formatVersion;           // 6
-    u8 foldVersion;             // 3
+    u8 foldVersion;             // 4
     u8 flags;                   // bit0: ranks degraded, bit1: dedup degraded, bit2: arrival degraded
     u8 metadataEnabled;         // 0 or 1
     u16 bookCount;
@@ -623,7 +623,7 @@ struct ClixRecord {             // exactly 128 bytes; record k @ recordStart + 1
     u8 authorKeyLen;
     u8 metadataStatus;           // 0 not attempted, 1 extracted, 2 failed
     char fold[96];               // folded sort/search key
-    char authorKey[12];          // order-insensitive author identity
+    char authorKey[12];          // marker + 64-bit fingerprint of the normalized author identity
     u32 modificationTime;        // packed FAT date/time, or 0 if unavailable
 };
 
