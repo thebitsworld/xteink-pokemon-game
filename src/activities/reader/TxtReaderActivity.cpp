@@ -24,6 +24,7 @@
 #include "ReaderUtils.h"
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
+#include "TxtLineSpacingFit.h"
 #include "activities/boot_sleep/SleepCoverAssets.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -80,7 +81,8 @@ void drawPageBackground(const GfxRenderer& renderer, const ReaderRuling& ruling,
 size_t TxtReaderActivity::parseAndWrapLines(const uint8_t* buffer, size_t chunkSize, size_t fileOffset, size_t fileSize,
                                             int linesPerPage, const GfxRenderer& renderer, int fontId, int vw,
                                             std::vector<PageLine>* outLines, int8_t characterSpacing,
-                                            int ruledViewportHeight, int requestedHeight) {
+                                            int ruledViewportHeight, int requestedHeight, bool* fullPage) {
+  if (fullPage) *fullPage = false;
   // Indexing only needs the next byte offset. Keep text and geometry for visible pages.
   if (outLines) outLines->reserve(linesPerPage);
   int lineCount = 0;
@@ -88,7 +90,10 @@ size_t TxtReaderActivity::parseAndWrapLines(const uint8_t* buffer, size_t chunkS
     RuledLineLayout row{requestedHeight, 0};
     if (ruledViewportHeight >= 0) {
       row = ReaderRuling::textRow(renderer, fontId, value.c_str(), requestedHeight, characterSpacing);
-      if (lineCount > 0 && row.height > ruledViewportHeight) return false;
+      if (lineCount > 0 && row.height > ruledViewportHeight) {
+        if (fullPage) *fullPage = true;
+        return false;
+      }
       ruledViewportHeight = std::max(0, ruledViewportHeight - row.height);
     }
     if (outLines) outLines->push_back({std::move(value), row});
@@ -156,7 +161,18 @@ size_t TxtReaderActivity::parseAndWrapLines(const uint8_t* buffer, size_t chunkS
   if (pos == 0 && lineCount > 0) {
     pos = 1;
   }
+  if (fullPage && lineCount == linesPerPage) *fullPage = true;
   return pos;
+}
+
+void TxtReaderActivity::fitPageLineSpacing(std::vector<PageLine>& lines, const GfxRenderer& renderer, const int fontId,
+                                           const int viewportHeight) {
+  txt_line_spacing::fitPage(lines, viewportHeight, SETTINGS.ruledLines != 0, [&](const std::string& text) {
+    return renderer
+        .getTextVerticalBounds(fontId, text.c_str(), EpdFontFamily::REGULAR, BidiUtils::BidiBaseDir::AUTO,
+                               SETTINGS.characterSpacingLevel(SETTINGS.characterSpacing))
+        .bottom;
+  });
 }
 
 void TxtReaderActivity::onEnter() {
@@ -822,11 +838,17 @@ bool TxtReaderActivity::loadPageAtOffset(size_t offset, std::vector<PageLine>* o
     renderer.ensureSdCardFontReady(cachedFontId, reinterpret_cast<const char*>(buffer), /*styleMask=*/0x01);
   }
 
+  bool fullPage = false;
   size_t pos = parseAndWrapLines(buffer, chunkSize, offset, fileSize, linesPerPage, renderer, cachedFontId,
-                                 viewportWidth, outLines, cachedCharacterSpacing, cachedRuledViewport, cachedRowHeight);
+                                 viewportWidth, outLines, cachedCharacterSpacing, cachedRuledViewport, cachedRowHeight,
+                                 &fullPage);
   nextOffset = offset + pos;
   if (nextOffset > fileSize) {
     nextOffset = fileSize;
+  }
+  if (outLines && fullPage && SETTINGS.autoFitLineSpacing) {
+    fitPageLineSpacing(*outLines, renderer, cachedFontId,
+                       renderer.getScreenHeight() - cachedOrientedMarginTop - cachedOrientedMarginBottom);
   }
 
   return pos > 0;
@@ -1386,10 +1408,12 @@ bool TxtReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, Gfx
   }
   buffer[chunkSize] = '\0';
 
+  bool fullPage = false;
   parseAndWrapLines(buffer, chunkSize, offset, fileSize, linesPerPage, renderer, fontId, vw, &pageLines,
                     SETTINGS.characterSpacingLevel(SETTINGS.characterSpacing), SETTINGS.ruledLines ? vh : -1,
-                    lineHeight);
+                    lineHeight, &fullPage);
   free(buffer);
+  if (fullPage && SETTINGS.autoFitLineSpacing) fitPageLineSpacing(pageLines, renderer, fontId, vh);
 
   if (pageLines.empty()) return false;
 

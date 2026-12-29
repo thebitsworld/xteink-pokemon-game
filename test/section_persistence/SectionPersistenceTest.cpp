@@ -319,6 +319,29 @@ TEST_F(SectionPersistenceTest, PartialCommitFiltersFutureAnchorsAndFallsBackBeyo
   EXPECT_EQ(reopened.getParagraphIndexForPage(64), 192);
 }
 
+TEST_F(SectionPersistenceTest, AutoFitLineSpacingDistinguishesCompleteAndSuspendedLayouts) {
+  for (const auto version : {kFullVersion, kPartialVersion}) {
+    for (const bool autoFit : {false, true}) {
+      Storage.reset();
+      SectionHarness harness;
+      harness.spec.autoFitLineSpacing = autoFit;
+      harness.begin();
+      harness.appendPages(1);
+      ASSERT_TRUE(harness.commit(version, version == kPartialVersion ? 100 : 0, 200));
+      harness.finishSuccessfulCommit();
+
+      Section reopened(harness.epub, 0, harness.renderer);
+      auto changed = harness.spec;
+      changed.autoFitLineSpacing = !autoFit;
+      bool layoutMismatch = false;
+      EXPECT_FALSE(reopened.loadSectionFile(changed, &layoutMismatch));
+      EXPECT_TRUE(layoutMismatch);
+      EXPECT_TRUE(reopened.loadSectionFile(harness.spec));
+      EXPECT_EQ(reopened.pageCount, 1);
+    }
+  }
+}
+
 TEST_F(SectionPersistenceTest, ImageTextTableSurvivesCompleteAndPartialCommits) {
   for (const bool partial : {false, true}) {
     Storage.reset();

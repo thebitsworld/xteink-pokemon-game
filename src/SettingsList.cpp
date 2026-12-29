@@ -253,6 +253,8 @@ constexpr SettingDef BASE_SETTINGS[] = {
           {CrossPointSettings::MIN_LINE_HEIGHT_PERCENT, CrossPointSettings::MAX_LINE_HEIGHT_PERCENT,
            CrossPointSettings::LINE_HEIGHT_PERCENT_STEP},
           "lineHeightPercent", StrId::STR_CAT_READER),
+    toggle(StrId::STR_AUTO_FIT_LINE_SPACING, &CrossPointSettings::autoFitLineSpacing, "autoFitLineSpacing",
+           StrId::STR_CAT_READER),
     value(StrId::STR_WORD_SPACING, &CrossPointSettings::wordSpacing, {0, CrossPointSettings::MAX_WORD_SPACING, 1},
           "wordSpacing", StrId::STR_CAT_READER),
     value(StrId::STR_CHARACTER_SPACING, &CrossPointSettings::characterSpacing,

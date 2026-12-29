@@ -119,6 +119,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   Alignment,
   Hyphenation,
   PublisherPages,
+  AutoFitLineSpacing,
   ExtraSpacing,
   ParagraphIndentation,
   EmbeddedStyle,
@@ -216,6 +217,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
 #endif
   font.add(ReaderDrawerCatalogItem::DictionaryFont);
   font.add(ReaderDrawerCatalogItem::Spacing);
+  font.add(ReaderDrawerCatalogItem::AutoFitLineSpacing);
   font.add(ReaderDrawerCatalogItem::TextAa);
 #if FREEINK_DEVICE_EEGO_A4
   font.add(ReaderDrawerCatalogItem::TwoToneTextAa);
@@ -401,6 +403,7 @@ struct ReaderSettingsDraft {
   uint8_t twoToneTextAA = 0;
   uint8_t textDarkness = 0;
   uint8_t ruledLines = 0;
+  uint8_t autoFitLineSpacing = 0;
   uint8_t focusReadingEnabled = 0;
   uint8_t guideReadingEnabled = 0;
   uint8_t hyphenationEnabled = 0;

@@ -100,6 +100,7 @@ class ChapterHtmlSlimParser {
   // Returns true only when a smaller body declaration was normalized.
   bool applyBlockFontSize(const CssStyle& cssStyle, const char* tag, BlockStyle& style);
   bool ruled = false;
+  bool autoFitLineSpacing = false;
   float lineCompression;
   bool extraParagraphSpacing;
   uint8_t paragraphIndentation;  // ParagraphIndent.h
@@ -352,7 +353,9 @@ class ChapterHtmlSlimParser {
   void markCurrentPageFromCurrentTextBlock();
   void markCurrentPageFromCurrentElement();
   void setCurrentPageVisibleOffset(uint32_t offset, uint32_t referenceOffset = UINT32_MAX);
-  void completeCurrentPage();
+  // allowAutoFit: the page is full (or the chapter's last), not cut short by a page break.
+  void completeCurrentPage(bool allowAutoFit = false);
+  void fitCurrentPageLineSpacing();
   void makePages(bool completeBlock = true);
   int textRowHeight(TextBlock& line, int rowFont) const;
   int effectiveLineHeight() const;
@@ -471,6 +474,7 @@ class ChapterHtmlSlimParser {
   static constexpr size_t BODY_FONT_PROBE_BYTES = 66 * 1024;  // what scanBodyFont() may read, and a little more
   static uint32_t publisherBodyFontFamily(const std::string& path, const CssParser& css);
   void setRuled(bool enabled) { ruled = enabled; }
+  void setAutoFitLineSpacing(bool enabled) { autoFitLineSpacing = enabled; }
   void setWholeHeadings(bool enabled) { wholeHeadings = enabled; }
   void setPublisherFonts(PublisherFonts mode) { publisherFonts = mode; }
   void setDeferAdvancePrewarm(bool defer) { deferAdvancePrewarm_ = defer; }

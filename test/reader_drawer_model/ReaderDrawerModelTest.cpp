@@ -114,17 +114,18 @@ TEST(ReaderDrawerModel, CatalogOrderAndConditionalRowsMatchTouchDesign) {
   const auto& font = minimal[static_cast<size_t>(ReaderDrawerTab::Font)];
 #if FREEINK_DEVICE_EEGO_A4
   constexpr int extraToneRow = 1;
-  EXPECT_EQ(font.items[4], ReaderDrawerCatalogItem::TwoToneTextAa);
+  EXPECT_EQ(font.items[5], ReaderDrawerCatalogItem::TwoToneTextAa);
 #else
   constexpr int extraToneRow = 0;
 #endif
-  EXPECT_EQ(font.count, 8 + extraToneRow);
-  EXPECT_EQ(font.items[3], ReaderDrawerCatalogItem::TextAa);
+  EXPECT_EQ(font.count, 9 + extraToneRow);
+  EXPECT_EQ(font.items[3], ReaderDrawerCatalogItem::AutoFitLineSpacing);
+  EXPECT_EQ(font.items[4], ReaderDrawerCatalogItem::TextAa);
   EXPECT_EQ(font.items[0], ReaderDrawerCatalogItem::ReaderFont);
-  EXPECT_EQ(font.items[4 + extraToneRow], ReaderDrawerCatalogItem::TextDarkness);
-  EXPECT_EQ(font.items[5 + extraToneRow], ReaderDrawerCatalogItem::Focus);
-  EXPECT_EQ(font.items[6 + extraToneRow], ReaderDrawerCatalogItem::GuideDots);
-  EXPECT_EQ(font.items[7 + extraToneRow], ReaderDrawerCatalogItem::RuledLines);
+  EXPECT_EQ(font.items[5 + extraToneRow], ReaderDrawerCatalogItem::TextDarkness);
+  EXPECT_EQ(font.items[6 + extraToneRow], ReaderDrawerCatalogItem::Focus);
+  EXPECT_EQ(font.items[7 + extraToneRow], ReaderDrawerCatalogItem::GuideDots);
+  EXPECT_EQ(font.items[8 + extraToneRow], ReaderDrawerCatalogItem::RuledLines);
 
   const auto& layout = minimal[static_cast<size_t>(ReaderDrawerTab::Layout)];
   EXPECT_EQ(layout.count, 9);

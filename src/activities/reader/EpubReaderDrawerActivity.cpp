@@ -762,6 +762,7 @@ ReaderSettingsDraft EpubReaderDrawerActivity::captureSettings() {
   value.twoToneTextAA = SETTINGS.twoToneTextAA;
   value.textDarkness = SETTINGS.textDarkness;
   value.ruledLines = SETTINGS.ruledLines;
+  value.autoFitLineSpacing = SETTINGS.autoFitLineSpacing;
   value.focusReadingEnabled = SETTINGS.focusReadingEnabled;
   value.guideReadingEnabled = SETTINGS.guideReadingEnabled;
   value.hyphenationEnabled = SETTINGS.hyphenationEnabled;
@@ -793,6 +794,7 @@ void EpubReaderDrawerActivity::applySettings(const ReaderSettingsDraft& value) {
   SETTINGS.twoToneTextAA = value.twoToneTextAA;
   SETTINGS.textDarkness = value.textDarkness;
   SETTINGS.ruledLines = value.ruledLines;
+  SETTINGS.autoFitLineSpacing = value.autoFitLineSpacing;
   SETTINGS.focusReadingEnabled = value.focusReadingEnabled;
   SETTINGS.guideReadingEnabled = value.guideReadingEnabled;
   SETTINGS.hyphenationEnabled = value.hyphenationEnabled;
@@ -2051,6 +2053,7 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::GuideDots:
     case RowId::Hyphenation:
     case RowId::PublisherPages:
+    case RowId::AutoFitLineSpacing:
     case RowId::ExtraSpacing:
     case RowId::EmbeddedStyle:
       toggleSetting(row);
@@ -2165,6 +2168,9 @@ void EpubReaderDrawerActivity::toggleSetting(const RowId row) {
       break;
     case RowId::PublisherPages:
       draft.publisherPageNumbers = !draft.publisherPageNumbers;
+      break;
+    case RowId::AutoFitLineSpacing:
+      draft.autoFitLineSpacing = !draft.autoFitLineSpacing;
       break;
     case RowId::ExtraSpacing:
       draft.extraParagraphSpacing = !draft.extraParagraphSpacing;
@@ -3402,6 +3408,8 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_HYPHENATION);
     case RowId::PublisherPages:
       return tr(STR_PUBLISHER_PAGE_NUMBERS);
+    case RowId::AutoFitLineSpacing:
+      return tr(STR_AUTO_FIT_LINE_SPACING);
     case RowId::ExtraSpacing:
       return tr(STR_EXTRA_SPACING);
     case RowId::ParagraphIndentation:
@@ -3692,6 +3700,7 @@ bool EpubReaderDrawerActivity::rowIsToggle(const RowId row) const {
     case RowId::GuideDots:
     case RowId::Hyphenation:
     case RowId::PublisherPages:
+    case RowId::AutoFitLineSpacing:
     case RowId::ExtraSpacing:
     case RowId::EmbeddedStyle:
 #if CROSSINK_SCALABLE_FONTS
@@ -3750,6 +3759,8 @@ bool EpubReaderDrawerActivity::rowToggleValue(const RowId row) const {
       return draft.hyphenationEnabled;
     case RowId::PublisherPages:
       return draft.publisherPageNumbers;
+    case RowId::AutoFitLineSpacing:
+      return draft.autoFitLineSpacing;
     case RowId::ExtraSpacing:
       return draft.extraParagraphSpacing;
 #if CROSSINK_SCALABLE_FONTS
