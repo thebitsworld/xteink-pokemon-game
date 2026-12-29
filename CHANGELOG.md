@@ -40,6 +40,7 @@
 
 ### Fixed
 
+- **The font list in the reader menu** marks the font in use as Selected; with a card font it marked the next row.
 - **A book reopens on the page you left** also when you turned one or more pages on and back again before leaving it;
   the page in between was saved instead (EPUB, every version since 2.0.0 at least).
 - **The web settings page no longer shows saved KOReader custom headers**, which often hold an access key.
