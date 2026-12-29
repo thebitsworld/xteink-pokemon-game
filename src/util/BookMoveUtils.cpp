@@ -20,6 +20,7 @@
 #include "sync/BookSyncFile.h"
 #include "sync/ProgressBookIterator.h"
 #include "sync/SyncPending.h"
+#include "util/BookCacheUtils.h"
 
 namespace {
 constexpr char READ_FOLDER[] = "/Read";
@@ -44,6 +45,15 @@ bool getCachePath(const std::string& bookPath, const char* bookType, std::string
   }
   return true;
 }
+
+bool hasSavedState(const std::string& path, const std::string& cachePath, const char* bookType) {
+  const auto& recentBooks = RECENT_BOOKS.getBooks();
+  return Storage.exists(cachePath.c_str()) || BookmarkStore::hasStoredStateForFilePath(path, bookType) ||
+         (strcmp(bookType, "epub") == 0 && ClippingStore::hasStoredStateForFilePath(path, bookType)) ||
+         std::any_of(recentBooks.begin(), recentBooks.end(),
+                     [&path](const RecentBook& book) { return book.path == path; });
+}
+
 void updateSyncAfterRename(const std::string& oldPath, const std::string& newPath) {
   BookSyncFile::onRenamed(oldPath, newPath);
   if (FsHelpers::hasEpubExtension(newPath)) {
@@ -104,6 +114,25 @@ RenameMigrationResult renameFilePreservingBookState(const std::string& oldPath, 
   return migrateRenamedBookState(oldPath, newPath, oldCachePath, title, author, bookType);
 }
 
+RenameMigrationResult moveFilePreservingBookState(const std::string& oldPath, const std::string& newPath) {
+  const char* bookType = bookTypeForPath(oldPath);
+  std::string cachePath;
+  if (bookType && getCachePath(oldPath, bookType, cachePath) && hasSavedState(oldPath, cachePath, bookType)) {
+    return renameFilePreservingBookState(oldPath, newPath);
+  }
+  if (bookType) {
+    if (!bookkey::moveFile(oldPath, newPath)) return RenameMigrationResult::RolledBack;
+    if (!SyncPending::renamePath(oldPath, newPath)) LOG_ERR("BookMove", "Pending sync entry not renamed (non-fatal)");
+  } else {
+    const auto result = renameFilePreservingBookState(oldPath, newPath);
+    if (result != RenameMigrationResult::Success) return result;
+  }
+  // Another file under this name: what was laid out from the old one is stale, its reading data stays.
+  library::invalidateLibraryIndex("book_move");
+  return clearBookCachePreservingUserState(newPath, true) ? RenameMigrationResult::Success
+                                                          : RenameMigrationResult::KeepRenamed;
+}
+
 std::string buildReadFolderDestination(const std::string& srcPath) {
   const size_t lastSlash = srcPath.rfind('/');
   const std::string filename = (lastSlash != std::string::npos) ? srcPath.substr(lastSlash + 1) : srcPath;
@@ -138,11 +167,7 @@ RenameMigrationResult migrateRenamedBookState(const std::string& oldPath, const 
 
   // A deleted book may leave saved data at this filename. Reject it before
   // staging anything, even if the source book has never created a cache.
-  const auto& recentBooks = RECENT_BOOKS.getBooks();
-  if (Storage.exists(newCachePath.c_str()) || BookmarkStore::hasStoredStateForFilePath(newPath, bookType) ||
-      (strcmp(bookType, "epub") == 0 && ClippingStore::hasStoredStateForFilePath(newPath, bookType)) ||
-      std::any_of(recentBooks.begin(), recentBooks.end(),
-                  [&newPath](const RecentBook& book) { return book.path == newPath; })) {
+  if (hasSavedState(newPath, newCachePath, bookType)) {
     LOG_ERR("BookMove", "Rename target already has saved reader state: %s", newPath.c_str());
     return RenameMigrationResult::DestinationStateExists;
   }

@@ -279,6 +279,18 @@ bool moveFile(const char* from, const char* to) {
   return Storage.rename(from, to);
 }
 }  // namespace bookkey
+namespace BookMoveUtils {
+enum class RenameMigrationResult { Success, RolledBack, KeepRenamed, InvalidBookType, DestinationStateExists };
+RenameMigrationResult nextResult = RenameMigrationResult::Success;
+int calls = 0;
+RenameMigrationResult moveFilePreservingBookState(const std::string& from, const std::string& to) {
+  ++calls;
+  if (nextResult != RenameMigrationResult::Success && nextResult != RenameMigrationResult::KeepRenamed) {
+    return nextResult;
+  }
+  return bookkey::moveFile(from.c_str(), to.c_str()) ? nextResult : RenameMigrationResult::RolledBack;
+}
+}  // namespace BookMoveUtils
 #include "Production.inc"
 
 void reset() {
@@ -400,6 +412,21 @@ int main() {
   assert(request(handler, HTTP_MOVE, "/books/book.epub", "/books/new.epub").status == 201);
   assert(bookkey::moves == 1);
   reset();
+
+  // PLAN 244: a move to an unused name takes the reading data along, and says so when it could not.
+  using Moved = BookMoveUtils::RenameMigrationResult;
+  for (const auto& [result, status] : {std::pair{Moved::Success, 201}, std::pair{Moved::KeepRenamed, 500},
+                                       std::pair{Moved::RolledBack, 500}, std::pair{Moved::InvalidBookType, 409},
+                                       std::pair{Moved::DestinationStateExists, 409}}) {
+    BookMoveUtils::nextResult = result;
+    BookMoveUtils::calls = 0;
+    assert(request(handler, HTTP_MOVE, "/books/book.epub", "/books/new.epub").status == status);
+    const bool moved = result == Moved::Success || result == Moved::KeepRenamed;
+    assert(BookMoveUtils::calls == 1 && Storage.exists("/books/new.epub") == moved &&
+           Storage.exists("/books/book.epub") != moved);
+    reset();
+  }
+  BookMoveUtils::nextResult = Moved::Success;
   // Existing replacement rollback stays intact.
   Storage.files["/books/target.epub"] = {false, "original"};
   Storage.failRename.insert("/books/book.epub");
