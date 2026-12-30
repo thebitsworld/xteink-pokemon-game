@@ -6,7 +6,7 @@ Một danh sách việc, mỗi việc có thể kèm ngày. Việc trễ hạn v
 
 - Chạm vào một việc (hoặc bấm Select) để đánh dấu xong.
 - **Add**: gõ việc mới, rồi chọn ngày.
-- **Edit**: chuyển sang chế độ sửa, bấm vào việc nào thì mở việc đó để đổi ngày, đổi tên (Rename) hay xoá (Delete). **Tick** trở lại chế độ đánh dấu.
+- **Edit**: chuyển sang chế độ sửa, bấm vào việc nào thì mở việc đó để đổi ngày, đổi tên (Rename) hay xóa (Delete). **Tick** trở lại chế độ đánh dấu.
 - **Clear done**: bỏ các việc đã xong.
 
 Trên máy có đồng hồ, Desk hiện cùng danh sách này: việc hôm nay và việc trễ hạn nằm ở trang Việc & lịch.
