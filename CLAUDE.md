@@ -23,12 +23,16 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     36f87eca4: 3333 host tests without a failure, 17 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-9-36f87eca4 (flash X3 97.1%, X4 Pro 97.7%, X4 Classic 94.6%, Plus 91.2%). On no real reader.
   - **Batch 10 (2026-12-30): 254, 255, 256, 257 done and reviewed, merged in main (845404258) and pushed, not released.**
-    Batch 11 (217, 219, 228, 258) begun the same evening, branches in PLAN "Việc đã chọn"; 259 (HTTPS certificates): the owner said no.
     Branches: `feat/toc-folding`, `feat/word-hold-actions`, `feat/bluetooth-typing`, `feat/resume-downloads`. 251 and 252 were tried and dropped
     (PLAN "Đã bỏ"; `feat/image-dither` and `feat/one-pass-gray` keep the trials and their measuring tools, never merge them).
     Checked at 21dd588a8: 3481 host tests, 21 smoke routes, four firmwares in C:/Users/VuTQ/firmware-builds/batch-10-21dd588a8 (flash X3 97.4%,
     X4 Pro 98.0%, X4 Classic 94.9%, Plus 91.4%). On no real reader.
-  - X4 Pro `--clipping-selection` fails in about a third of the runs on main too (PLAN 219, a fault of the test): run it again until one run goes through.
+  - **Batch 11 (2026-12-31): 217, 219, 228, 258 done and reviewed, waiting for the yes to merge.** Branches in PLAN "Việc đã chọn"; 259 (HTTPS certificates): the owner said no.
+    Merged for trial on `trial/batch-11` (1fd025032): 3496 host tests, 28 smoke routes, four firmwares in
+    C:/Users/VuTQ/firmware-builds/batch-11-1fd025032 (flash X3 97.4%, X4 Pro 98.0%, X4 Classic 94.9%, Plus 91.4%). On no real reader.
+  - PLAN 219: smoke routes are reliable again; a failing one is a fault to look at, not to run again.
+  - A new screen that uses Wi-Fi goes into `src/sync/WifiScreens.h` (a host test fails otherwise). Desk's network job never turns Wi-Fi off.
+  - SdFat patch 0007 (SPI waits, failed reads): an SdFat upgrade needs its hash in `scripts/patch_sdfat.py` reviewed.
   - 250: republishing the card fonts needs the owner's yes.
   - `src/simulator/FileMoveSmokeTest.cpp` (route `--file-moves`): fails on main's handlers, passes with 244.
   - A read-only view of PLAN.md and git for the PC: `node scripts/dev/board/server.mjs`, http://127.0.0.1:8790 (`PLAN n` in commit subjects
@@ -311,6 +315,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     `EpdiyLcdConfig::prefillLines` uint16_t (EpdiyLcd.h); BoardMetalioPlus prefill 400.
   - SDCardManager `remount()` (2026-12-14): drop the volume and run `begin()` again after flushes kept failing
     (HalStorage::remount, used by main.cpp's `syncStorageBeforeTransition`).
+  - SDCardManager `lastCardError()` (2026-12-30, PLAN 228): SdFat's last error and status, for the Library scan log; 0 on SDMMC boards.
+  - BleKeyboardHost `connectInternal` (2026-12-31): asking for the peer that has just linked up keeps the link, another one drops it first.
   - UsbMassStorage `mscStartStop`: a repeated eject succeeds (`gEjected`) and an eject sets `mediaPresent(false)`;
     `begin()` resets both.
   - BleKeyboardHost `getInstance()`: in PSRAM on `CROSSINK_EXTMEM_MALLOC_BYTES` builds (X4 Pro, Plus).

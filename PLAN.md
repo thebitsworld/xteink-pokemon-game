@@ -14,7 +14,7 @@ Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục
 
 | Trạng thái | Mục |
 |---|---|
-| Đang làm (đợt 11) | 217, 219, 228, 258 |
+| Chờ chủ duyệt gộp (đợt 11) | 217, 219, 228, 258: code xong, xem "Đã xong"; bản gộp thử `trial/batch-11` (1fd025032) đạt 3496 bài test, 28 lượt giả lập; flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%, Plus 91,4% |
 | Đã chọn (đợt 12, chủ chọn 2026-12-30) | 134 dọn giao diện; 250 tạo font thẻ (đăng lên thì hỏi lại chủ); 260 cắm sạc lúc ngủ thì dàn trang; 261 ảnh JPEG mịn hơn; 262 bớt tra bảng chữ; 264 cân dòng khi bật ngắt từ; 128 ghi âm (Plus) |
 | Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 190 nghe nhạc; 263 app Lua đầy màn hình |
 | Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
@@ -35,8 +35,7 @@ mục ở "Đã xong". Thứ tự do Claude đề xuất, đổi được. Các 
   255 (`feat/word-hold-actions`), 256 (`feat/bluetooth-typing`), 257 (`feat/resume-downloads`). Bỏ sau khi thử: 251, 252 (xem "Đã bỏ").
   Kiểm bản gộp ở 21dd588a8: 3.481 test không lỗi, 21 đường giả lập, bốn firmware build được (flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%,
   Plus 91,4%). Chưa thử trên máy thật.
-- **Đợt 11 (217, 219, 228, 258; chủ duyệt tối 2026-12-30), đang làm:** 228 `fix/library-scan-read`, 217 `fix/desk-leaves-wifi` rồi 258
-  `fix/hotspot-header`, 219 `fix/smoke-routes`. 259 (chứng chỉ HTTPS): chủ quyết không làm.
+- **Đợt 11 (217, 219, 228, 258; chủ duyệt tối 2026-12-30):** code xong 2026-12-31, chờ chủ duyệt gộp; xem "Đã xong".
 - **Đợt 12 (chủ chọn 2026-12-30), mỗi mục một nhánh từ main:** Hiển thị 261 rồi 262; Sách 264 rồi 250; Thẻ và hệ thống 260, 134, 128. 261 và 262 chỉ
   giữ nếu ảnh so sánh / số đo cho thấy có lợi. 250: tạo font và kiểm trên máy tính, đăng lên thì hỏi chủ.
 
@@ -63,6 +62,15 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   3. **254**: sách có phần và chương: gập một phần (chạm mũi tên hoặc giữ Chọn), mở một chương nằm dưới phần đã gập, mở lại vẫn còn gập. X3 với
      truyện vài nghìn chương: mở Chọn chương hai lần, lần hai không chậm hơn trước.
   4. **255**, X4 Pro hoặc Plus: chỉ để Tra từ, giữ một từ: hiện nghĩa ngay. Tắt nốt công tắc cuối: máy báo và giữ lại. Plus: chỉ để Hỏi AI.
+- Đợt 11 (mới qua test máy chủ và giả lập):
+  1. **228**, X3 với thẻ khoảng 10.000 sách: Quét lại sách, mở Hôm nay, Thư viện, Cài đặt trong mấy phút đầu. Đạt: trong
+     `/.crosspoint/library-scan-log.txt` có `end ok`, `loop_max` không còn 15.000-17.000 ms. Có dòng `note:` hoặc `error:` thì nó nêu nguyên nhân
+     (`card 1f` hết giờ chờ đọc, `19` dữ liệu hỏng, `0c` / `09` thẻ từ chối lệnh).
+  2. **217**, máy có Desk, lưu từ hai mạng trở lên: rời Desk lúc đang "Updating..." (cả trong 2 giây đầu) rồi mở ngay Truyền tệp, Đồng bộ hoặc chuyển
+     sách với máy ở gần. Đạt: không rớt mạng. Rời Desk về Hôm nay: Wi-Fi tắt sau khi tải xong, Bluetooth nối lại. Chạy pin, vào mạng từ Desk: tải xong
+     thời tiết thì Wi-Fi tắt. Bấm Wi-Fi ở bảng kéo xuống lúc Desk đang dò mạng: máy không khởi động lại.
+  3. **219**: Đồng bộ một sách từ màn tìm kiếm và từ tab Thư viện: về đúng màn đó. Vuốt lên từ mép dưới trong Thư mục: về Hôm nay.
+  4. **258**, Plus hoặc X4 Pro: nhìn màn Điểm phát sóng. Bluetooth: chọn đúng thiết bị vừa tự nối lại trong menu: vẫn dùng được.
 - Mục cũ. Plus: 12, 110, 113, 116, 117, 118, 197. Hai máy: 201. X4 Pro / Plus: 200. X3 / X4 Pro: 150, 153, 155.
 - Chủ quyết 2026-12-25 (202): đồng bộ hai máy **không gộp giờ đọc, số trang, số lần đọc của từng sách** (máy chủ thống kê
   đếm đúng; máy nhận không hiện giờ đọc cuốn đó của máy kia). Ngày, đã đọc xong và tốc độ đọc vẫn gộp.
@@ -217,9 +225,6 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      Firmware cũng yếu: trong 10 giây chỉ kịp hỏi một máy chủ. Đã sửa trên main: hỏi lần lượt ba máy chủ,
      mỗi máy chủ 2 giây (`lib/TrustedTime/SntpQuery.h`), không tiết kiệm điện Wi-Fi lúc hỏi. Bốn lượt cùng lúc: X4 Pro bản mới
      được 3, Plus bản cũ (395d68706) được 1. Khi không tra được tên, một lượt kéo tới 14 giây. Còn: thử qua mạng ổn định.
-228. **X3: quét Thư viện báo "prior index read failed"** (nhật ký thẻ 2026-12-29, ở cuốn 141 rồi 359; tệp `library.idx` giống hệt
-     bản sao lưu nên không hỏng), hai lần liền thì thôi quét. Cũng có hai lần khựng 15-17 giây khi đang quét. Chưa rõ nguyên nhân;
-     nhật ký ở `~/x3-card-backup/logs-20261229-1224`.
 216. **(máy)** **Mỗi lần mở sách lại dàn trang lại** (chủ báo 2026-12-26, Plus, "Toàn bộ phần", font trên thẻ). Hai
      nguyên nhân, tái hiện trên giả lập; sửa cả hai trong đợt 3 (chủ duyệt, 2026-12-27):
      - Font `.cpfont`: tối đa hai cỡ chữ phụ (tiêu đề) chỉ được nạp khi RAM trong còn 96 KB + cỡ đó; cỡ nào nạp được lại
@@ -236,16 +241,7 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
        mở lại và vẽ lại khoảng 5 lần mỗi giây, không dứt. Nay chương đã hỏng chỉ được dàn khi người đọc hoặc giọng đọc
        tới trang còn thiếu.
 
-217. [nhỏ] **Rời Desk khi nó còn đang tải thì Wi-Fi bị tắt dưới màn sau** (thấy lúc làm 66, 2026-12-27; chưa sửa): việc
-     mạng của Desk chạy tiếp sau khi thoát (`DeskActivity::netTaskEntry`) rồi tự tắt Wi-Fi mà màn sau có thể đang dùng.
 
-219. [nhỏ] **Vài lượt smoke test không đạt** (thấy lúc làm đợt 4, 2026-12-28; bản đem so sánh cũng vậy, chưa rõ nguyên nhân):
-     `--status-bar-feature` (X3, X4 Pro), X4 Pro `--home-swipe`, `--context-menu-sync-return library`,
-     `--file-browser-sync-return`, `--filename-font-dir`; X3 `--page-ahead` (chạy xong nhưng không thấy kết quả);
-     X4 Pro `--clipping-selection` lúc đạt lúc không ("Saved highlight was not drawn"; 2026-12-28: 4 trong 12 lần; 2026-12-30: main
-     3 trong 8 lần). Do bài test (đọc code): ngay lúc `verifySavedHighlightSpacing` chạy luôn có một lượt vẽ lại đang chờ; nó thêm đoạn trích giả
-     khi chưa giữ khoá, tác vụ vẽ kịp vẽ trang thật thì đoạn đó bị đánh dấu là sai chỗ. Sửa: với từng kiểu giãn dòng, thêm, vẽ, kiểm và gỡ trong
-     cùng một `RenderLock` (chỉ thêm dưới khoá thì chưa đủ). Các lượt khác: chưa biết lỗi ở test hay ở máy.
 
 220. **(máy)** [vừa] **Thư viện đếm lại mọi sách mỗi lần đổi bộ lọc** (người dùng X4 Pro báo 2026-12-24,
      [issue 8](https://github.com/thebitsworld/xteink-pokemon-game/issues/8), 253 sách). Sửa 2026-12-28 trên
@@ -604,6 +600,8 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      182 rút gọn Carousel). Còn xem: thời gian vẽ Hôm nay trên X3 (đọc bìa 5 lần thay vì 3), máy xoay ngang.
 ## K. Chờ chủ dự án quyết
 
+265. [nhỏ] **Cài đặt "Cỡ chữ thanh trạng thái" gần như không còn tác dụng** (thấy lúc làm 219): chỉ đổi ảnh xem trước và chiều cao đầu trang, chữ trên thanh
+     giữ nguyên cỡ. Bỏ mục này, hay làm cho nó đổi cỡ chữ thật?
 Bảng chọn nằm ở đầu tệp ("Còn lại").
 
 260. [vừa] **Cắm sạc khi máy đã ngủ thì dàn trang sẵn** (phần để ngỏ của 212): cần đường khởi động riêng khi có điện USB. Chưa tìm hiểu kỹ.
@@ -762,8 +760,6 @@ Nguồn: CrossPoint `develop` tới 2026-12-29 (từ lần đọc trước chỉ
 (`development` không có commit mới từ 2026-12-26). Đối chiếu bằng cách đọc code; chưa tái hiện, chưa đo. PR đang mở có thể còn sửa: lấy ý tưởng,
 tự viết và tự test. `#số` = PR CrossPoint, `CI#số` = lỗi ở CrossInk.
 
-258. [nhỏ] **Tên mạng chạm đường kẻ dưới tiêu đề** ở màn điểm phát sóng trên Plus (thấy trong giả lập 2026-12-30, có sẵn từ trước đợt 9):
-     `CompactHeader::contentTop` + `drawSubHeader`; màn Calibre dùng cùng cách vẽ.
 
 Đã có, không cần: giới hạn quy tắc CSS không dựng lại (#4788), ảnh bìa giải nén thu nhỏ (#4979), `<ol start>` (#4626), thụt treo ra ngoài trang (#4873),
 tra từ có dấu nháy (#4529), giờ của đoạn trích theo đồng hồ (#4942), dấu trang theo đúng chương (#4941), hiện trang đầu sớm (#4898), chống phai nắng
@@ -894,6 +890,16 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **Đợt 11** (2026-12-31, chờ chủ duyệt gộp; mỗi mục đã có người khác xem lại; chưa thử trên máy thật):
+  - **217** Rời Desk khi còn đang tải không làm tắt Wi-Fi của màn sau (`fix/desk-leaves-wifi`): việc nền của Desk chỉ vào mạng, vòng lặp chính tắt
+    Wi-Fi khi không còn ai dùng (`lib/Desk/NetHandover.h`). Màn mới có dùng Wi-Fi phải thêm vào `src/sync/WifiScreens.h`.
+  - **219** Các lượt smoke test trượt (`fix/smoke-routes`): phần lớn do bài test; hai lỗi thật: Đồng bộ từ Thư viện không về màn tìm kiếm và về sau máy
+    mở Thư viện thay vì Hôm nay; vuốt mép dưới ở Thư mục / Truyền tệp về Thư viện. `--clipping-selection` 30/30, các lượt khác 8/8.
+  - **228** X3 quét Thư viện báo "prior index read failed" (`fix/library-scan-read`): SdFat bỏ cuộc khi tác vụ quét mất CPU quá 300 ms giữa lúc chờ thẻ,
+    và một lần đọc hỏng làm mọi lần đọc lại hỏng theo (đều dựng lại được trên máy tính; đúng là nguyên nhân trên X3 thì chưa chắc). Vá SdFat 0007,
+    đọc lại tối đa 3 lần, nhật ký nêu lý do. Hai lần khựng 15-17 giây: có lẽ là lỗi của 243, bản trên X3 lúc đó chưa có.
+  - **258** Tên mạng không chạm đường kẻ dưới tiêu đề, Plus và X4 Pro (`fix/hotspot-header`).
+  - Kèm theo: chọn thiết bị Bluetooth đúng lúc nó vừa tự nối lại làm máy tưởng chưa nối (`fix/bluetooth-test-timing`, lộ ra từ một bài test hay trượt).
 - **225** **Danh sách phông trong menu đọc đánh dấu "Đã chọn" lệch một dòng** khi dùng phông trên thẻ (thấy trên Plus 2026-12-29; chọn
   phông vẫn đúng). `currentFontSelectionIndex` tính hai phông có sẵn, danh sách chỉ hiện một. Nhánh
   `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
