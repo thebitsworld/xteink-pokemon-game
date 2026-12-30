@@ -24,7 +24,7 @@ mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đ�
   Kiểm bản gộp ở 21dd588a8: 3.481 test không lỗi, 21 đường giả lập, bốn firmware build được (flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%,
   Plus 91,4%). Chưa thử trên máy thật.
 - **Đợt 11 (217, 219, 228, 258; chủ duyệt tối 2026-12-30), đang làm:** 228 `fix/library-scan-read`, 217 `fix/desk-leaves-wifi` rồi 258
-  `fix/hotspot-header`, 219 `fix/smoke-routes`. Kèm đề xuất 259 (chứng chỉ HTTPS, nhóm K), chờ chủ quyết rồi mới viết code.
+  `fix/hotspot-header`, 219 `fix/smoke-routes`. 259 (chứng chỉ HTTPS): chủ quyết không làm.
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
@@ -638,18 +638,6 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      182 rút gọn Carousel). Còn xem: thời gian vẽ Hôm nay trên X3 (đọc bìa 5 lần thay vì 3), máy xoay ngang.
 ## K. Chờ chủ dự án quyết
 
-- **259. Chứng chỉ HTTPS**: đồng bộ, sách OPDS, gói ngôn ngữ, font, từ điển, giọng đọc và app Lua đều đi qua wolfSSL với `setInsecure()`: có mã hoá
-  nhưng không kiểm máy chủ là ai, nên kẻ đứng giữa (Wi-Fi công cộng) đọc được tài khoản đồng bộ và đổi được tệp tải về; mã SHA-256 nằm trong danh
-  sách tải cùng đường nên không cứu được. Riêng hỏi bản firmware mới đã kiểm (mbedTLS với `esp_crt_bundle_attach`).
-  **Đề xuất (2026-12-30, chờ chủ quyết):**
-  1. Dùng lại bộ chứng chỉ gốc của ESP-IDF, đã nằm sẵn trong cả bốn firmware (`x509_crt_bundle`): hàm kiểm của wolfSSL tìm chứng chỉ gốc trong đó.
-     Không thêm bộ thứ hai; RAM và thời gian bắt tay phải đo trên X3 trước khi bật.
-  2. Máy chủ của firmware (GitHub: font, gói ngôn ngữ, từ điển, giọng đọc): luôn kiểm, sai thì không tải.
-  3. Máy chủ người dùng tự nhập (KOReader, OPDS, thống kê): kiểm; sai thì đồng bộ dừng, máy hỏi một lần có tin máy chủ này không rồi nhớ khoá của
-     riêng nó (máy chủ nhà tự ký vẫn dùng được). Đồng bộ tự động không hỏi, chỉ báo lỗi.
-  4. Máy chưa có giờ đúng (X4 không có đồng hồ): bỏ qua ngày hết hạn, vẫn kiểm chữ ký và tên máy chủ.
-  Rủi ro: máy chủ đang dùng được mà chứng chỉ sai sẽ dừng cho tới khi người dùng bấm tin. Làm hai bước: 1 + 2 trước, 3 sau khi thử trên X3.
-
 (119 và 142 đã duyệt 2026-12-11, xem nhóm N.)
 
 (188 đã làm 2026-12-25: xem "Đã xong".)
@@ -911,6 +899,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-30: **259** kiểm chứng chỉ HTTPS khi đồng bộ và tải tệp (chủ: không làm). Đồng bộ, OPDS, font, gói ngôn ngữ, từ điển, giọng đọc vẫn mã hoá
+  mà không kiểm máy chủ (`setInsecure()`); hỏi bản firmware mới thì có kiểm. Nếu làm lại: bộ chứng chỉ gốc đã nằm sẵn trong firmware (`x509_crt_bundle`).
 - 2026-12-30, thử rồi bỏ theo điều kiện đã đặt: **251** lưới nhiễu xanh 8x8 cho ảnh trong sách: ở 4 mức xám không đẹp hơn, mảng xám truyện tranh xấu
   hơn; chỉ ảnh chụp ở chế độ đen trắng đẹp hơn mà máy không phân biệt được với nét vẽ (bản thử và công cụ so sánh: `feat/image-dither`, d5f925dbf).
   Ý khác chưa thử: khuếch tán sai số cho JPEG như PNG thu nhỏ đang có. **252** vẽ hai mặt xám một lượt trên X3 / X4: ước tính chỉ bớt ~30 ms mỗi
