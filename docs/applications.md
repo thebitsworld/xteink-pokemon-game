@@ -118,7 +118,8 @@ are let go: their mode has no microphone. Playing a recording connects them agai
 
 A recording is named after the date and time it began (a number when the clock was never set).
 Tap one to play it: play / pause, stop, 10 seconds back and forward, a tap on the bar, the volume
-(also on the side keys), **Sound output**, **Rename** and **Delete**.
+(also on the side keys), **Sound output**, **Rename** and **Delete**. When the output is changed
+or the headphones drop out while it plays, it pauses; play goes on from there.
 
 One recording lasts at most 4 hours. When the card is full, the microphone fails or the battery is
 almost empty, what was recorded so far is saved and the screen says why. If the power is lost in the
