@@ -1238,6 +1238,108 @@ TEST_F(LibraryBuilderTest, ReadWriteCloseAndAllocationFailuresRetainPreviousInde
   EXPECT_EQ(fake::files[INDEX]->bytes, old);
 }
 
+// PLAN 228: one read of an intact previous index failing threw the whole scan away.
+TEST_F(LibraryBuilderTest, FailedReadsOfThePreviousIndexAreTriedAgain) {
+  for (unsigned i = 0; i < 12; i++) fake::add("/shelf/book" + numbered("", i) + ".epub", std::string(i + 1, 'x'));
+  initial();
+  const auto old = fake::files[INDEX]->bytes;
+  fake::files["/a.epub"]->time++;
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  const auto reference = fake::files[INDEX]->bytes;
+  ASSERT_NE(reference, old);
+  EXPECT_STREQ(lastBuildError(), "");
+
+  // Every read after the header's, failing once to three times in a row.
+  for (int times = 1; times <= 3; times++) {
+    bool injected = true;
+    int skip = 1;
+    for (; injected; skip++) {
+      fake::files[INDEX]->bytes = old;
+      fake::faultPath = INDEX;
+      fake::faultPathSkip = skip;
+      fake::faultPathReads = times;
+      fake::failureTriggered = false;
+      ASSERT_TRUE(buildLibraryIndex("/", stats, true)) << skip << ' ' << times << ' ' << lastBuildError();
+      injected = fake::failureTriggered;
+      ASSERT_EQ(fake::files[INDEX]->bytes, reference) << skip << ' ' << times;
+      EXPECT_EQ(std::string(lastBuildError()).find("previous index read again: ") == 0, injected) << lastBuildError();
+    }
+    EXPECT_GT(skip, 28);  // two reads a book for the matching alone
+  }
+}
+
+TEST_F(LibraryBuilderTest, WrongBytesOfThePreviousIndexAreReadAgain) {
+  initial();
+  const auto old = fake::files[INDEX]->bytes;
+  fake::files["/a.epub"]->time++;
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  const auto reference = fake::files[INDEX]->bytes;
+
+  fake::files[INDEX]->bytes = old;
+  fake::faultPath = INDEX;
+  fake::faultPathSkip = 1;  // the first record
+  fake::faultPathReads = 1;
+  fake::garblePath = true;
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true)) << lastBuildError();
+  EXPECT_TRUE(fake::failureTriggered);
+  EXPECT_EQ(fake::files[INDEX]->bytes, reference);
+  EXPECT_NE(std::string(lastBuildError()).find("bad bytes"), std::string::npos) << lastBuildError();
+}
+
+TEST_F(LibraryBuilderTest, PreviousIndexThatStaysUnreadableEndsTheScanSoon) {
+  initial();
+  const auto old = fake::files[INDEX]->bytes;
+  constexpr int MANY = 1000;
+  fake::faultPath = INDEX;
+  fake::faultPathSkip = 2;  // the path hash of the first book
+  fake::faultPathReads = MANY;
+  EXPECT_FALSE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(stats.failure, BuildFailure::Error);
+  EXPECT_EQ(MANY - fake::faultPathReads, 4);  // the read, then the header of the file opened anew three times
+  EXPECT_EQ(fake::files[INDEX]->bytes, old);
+  const std::string error = lastBuildError();
+  EXPECT_NE(error.find("record 0, path hash: read error at "), std::string::npos) << error;
+  EXPECT_NE(error.find("of 8, retries 3, card 0000, free 100000"), std::string::npos) << error;
+}
+
+TEST_F(LibraryBuilderTest, RecordTheCardReallyHoldsWrongStillFailsTheScan) {
+  initial();
+  auto& bytes = fake::files[INDEX]->bytes;
+  ClixHeader header{};
+  std::memcpy(&header, bytes.data(), sizeof(header));
+  bytes[recordOffset(header, 1) + offsetof(ClixRecord, metadataStatus)] = 0xEE;
+  const auto corrupted = bytes;
+  EXPECT_FALSE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(fake::files[INDEX]->bytes, corrupted);
+  EXPECT_NE(std::string(lastBuildError()).find("record 1, record: bad bytes"), std::string::npos) << lastBuildError();
+}
+
+TEST_F(LibraryBuilderTest, IndexReplacedDuringARetryIsNotReadOn) {
+  initial();
+  fake::faultPath = INDEX;
+  fake::faultPathSkip = 1;
+  fake::faultPathReads = 1;
+  fake::onService = [] { fake::files[INDEX]->bytes[offsetof(ClixHeader, nextFirstSeen)] ^= 1; fake::onService = nullptr; };
+  EXPECT_FALSE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(stats.failure, BuildFailure::Error);
+}
+
+TEST_F(LibraryBuilderTest, CancelEndsTheRetriesAtOnce) {
+  initial();
+  const auto old = fake::files[INDEX]->bytes;
+  fake::faultPath = INDEX;
+  fake::faultPathSkip = 1;
+  fake::faultPathReads = 1000;
+  BuildCallbacks callbacks;
+  callbacks.cancelRequested = [](void*) { return true; };
+  fake::delays = 0;
+  EXPECT_FALSE(buildLibraryIndex("/", stats, true, &callbacks));
+  EXPECT_EQ(stats.failure, BuildFailure::Cancelled);
+  EXPECT_EQ(fake::faultPathReads, 999);
+  EXPECT_EQ(fake::delays, 0u);
+  EXPECT_EQ(fake::files[INDEX]->bytes, old);
+}
+
 TEST_F(LibraryBuilderTest, TruncatedPersistedPathHashAbortsAndRetainsTheLiveIndex) {
   initial();
   auto& bytes = fake::files[INDEX]->bytes;

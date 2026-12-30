@@ -418,6 +418,8 @@ bool HalStorage::remount() {
   return SDCard.remount();
 }
 
+uint16_t HalStorage::lastCardError() { HAL_STORAGE_WRAPPED_CALL(lastCardError); }
+
 uint64_t HalStorage::totalBytes() const { return SDCard.sdTotalBytes(); }
 
 uint64_t HalStorage::usedBytes() { HAL_STORAGE_WRAPPED_CALL(sdUsedBytes); }

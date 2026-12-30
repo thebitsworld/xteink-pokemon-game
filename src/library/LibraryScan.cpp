@@ -478,7 +478,10 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
         st.arrivalDegraded ? 1 : 0, static_cast<unsigned long>(waitInputMs.load()),
         static_cast<unsigned long>(waitScreenMs.load()), static_cast<unsigned long>(waitCoversMs.load()), loop);
     const bool failed = !buildOk.load() && !buildCancelled.load();
-    if (failed && library::lastBuildError()[0] != '\0') scanLog("error: %s", library::lastBuildError());
+    // A scan that got through can have met an error as well (a card read that worked on a later try).
+    if ((failed || buildOk.load()) && library::lastBuildError()[0] != '\0') {
+      scanLog("%s: %s", failed ? "error" : "note", library::lastBuildError());
+    }
     if (failed) {
       if (++failedScans >= MAX_FAILED_SCANS && !gaveUp) {
         gaveUp = true;

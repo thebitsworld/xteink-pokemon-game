@@ -15,11 +15,18 @@ LibraryIndexFile::~LibraryIndexFile() { close(); }
 
 bool LibraryIndexFile::open(const char* path) { return openImpl(path, false); }
 
-bool LibraryIndexFile::openForReconciliation(const char* path) { return openImpl(path, true); }
+bool LibraryIndexFile::openForReconciliation(const char* path, const RetryWait wait) {
+  if (!openImpl(path, true)) return false;
+  retryWait = wait;
+  retryPath = path;
+  return true;
+}
 
 bool LibraryIndexFile::openImpl(const char* path, const bool acceptStaleFold) {
   close();
   readFailed = false;
+  retryWait = nullptr;
+  fault = {};
   if (!Storage.openFileForRead("LIBIDX", path, file)) {
     readFailed = true;
     return false;
@@ -97,9 +104,31 @@ bool LibraryIndexFile::readAt(const uint32_t offset, void* dst, const size_t len
   // Every offset handed to this function comes from the header, and the header
   // was validated against the real file size, so a short read means the card
   // changed under us rather than a bad computation.
-  if (!file.seekSet(offset) || file.read(dst, len) != static_cast<int>(len)) {
-    readFailed = true;
-    return false;
+  for (unsigned attempt = 1;; ++attempt) {
+    const int got = file.isOpen() && file.seekSet(offset) ? file.read(dst, len) : NO_SEEK;
+    if (got == static_cast<int>(len)) return true;
+    if (attempt == 1) {  // the cause, not what the retries met
+      fault.offset = offset;
+      fault.want = static_cast<uint16_t>(len);
+      fault.got = static_cast<int16_t>(got);
+    }
+    if (!retryRead(attempt)) break;
+  }
+  readFailed = true;
+  return false;
+}
+
+// Opens the file anew for another try; its old handle and the cached sector are not trusted. Left closed (the next try
+// then fails too) when it does not open or is no longer the same index.
+bool LibraryIndexFile::retryRead(const unsigned attempt) {
+  if (!retryWait || attempt > READ_RETRIES || fault.retries >= MAX_RETRIES || !retryWait(attempt)) return false;
+  ++fault.retries;
+  if (file.isOpen()) file.close();
+  if (!Storage.openFileForRead("LIBIDX", retryPath, file)) return true;
+  ClixHeader now{};
+  if (file.read(&now, sizeof(now)) != static_cast<int>(sizeof(now)) || memcmp(&now, &head, sizeof(now)) != 0 ||
+      file.fileSize64() != head.selfSize) {
+    file.close();
   }
   return true;
 }
@@ -220,7 +249,13 @@ bool LibraryIndexFile::readRecord(const uint16_t ordinal, ClixRecord& out) {
     out = displayRowCache->record;
     return true;
   }
-  if (!readAt(recordOffset(head, ordinal), &out, sizeof(out))) return false;
+  for (unsigned attempt = 1;; ++attempt) {
+    if (!readAt(recordOffset(head, ordinal), &out, sizeof(out))) return false;
+    if (out.metadataStatus <= CLIX_METADATA_FAILED && out.nameOff <= head.nameLen) break;
+    fault.offset = recordOffset(head, ordinal);
+    fault.want = fault.got = sizeof(out);
+    if (!retryRead(attempt)) break;  // the card really holds this: handled below
+  }
 
   // Clamp here, at the single point every record enters the program. These
   // lengths come off an SD card that the user can write to and that can rot: a

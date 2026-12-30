@@ -55,10 +55,25 @@ class LibraryIndexFile {
   bool open(const char* path);
   // Accept an otherwise valid stale fold so a rebuild can preserve arrival
   // history without exposing stale sort/search keys to the browser.
-  bool openForReconciliation(const char* path);
+  // xteink-pokemon: with `retryWait`, a card read that fails (or a record that cannot be one: SPI reads carry no
+  // checksum) is tried again on the file opened anew, READ_RETRIES times. It is called before each try with its
+  // number, waits, and returns false to give up. `path` must then outlive the open file.
+  using RetryWait = bool (*)(unsigned attempt);
+  static constexpr unsigned READ_RETRIES = 3;
+  static constexpr uint16_t MAX_RETRIES = 300;  // of one open file: a card this bad is not worth the wait
+  bool openForReconciliation(const char* path, RetryWait retryWait = nullptr);
   void close();
   bool isOpen() const { return opened; }
   bool ioFailed() const { return readFailed; }
+  // xteink-pokemon: the last read that went wrong (kept after close()), and the retries since open.
+  struct ReadFault {
+    uint32_t offset = 0;
+    uint16_t want = 0;  // 0: none went wrong
+    int16_t got = 0;    // NO_SEEK, the read's own answer, or `want` for bytes that cannot be a record
+    uint16_t retries = 0;
+  };
+  static constexpr int16_t NO_SEEK = -2;
+  const ReadFault& readFault() const { return fault; }
 
   ClixValidity validity() const { return lastValidity; }
   const ClixHeader& header() const { return head; }
@@ -115,6 +130,7 @@ class LibraryIndexFile {
  private:
   bool openImpl(const char* path, bool acceptStaleFold);
   bool readAt(uint32_t offset, void* dst, size_t len);
+  bool retryRead(unsigned attempt);
   bool readBlobField(const ClixRecord& record, uint8_t field, std::string& out);
 
   // Optional browser scratch: one record and at most one serialized row, never
@@ -140,6 +156,9 @@ class LibraryIndexFile {
   ClixHeader head{};
   bool opened = false;
   bool readFailed = false;
+  RetryWait retryWait = nullptr;
+  const char* retryPath = nullptr;
+  ReadFault fault;
   ClixValidity lastValidity = ClixValidity::BadMagic;
 };
 

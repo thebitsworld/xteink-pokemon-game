@@ -127,6 +127,8 @@ class SDCardManager {
   // xteink-pokemon: start the card again after it stopped answering (flushes kept failing). Drops the mounted
   // volume and its cache; call only once file users have stopped. False = no card answers.
   bool remount();
+  // xteink-pokemon: SdFat's last card error since begin() (code << 8 | data byte), for logs; 0 on SDMMC boards.
+  uint16_t lastCardError();
 #if FREEINK_SD_SDMMC
   // Stop the card for deep sleep: unmount the volume, stop the SDMMC host, and
   // float the bus pads so their pull-ups stop back-feeding the card's VDD net
