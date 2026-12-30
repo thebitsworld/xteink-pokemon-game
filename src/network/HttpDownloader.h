@@ -98,6 +98,11 @@ class HttpDownloader {
     // (or deletes) an existing file and never leaves a truncated one behind
     // under the real name.
     bool stageAsPart = false;
+    // An interrupted or cancelled download goes on at the next call with this option, also after a restart, when the
+    // server still has the same version (HttpPartial.h). With stageAsPart the partial file gets a name of its own, so
+    // a validator must not depend on the file name. Without a version from the server the file starts again, unless
+    // resumePartial says that the caller checks the content.
+    bool keepPartial = false;
     // Opt-in asset contract: success also requires deleting the transaction backup.
     bool requireBackupCleanup = false;
     // Checks the finished file before it is accepted (and, with stageAsPart,

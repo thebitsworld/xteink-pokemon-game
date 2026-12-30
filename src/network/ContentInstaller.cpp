@@ -10,6 +10,7 @@
 #include <algorithm>
 
 #include "HttpDownloader.h"
+#include "HttpPartial.h"
 #include "LanguageBundle.h"
 #include "util/DictionaryRegistry.h"
 
@@ -98,6 +99,7 @@ Result downloadFile(const Pack& pack, const File& file, const uint64_t before, c
   HttpDownloader::DownloadOptions options;
   options.preservePartial = true;
   options.resumePartial = true;
+  options.keepPartial = true;  // a cancelled one too
   options.expectedBytes = file.bytes;
   options.maxBytes = file.bytes;
   options.maxAttempts = 5;
@@ -116,12 +118,9 @@ Result downloadFile(const Pack& pack, const File& file, const uint64_t before, c
     // A partial file as long as the whole one has nothing left to ask the server for.
     if (hasSize(path, file.bytes)) {
       if (isGood(path, file)) return Result::Ok;
-      Storage.remove(path.c_str());
+      HttpPartial::discard(path);
     }
     check.failed = false;
-    const size_t had = sizeOf(path);
-    HttpRequestDiagnostics diagnostics;
-    options.diagnostics = &diagnostics;
     const auto result = HttpDownloader::downloadToFile(
         url, path,
         [&](const size_t downloaded, size_t) {
@@ -139,8 +138,6 @@ Result downloadFile(const Pack& pack, const File& file, const uint64_t before, c
         return Result::Card;
       default:
         LOG_ERR(TAG, "%s: attempt %d failed (%d)", file.asset.c_str(), attempt, static_cast<int>(result));
-        // The server answered but would not go on from here: the next attempt starts the file again.
-        if (had > 0 && diagnostics.status != 0 && sizeOf(path) == had) Storage.remove(path.c_str());
         break;
     }
   }
@@ -156,6 +153,8 @@ Result activateDictionary(const Pack& pack) {
   const std::string staged = stagingFolder(pack);
   const std::string target = finalFolder(Kind::Dictionary, pack);
   const std::string parked = parkedFolder(pack);
+  // A download stopped after its last byte leaves its note.
+  for (const auto& file : pack.files) HttpPartial::removeIfPresent(HttpPartial::notePath(staged + "/" + file.name));
   if (!Storage.ensureDirectoryExists(dictionaryRoot().c_str()) || !writeMarker(staged, pack)) return Result::Card;
   const bool replacing = Storage.exists(target.c_str());
   if (replacing) {
@@ -280,6 +279,7 @@ Result install(const Kind kind, const Pack& pack, const Callbacks& callbacks) {
       !Storage.ensureDirectoryExists(staging.c_str())) {
     return Result::Card;
   }
+  HttpPartial::removeOtherFolders(STAGING, pack.id, "old-");  // what an interrupted download of another one left
   // A voice's word list may already be there from another voice.
   std::vector<const File*> wanted;
   uint64_t needed = 0;
@@ -292,9 +292,21 @@ Result install(const Kind kind, const Pack& pack, const Callbacks& callbacks) {
       continue;
     }
     wanted.push_back(&file);
-    needed += file.bytes;
+    // What an earlier download left of it is on the card already; more than the whole file cannot be a part of it.
+    const std::string staged = staging + "/" + file.name;
+    size_t had = sizeOf(staged);
+    if (had > file.bytes) {
+      HttpPartial::discard(staged);
+      had = 0;
+    }
+    needed += file.bytes - had;
   }
-  if (needed > 0 && !enoughSpace(needed)) {
+  bool enough = needed == 0 || enoughSpace(needed);
+  if (!enough) {
+    HttpPartial::clean("", 0);  // unfinished books and the like, which nobody sees
+    enough = enoughSpace(needed);
+  }
+  if (!enough) {
     LOG_ERR(TAG, "%s: no room for %llu bytes", pack.id.c_str(), static_cast<unsigned long long>(needed));
     return Result::NoSpace;
   }
@@ -302,7 +314,6 @@ Result install(const Kind kind, const Pack& pack, const Callbacks& callbacks) {
     const Result result = downloadFile(pack, *file, done, callbacks);
     if (result != Result::Ok) {
       LOG_ERR(TAG, "%s: %s not installed (%d)", pack.id.c_str(), file->name.c_str(), static_cast<int>(result));
-      if (result == Result::Cancelled) Storage.removeDir(staging.c_str());
       return result;
     }
     done += file->bytes;

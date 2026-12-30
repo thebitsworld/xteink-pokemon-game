@@ -6,6 +6,7 @@
 #include "HttpDownloadFilename.h"
 #include "HttpDownloadResume.h"
 #include "HttpDownloader.h"
+#include "HttpPartial.h"
 #include "TestPlatform.h"
 #include "util/OpdsFeedError.h"
 
@@ -25,6 +26,7 @@ class HttpDownloaderTest : public testing::TestWithParam<HttpDownloader::Transpo
     failFilesystemSync = false;
     filesystemSyncCalls = 0;
     cardCapacity = cardUsedBytes = 0;
+    cardCountsFiles = false;
     fileWriteOpens = capacityChecks = 0;
     fileSyncCallsByPath.clear();
     failRemovePaths.clear();
@@ -384,6 +386,428 @@ TEST(HttpDownloadFilenameTest, LengthLimitsDoNotSilentlyTruncateIdentity) {
   EXPECT_FALSE(HttpDownloadFilename::parse("attachment; filename=a" + maximum, name));
   EXPECT_FALSE(HttpDownloadFilename::parse(std::string(1025, 'a'), name));
 }
+
+// PLAN 257: a download that goes on at the next call, as after leaving the screen or a restart.
+class KeptDownloadTest : public HttpDownloaderTest {
+ protected:
+  static constexpr size_t SIZE = 20000;
+  const std::string part = HttpPartial::partPath("/Books/a.epub");
+  const std::string note = HttpPartial::notePath(part);
+  std::string resolvedName;
+  uint8_t attempts = 2;
+
+  static std::string content(char first = 'a') {
+    std::string text(SIZE, ' ');
+    for (size_t i = 0; i < SIZE; ++i) text[i] = static_cast<char>(first + i % 23);
+    return text;
+  }
+  static Reply cut(size_t bytes, const std::string& etag = "\"v1\"") {
+    Reply reply{200, content().substr(0, bytes), SIZE, "", false};
+    reply.etag = etag;
+    return reply;
+  }
+  static Reply rest(size_t from, const std::string& etag = "\"v1\"", char first = 'a') {
+    Reply reply{206, content(first).substr(from), SIZE - from,
+                "bytes " + std::to_string(from) + "-" + std::to_string(SIZE - 1) + "/" + std::to_string(SIZE), true};
+    reply.etag = etag;
+    return reply;
+  }
+  void answers(std::vector<Reply> next) {
+    replies = std::move(next);
+    nextReply = 0;
+    requests.clear();
+  }
+  HttpDownloader::DownloadError get(const std::string& url = "https://example.com/a?token=SECRET",
+                                    HttpDownloader::CancelCallback cancel = nullptr, bool serverName = false,
+                                    bool resumeUnknown = false) {
+    HttpDownloader::DownloadOptions options;
+    options.transport = GetParam();
+    options.stageAsPart = options.keepPartial = true;
+    options.useServerFilename = serverName;
+    options.resolvedPath = &resolvedName;
+    options.resumePartial = resumeUnknown;
+    options.maxAttempts = attempts;
+    options.shouldCancel = std::move(cancel);
+    return HttpDownloader::downloadToFile(url, "/Books/a.epub", nullptr, nullptr, "user", "pass", options);
+  }
+  // The first call loses the connection after `bytes`, and cannot connect again.
+  void interrupt(size_t bytes = 10000, bool serverName = false) {
+    Reply first = cut(bytes);
+    if (serverName) first.disposition = "attachment; filename=\"Server.epub\"";
+    answers({first, {-1, "", 0}});
+    ASSERT_NE(get("https://example.com/a?token=SECRET", nullptr, serverName), HttpDownloader::OK);
+    ASSERT_EQ(files[part].size(), bytes);
+    ASSERT_TRUE(files.count(note));
+  }
+};
+
+TEST_P(KeptDownloadTest, GoesOnAtTheNextCall) {
+  interrupt();
+  EXPECT_EQ(files[note].find("SECRET"), std::string::npos);
+  EXPECT_EQ(files[note].find("example"), std::string::npos);
+  // What the end of the file holds after a power cut is not trusted.
+  files[part].replace(9000, 1000, 1000, '\0');
+  answers({rest(10000 - HttpPartial::REWIND_BYTES)});
+  ASSERT_EQ(get(), HttpDownloader::OK);
+  EXPECT_EQ(requests[0]["Range"], "bytes=5904-");
+  EXPECT_EQ(requests[0]["If-Range"], "\"v1\"");
+  EXPECT_EQ(files["/Books/a.epub"], content());
+  EXPECT_FALSE(files.count(part));
+  EXPECT_FALSE(files.count(note));
+}
+
+TEST_P(KeptDownloadTest, GoesOnAfterACancelAndAgainAfterASecondCut) {
+  answers({cut(10000), {-1, "", 0}});
+  EXPECT_EQ(get("https://example.com/a?token=SECRET", [&] { return files[part].size() >= 10000; }),
+            HttpDownloader::ABORTED);
+  ASSERT_EQ(files[part].size(), 10000u);
+  Reply second = rest(5904);
+  second.body.resize(8096);
+  second.complete = false;
+  answers({second, {-1, "", 0}});
+  EXPECT_NE(get(), HttpDownloader::OK);
+  ASSERT_EQ(files[part].size(), 14000u);
+  answers({rest(9904)});
+  EXPECT_EQ(get(), HttpDownloader::OK);
+  EXPECT_EQ(files["/Books/a.epub"], content());
+}
+
+TEST_P(KeptDownloadTest, NeverJoinsTwoVersions) {
+  const std::string other = content('A');
+  Reply whole{200, other, SIZE};
+  whole.etag = "\"v2\"";
+  Reply gone{416, "", 0};
+  Reply shorter = rest(5904, "\"v1\"", 'A');
+  shorter.range = "bytes 5904-18999/19000";
+  // As If-Range asks; a server that ignores If-Range; one that names no version; a range outside the file; another size.
+  for (const auto& answer : {whole, rest(5904, "\"v2\"", 'A'), rest(5904, "", 'A'), gone, shorter}) {
+    files.clear();
+    interrupt();
+    answers({answer, whole});
+    ASSERT_EQ(get(), HttpDownloader::OK);
+    EXPECT_EQ(files["/Books/a.epub"], other);
+    EXPECT_EQ(requests.back().count("Range"), 0u);
+    EXPECT_FALSE(files.count(note));
+  }
+}
+
+TEST_P(KeptDownloadTest, AnotherAddressOrATornNoteStartsAgain) {
+  interrupt();
+  answers({{200, content(), SIZE}});
+  ASSERT_EQ(get("https://example.com/b"), HttpDownloader::OK);
+  EXPECT_EQ(requests[0].count("Range"), 0u);
+  EXPECT_EQ(files["/Books/a.epub"], content());
+  const std::string whole = [&] {
+    files.clear();
+    interrupt();
+    return files[note];
+  }();
+  for (size_t length = 0; length < whole.size(); ++length) {
+    files.clear();
+    files[part] = "xxxxxxxxxx" + std::string(9000, 'x');
+    files[note] = whole.substr(0, length);
+    answers({{200, content(), SIZE}});
+    ASSERT_EQ(get(), HttpDownloader::OK);
+    ASSERT_EQ(requests[0].count("Range"), 0u);
+    ASSERT_EQ(files["/Books/a.epub"], content());
+  }
+  files.clear();
+  files[part] = std::string(9000, 'x');  // bytes without a note
+  answers({{200, content(), SIZE}});
+  ASSERT_EQ(get(), HttpDownloader::OK);
+  EXPECT_EQ(files["/Books/a.epub"], content());
+}
+
+TEST_P(KeptDownloadTest, WithoutAVersionNothingIsKept) {
+  answers({cut(10000, ""), {-1, "", 0}});
+  EXPECT_NE(get(), HttpDownloader::OK);
+  EXPECT_FALSE(files.count(part));
+  EXPECT_FALSE(files.count(note));
+}
+
+TEST_P(KeptDownloadTest, ATemporaryServerErrorKeepsThePartACardErrorDoesNot) {
+  interrupt();
+  answers({{503, "busy", 4}});
+  EXPECT_NE(get(), HttpDownloader::OK);
+  EXPECT_EQ(files[part].size(), 10000u);
+  failWrite = true;
+  answers({rest(5904)});
+  EXPECT_EQ(get(), HttpDownloader::FILE_ERROR);
+  EXPECT_FALSE(files.count(part));
+  EXPECT_FALSE(files.count(note));
+}
+
+TEST_P(KeptDownloadTest, AServerThatRefusesRangesGivesTheWholeFile) {
+  const Reply whole{200, content(), SIZE};
+  for (const bool noted : {true, false}) {
+    for (const int status : {400, 404, 412, 500, 501}) {
+      files.clear();
+      attempts = 2;
+      interrupt();
+      if (!noted) files.erase(note);
+      attempts = 20;
+      std::vector<Reply> next(status < 500 ? 1 : 2, Reply{status, "no", 2});
+      const size_t refusals = next.size();
+      next.push_back(whole);
+      answers(next);
+      ASSERT_EQ(get("https://example.com/a?token=SECRET", nullptr, false, !noted), HttpDownloader::OK) << status;
+      ASSERT_EQ(requests.size(), refusals + 1);
+      EXPECT_EQ(requests[refusals - 1].count("Range"), 1u);
+      EXPECT_EQ(requests[refusals].count("Range"), 0u);
+      EXPECT_EQ(files["/Books/a.epub"], content());
+      EXPECT_FALSE(files.count(part));
+      EXPECT_FALSE(files.count(note));
+    }
+  }
+}
+
+TEST_P(KeptDownloadTest, ARefusedRangeDoesNotLoosenTheVersionCheck) {
+  interrupt();
+  attempts = 20;
+  // The whole file comes without a version and is cut: the next request must not go on in it.
+  answers({{500, "no", 2}, {500, "no", 2}, cut(12000, ""), {200, content('A'), SIZE}});
+  ASSERT_EQ(get(), HttpDownloader::OK);
+  EXPECT_EQ(requests[3].count("Range"), 0u);
+  EXPECT_EQ(files["/Books/a.epub"], content('A'));
+}
+
+TEST_P(KeptDownloadTest, AnErrorAfterTheServerWentOnIsNotARefusal) {
+  attempts = 20;
+  for (const int status : {404, 500}) {
+    files.clear();
+    interrupt();
+    Reply more = rest(5904);
+    more.body.resize(8096);
+    more.complete = false;
+    answers({more, {status, "no", 2}, {200, content(), SIZE}});
+    EXPECT_NE(get(), HttpDownloader::OK);
+    EXPECT_EQ(requests.size(), 2u);
+    EXPECT_EQ(files[part], content().substr(0, 14000));
+    answers({rest(9904)});
+    EXPECT_EQ(get(), HttpDownloader::OK);
+    EXPECT_EQ(files["/Books/a.epub"], content());
+  }
+}
+
+TEST_P(KeptDownloadTest, ThePartOutlivesAServerThatIsDown) {
+  attempts = 20;
+  for (const int status : {503, 404}) {
+    files.clear();
+    interrupt();
+    const std::string kept = files[part];
+    answers(std::vector<Reply>(20, Reply{status, "no", 2}));
+    EXPECT_NE(get(), HttpDownloader::OK);
+    EXPECT_LE(requests.size(), 3u);
+    EXPECT_EQ(files[part], kept);
+    answers({{503, "busy", 4}, rest(5904)});
+    ASSERT_EQ(get(), HttpDownloader::OK);
+    EXPECT_EQ(requests[1]["Range"], "bytes=5904-");
+    EXPECT_EQ(files["/Books/a.epub"], content());
+  }
+  for (const int status : {401, 403, 408, 429}) {
+    files.clear();
+    interrupt();
+    answers({{status, "no", 2}, {200, content(), SIZE}});
+    EXPECT_NE(get(), HttpDownloader::OK);
+    EXPECT_EQ(requests.size(), 1u);
+    EXPECT_EQ(files[part].size(), 10000u);
+  }
+}
+
+TEST_P(KeptDownloadTest, ARefusedRangeAsksForTheServersNameAgain) {
+  interrupt(10000, true);
+  attempts = 20;
+  Reply whole{200, content(), SIZE};
+  whole.disposition = "attachment; filename=\"New.epub\"";
+  answers({{400, "no", 2}, whole});
+  ASSERT_EQ(get("https://example.com/a?token=SECRET", nullptr, true), HttpDownloader::OK);
+  EXPECT_EQ(resolvedName, "/Books/New.epub");
+  EXPECT_EQ(files["/Books/New.epub"], content());
+}
+
+TEST_P(KeptDownloadTest, ACardErrorGivesUpTheOtherPartsToo) {
+  interrupt();
+  failWrite = true;
+  HttpDownloader::DownloadOptions options;  // as fonts and firmware, which have folders of their own
+  options.transport = GetParam();
+  options.keepPartial = true;
+  answers({{200, content(), SIZE}});
+  EXPECT_EQ(HttpDownloader::downloadToFile("https://example.com/f", "/font", nullptr, nullptr, "", "", options),
+            HttpDownloader::FILE_ERROR);
+  EXPECT_TRUE(HttpPartial::list(HttpPartial::FOLDER).empty());
+}
+
+TEST_P(KeptDownloadTest, KeepsTheServersFileName) {
+  interrupt(10000, true);
+  answers({rest(5904)});
+  ASSERT_EQ(get("https://example.com/a?token=SECRET", nullptr, true), HttpDownloader::OK);
+  EXPECT_EQ(resolvedName, "/Books/Server.epub");
+  EXPECT_EQ(files["/Books/Server.epub"], content());
+
+  // A file of that name appeared meanwhile: ask before anything else, and keep the part.
+  files.clear();
+  interrupt(10000, true);
+  files["/Books/Server.epub"] = "mine";
+  answers({});
+  EXPECT_EQ(get("https://example.com/a?token=SECRET", nullptr, true), HttpDownloader::FILE_EXISTS);
+  EXPECT_EQ(resolvedName, "/Books/Server.epub");
+  EXPECT_EQ(files["/Books/Server.epub"], "mine");
+  EXPECT_EQ(files[part].size(), 10000u);
+
+  // The server renamed the book: from the start, under the new name.
+  files.erase("/Books/Server.epub");
+  Reply renamed = rest(5904);
+  renamed.disposition = "attachment; filename=\"New.epub\"";
+  Reply whole{200, content(), SIZE};
+  whole.disposition = renamed.disposition;
+  answers({renamed, whole});
+  ASSERT_EQ(get("https://example.com/a?token=SECRET", nullptr, true), HttpDownloader::OK);
+  EXPECT_EQ(resolvedName, "/Books/New.epub");
+  EXPECT_EQ(files["/Books/New.epub"], content());
+  EXPECT_FALSE(files.count("/Books/Server.epub"));
+}
+
+TEST_P(KeptDownloadTest, KeepsTheNewestOtherPartsOnly) {
+  for (int i = 0; i < 5; ++i) {
+    HttpDownloader::DownloadOptions options;
+    options.transport = GetParam();
+    options.stageAsPart = options.keepPartial = true;
+    options.maxAttempts = 1;
+    answers({cut(10000)});
+    HttpDownloader::downloadToFile("https://example.com/" + std::to_string(i), "/Books/" + std::to_string(i), nullptr,
+                                   nullptr, "", "", options);
+  }
+  files[std::string(HttpPartial::FOLDER) + "/0123456789abcdef"] = "no note";
+  answers({cut(10000), {-1, "", 0}});
+  get();
+  EXPECT_EQ(HttpPartial::list(HttpPartial::FOLDER).size(), 6u);
+  EXPECT_TRUE(files.count(part));
+  EXPECT_TRUE(files.count(HttpPartial::partPath("/Books/4")));
+  EXPECT_TRUE(files.count(HttpPartial::partPath("/Books/3")));
+  EXPECT_FALSE(files.count(HttpPartial::partPath("/Books/2")));
+}
+
+TEST_P(KeptDownloadTest, CheckedContentGoesOnWithoutANote) {
+  files[part] = content().substr(0, 10000);
+  answers({rest(10000)});
+  ASSERT_EQ(get("https://example.com/a", nullptr, false, true), HttpDownloader::OK);
+  EXPECT_EQ(requests[0]["Range"], "bytes=10000-");
+  EXPECT_EQ(files["/Books/a.epub"], content());
+}
+
+TEST_P(KeptDownloadTest, AWholeFileWithoutANoteStartsAgain) {
+  files[part] = content();
+  Reply whole{200, content(), SIZE};
+  answers({{416, "", 0}, whole});
+  ASSERT_EQ(get("https://example.com/a", nullptr, false, true), HttpDownloader::OK);
+  EXPECT_EQ(requests[0]["Range"], "bytes=20000-");
+  EXPECT_EQ(files["/Books/a.epub"], content());
+}
+
+TEST_P(KeptDownloadTest, ADateNamesAVersionOnlyWhenItIsOlderThanTheAnswer) {
+  const std::string changed = "Wed, 30 Dec 2026 10:00:00 GMT";
+  const auto dated = [&](Reply reply, const std::string& date, const std::string& modified) {
+    reply.etag = "W/\"weak\"";
+    reply.lastModified = modified;
+    reply.date = date;
+    return reply;
+  };
+  for (const std::string date : {"", "Wed, 30 Dec 2026 10:00:00 GMT"}) {
+    answers({dated(cut(10000), date, changed), {-1, "", 0}});
+    EXPECT_NE(get(), HttpDownloader::OK);
+    EXPECT_FALSE(files.count(part));
+    EXPECT_FALSE(files.count(note));
+  }
+  const std::string later = "Wed, 30 Dec 2026 10:00:01 GMT";
+  for (const std::string again : {changed, later, std::string()}) {
+    files.clear();
+    answers({dated(cut(10000), later, changed), {-1, "", 0}});
+    EXPECT_NE(get(), HttpDownloader::OK);
+    ASSERT_TRUE(files.count(note));
+    const bool same = again == changed;
+    answers({dated(rest(5904, "", same ? 'a' : 'A'), later, again), {200, content('A'), SIZE}});
+    ASSERT_EQ(get(), HttpDownloader::OK);
+    EXPECT_EQ(requests[0]["If-Range"], changed);
+    EXPECT_EQ(requests.size(), same ? 1u : 2u);
+    EXPECT_EQ(files["/Books/a.epub"], content(same ? 'a' : 'A'));
+  }
+}
+
+TEST_P(KeptDownloadTest, TooLittleToKeepForgetsTheServersFileNameToo) {
+  interrupt(HttpPartial::REWIND_BYTES, true);
+  files["/Books/Server.epub"] = "mine";  // no longer the name: nothing to ask
+  Reply whole{200, content(), SIZE};
+  whole.disposition = "attachment; filename=\"New.epub\"";
+  answers({whole});
+  ASSERT_EQ(get("https://example.com/a?token=SECRET", nullptr, true), HttpDownloader::OK);
+  EXPECT_EQ(requests[0].count("Range"), 0u);
+  EXPECT_EQ(files["/Books/New.epub"], content());
+  EXPECT_EQ(files["/Books/Server.epub"], "mine");
+}
+
+TEST_P(KeptDownloadTest, TheFinishedFileStaysUntilTheNewOneIsWhole) {
+  files["/Books/a.epub"] = "old";
+  interrupt();
+  EXPECT_EQ(files["/Books/a.epub"], "old");
+  answers({rest(5904)});
+  EXPECT_EQ(get("https://example.com/a?token=SECRET", [] { return true; }), HttpDownloader::ABORTED);
+  EXPECT_EQ(files["/Books/a.epub"], "old");
+  EXPECT_EQ(files[part].size(), 10000u);
+  answers({rest(5904)});
+  ASSERT_EQ(get(), HttpDownloader::OK);
+  EXPECT_EQ(files["/Books/a.epub"], content());
+}
+
+TEST_P(KeptDownloadTest, OlderBytesNeverGetANewNote) {
+  HttpPartial::Note fresh;
+  fresh.total = SIZE;
+  fresh.validator = "\"v2\"";
+  files[part] = "older";
+  EXPECT_FALSE(HttpPartial::write(part, fresh));
+  EXPECT_FALSE(files.count(note));
+  files.erase(part);
+  EXPECT_TRUE(HttpPartial::write(part, fresh));
+}
+
+#ifndef SIMULATOR
+TEST_P(KeptDownloadTest, OtherPartsGiveWayOnAFullCard) {
+  interrupt();
+  cardCapacity = SIZE;
+  cardUsedBytes = 1;
+  HttpDownloader::DownloadOptions options;
+  options.transport = GetParam();
+  options.stageAsPart = options.keepPartial = options.checkFreeSpace = true;
+  answers({{200, content(), SIZE}});
+  EXPECT_EQ(HttpDownloader::downloadToFile("https://example.com/b", "/Books/b.epub", nullptr, nullptr, "", "", options),
+            HttpDownloader::INSUFFICIENT_SPACE);
+  EXPECT_FALSE(files.count(part));
+  EXPECT_FALSE(files.count(note));
+}
+
+TEST_P(KeptDownloadTest, ARefusedPartGivesItsRoomToTheWholeFile) {
+  interrupt();
+  cardCapacity = SIZE + 5000;
+  cardCountsFiles = true;
+  HttpDownloader::DownloadOptions options;
+  options.transport = GetParam();
+  options.stageAsPart = options.keepPartial = options.checkFreeSpace = true;
+  answers({{400, "no", 2}, {200, content(), SIZE}});
+  EXPECT_EQ(HttpDownloader::downloadToFile("https://example.com/a?token=SECRET", "/Books/a.epub", nullptr, nullptr, "",
+                                           "", options),
+            HttpDownloader::OK);
+  EXPECT_EQ(files["/Books/a.epub"], content());
+}
+#endif
+
+TEST_P(KeptDownloadTest, OnlyTheLatestFolderIsKept) {
+  files["/s/a/1"] = files["/s/b/1"] = files["/s/old-c/1"] = files["/s/note.txt"] = "x";
+  HttpPartial::removeOtherFolders("/s", "b", "old-");
+  EXPECT_FALSE(files.count("/s/a/1"));
+  EXPECT_TRUE(files.count("/s/b/1") && files.count("/s/old-c/1") && files.count("/s/note.txt"));
+}
+
+INSTANTIATE_TEST_SUITE_P(Transports, KeptDownloadTest,
+                         testing::Values(HttpDownloader::Transport::ESP_HTTP, HttpDownloader::Transport::WOLFSSL));
 
 INSTANTIATE_TEST_SUITE_P(Transports, HttpDownloaderTest,
                          testing::Values(HttpDownloader::Transport::ESP_HTTP, HttpDownloader::Transport::WOLFSSL));

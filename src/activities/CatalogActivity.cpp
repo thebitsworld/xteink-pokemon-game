@@ -216,6 +216,7 @@ HttpDownloader::DownloadError CatalogActivity::downloadFile(const std::string& u
   HttpDownloader::DownloadOptions options;
   options.transport = transport;
   options.stageAsPart = true;
+  options.keepPartial = true;
   options.checkFreeSpace = true;
   options.headers = &headers;
   options.shouldCancel = [this] {
