@@ -24,6 +24,7 @@
 
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.
+- **File Transfer and Hotspot on touch readers**: the network name no longer touches the line under the title.
 - **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
   the card.
 - **A flat battery or a pulled card while saving** no longer leaves files that share space with others.
