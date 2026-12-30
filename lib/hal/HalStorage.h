@@ -43,6 +43,8 @@ class HalStorage {
   // xteink-pokemon: mount the card again after flushes kept failing. Drops the volume's cache; false = no card
   // answers (ready() is then false).
   bool remount();
+  // SdFat's last card error since the mount: code << 8 | data byte. 0: none, or a board with the card on SDMMC.
+  uint16_t lastCardError();
   uint64_t totalBytes() const;
   uint64_t usedBytes();
   std::vector<String> listFiles(const char* path = "/", int maxFiles = 200);

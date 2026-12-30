@@ -1,0 +1,57 @@
+Subject: [PATCH 7/7] SdSpiCard.cpp: a wait survives a busy core, a failed read is ended
+
+The waits for the card measure wall time and gave up without another look. A
+task that lost the core for the whole wait (the Library scan runs at the idle
+priority on the ESP32-C3) came back, saw the time was up and reported a read
+error although the card had answered long before. Both waits now look at up to
+100 more bytes before they give up; a card that does not answer still fails.
+
+A read that failed waiting for its data left the card object in READ_STATE.
+The next read of the same sector then skipped the read command and waited with
+the card unselected, so an immediate retry always failed as well.
+
+---
+--- a/src/SdCard/SdSpiCard/SdSpiCard.cpp
++++ b/src/SdCard/SdSpiCard/SdSpiCard.cpp
+@@ -364,9 +364,12 @@
+ #endif  // USE_SD_CRC
+ 
+   // wait for start sector token
++  // The clock also runs while another task has the core: look on after the
++  // time is up, the card may have answered meanwhile.
++  uint8_t looks = 100;
+   Timeout timeout(SD_READ_TIMEOUT);
+   while ((m_status = spiReceive()) == 0XFF) {
+-    if (timeout.timedOut()) {
++    if (timeout.timedOut() && looks-- == 0) {
+       sdError(SD_CARD_ERROR_READ_TIMEOUT);
+       goto fail;
+     }
+@@ -509,6 +512,15 @@
+   return readStop();
+ #endif
+ fail:
++  if (m_state == READ_STATE) {
++    // End the read here. Left open, the next read of this same sector took it
++    // for a running one and waited for data without selecting the card.
++    uint8_t error = m_errorCode;
++    uint8_t status = m_status;
++    readStop();
++    m_errorCode = error;
++    m_status = status;
++  }
+   return false;
+ }
+ //------------------------------------------------------------------------------
+@@ -611,9 +623,10 @@
+ }
+ //------------------------------------------------------------------------------
+ bool SdSpiCard::waitReady(uint16_t ms) {
++  uint8_t looks = 100;  // see readData()
+   Timeout timeout(ms);
+   while (spiReceive() != 0XFF) {
+-    if (timeout.timedOut()) {
++    if (timeout.timedOut() && looks-- == 0) {
+       return false;
+     }
+   }

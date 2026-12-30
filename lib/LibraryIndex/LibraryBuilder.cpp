@@ -219,6 +219,40 @@ void setBuildPhase(const BuildPhase phase) {
   reportProgress();
 }
 
+// xteink-pokemon: before another try of a failed read of the previous index (LibraryIndexFile::RetryWait). Rare, so a
+// cancel is asked for at once.
+bool waitToRetryRead(const unsigned attempt) {
+  buildControl.lastPollMs = millis() - LIBRARY_CANCEL_POLL_MS;
+  pollBuildControl();
+  if (buildCancelled()) return false;
+  delay(50 * attempt);
+  return true;
+}
+
+// What went wrong with that read, for the scan log. `card` is SdFat's last error since the mount (code and data byte).
+const char* readFaultText(const LibraryIndexFile& index, char* out, const size_t size) {
+  const LibraryIndexFile::ReadFault& f = index.readFault();
+  unsigned card = 0;
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  card = Storage.lastCardError();
+#endif
+  const char* what = f.got == LibraryIndexFile::NO_SEEK ? "no seek"
+                     : f.got < 0                        ? "read error"
+                     : f.got < f.want                   ? "short read"
+                                                        : "bad bytes";
+  snprintf(out, size, "%s at %u, got %d of %u, retries %u, card %04x, free %u", what, static_cast<unsigned>(f.offset),
+           static_cast<int>(f.got), static_cast<unsigned>(f.want), static_cast<unsigned>(f.retries), card,
+           static_cast<unsigned>(ESP.getFreeHeap()));
+  return out;
+}
+
+// A build that got past failed reads says so in the scan log too.
+void noteReadRetries(const LibraryIndexFile& index) {
+  if (index.readFault().retries == 0) return;
+  char text[112];
+  LOG_LIBIDX_ERR("previous index read again: %s", readFaultText(index, text, sizeof(text)));
+}
+
 // Let FreeRTOS run the idle task during every long phase, including builds
 // without a UI callback and the sort/emit work after the directory walk. The
 // counter keeps the delay out of tight per-byte operations while bounding CPU
@@ -1840,8 +1874,12 @@ bool buildPriorByPath(LibraryIndexFile& previous, PriorTable& table) {
     if (buildCancelled()) return false;
     ClixRecord r{};
     uint64_t pathHash = 0;
-    if (!previous.readRecord(i, r) || !previous.readPathHash(r, pathHash)) {
-      LOG_LIBIDX_ERR("prior index read failed at record %u", static_cast<unsigned>(i));
+    const bool recordRead = previous.readRecord(i, r);
+    if (!recordRead || !previous.readPathHash(r, pathHash)) {
+      if (buildCancelled()) return false;
+      char text[112];
+      LOG_LIBIDX_ERR("prior index read failed at record %u, %s: %s", static_cast<unsigned>(i),
+                     recordRead ? "path hash" : "record", readFaultText(previous, text, sizeof(text)));
       return false;
     }
     SortEntry entry{};
@@ -2279,7 +2317,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   uint16_t nextFirstSeen = 0;
   LibraryIndexFile previous;
   if (Storage.exists(INDEX_PATH)) {
-    if (previous.openForReconciliation(INDEX_PATH)) {
+    if (previous.openForReconciliation(INDEX_PATH, &waitToRetryRead)) {
       nextFirstSeen = previous.header().nextFirstSeen;
       priorCount = previous.bookCount();
     } else if (previous.ioFailed()) {
@@ -2459,6 +2497,10 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
       if (st.failed || !stageFlushed || !stageClosed || !foldersClosed) {
         if (st.stopping && stageFlushed && stageClosed && foldersClosed) stopKept(RESUME_WALK, false);
         if (!keepStage) {
+          if (previous.ioFailed() && !buildCancelled()) {
+            char text[112];
+            LOG_LIBIDX_ERR("previous index read failed: %s", readFaultText(previous, text, sizeof(text)));
+          }
           LOG_LIBIDX_ERR("staging failed (walk failed %d, flush %d, close %d, folders close %d, %u books); keeping the "
                          "previous index",
                          st.failed ? 1 : 0, stageFlushed ? 1 : 0, stageClosed ? 1 : 0, foldersClosed ? 1 : 0,
@@ -2491,6 +2533,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
         (previous.header().flags & (CLIX_FLAG_RANKS_DEGRADED | CLIX_FLAG_DEDUP_DEGRADED | CLIX_FLAG_ARRIVAL_DEGRADED)) ==
             0) {
       previous.close();
+      noteReadRetries(previous);
       stats.walkMs = millis() - startMs;
       LOG_INF("LIBIDX", "unchanged: %u reused, %u parsed, no replacement, %ums",
               static_cast<unsigned>(stats.metadataReused), static_cast<unsigned>(stats.parsed),
@@ -2545,6 +2588,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   LOG_DBG("LIBIDX", "phase author/orders/emit: %ums", static_cast<unsigned>(millis() - emitStartMs));
 
   if (ok) Storage.remove(PARTIAL_MARK_PATH);  // the whole card is in the index now
+  if (ok) noteReadRetries(previous);
   stats.walkMs = millis() - startMs;
   stats.indexReplaced = ok;
   LOG_INF("LIBIDX",
