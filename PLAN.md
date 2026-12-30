@@ -18,8 +18,9 @@ mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đ�
   `fix/card-and-network` (243, 244, 249, 256, 257), `fix/book-content` (245-248, 251, 254), `feat/reader-display` (250, 252, 253, 255). Chủ duyệt
   rồi mới gộp vào main. **Tạm dừng 2026-12-30 09:25 (chủ bảo dừng), chưa nhánh nào vào main, chưa xem lại, chưa test đủ:**
   - Đã commit: 243, 244 (`fix/card-and-network`); 245 và liên kết tới `<a name>` (`fix/book-content`); 250, 253 (`feat/reader-display`).
-  - Dở dang, commit "WIP" cuối mỗi nhánh, chưa build: 249 và 257; 246 và 247; 255.
-  - Chưa bắt đầu: 256; 248, 251, 254; 252.
+  - Dở dang, commit "WIP" cuối mỗi nhánh, chưa build: 249 và 257; 246; 255.
+  - Chưa bắt đầu: 256; 247, 248, 251, 254; 252.
+  - Ba nhánh đã đẩy lên GitHub để dự phòng. Chi tiết bàn giao: đầu [CLAUDE.md](CLAUDE.md).
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
