@@ -8,6 +8,19 @@ chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi ph
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
 **(một phần)** = code đã có một phần, mục ghi phần còn thiếu.
 
+## Còn lại (đối chiếu với code 2026-12-30)
+
+Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục. Mục đổi trạng thái thì sửa ở đây trước.
+
+| Trạng thái | Mục |
+|---|---|
+| Đang làm (đợt 11) | 217, 219, 228, 258 |
+| Chờ chủ chọn, mọi máy | 134 dọn giao diện (nhỏ); 250 tạo và đăng lại font thẻ (nhỏ); 260 cắm sạc lúc ngủ thì dàn trang (vừa); 261 ảnh JPEG mịn hơn (nhỏ); 262 bớt tra bảng chữ (nhỏ, chưa đo); 264 cân dòng khi bật ngắt từ (vừa) |
+| Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 128 ghi âm; 190 nghe nhạc; 263 app Lua đầy màn hình |
+| Chờ người khác báo thêm | 194 nhật ký pin X4 Classic; 196 ảnh thanh máu Vạn Quyển; 204 thử trên X4 Classic; 224 ảnh lỗi gói ngôn ngữ |
+| Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
+| Phát hành | Đợt 9, 10, 11, sau khi thử máy và chủ bảo |
+
 ## Việc đã chọn (chủ quyết 2026-12-25, thêm 2026-12-29)
 
 Chủ chọn làm hết các mục dưới đây (2026-12-29), giao theo team; mỗi team một nhánh, chủ duyệt rồi mới gộp vào main. Chi tiết từng
@@ -199,19 +212,11 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 223. **(máy)** **Mở lại sách lệch một trang** (thấy trên Plus 2026-12-29; có từ v2.0.0): lật tới rồi lật về đúng trang đã lưu,
      thoát: trang kề bên bị lưu. `savePlaceAndPrepareNext` so với trang đã lưu nên không báo trang này cho
      `ReaderProgressSaveDebouncer`; nay hỏi `settledAt`. TXT / XTC không bị. Đã gộp vào main 2026-12-29; 3.251 test và 16 đường giả lập ở 06b0604d0.
-225. **Danh sách phông trong menu đọc đánh dấu "Đã chọn" lệch một dòng** khi dùng phông trên thẻ (thấy trên Plus 2026-12-29; chọn
-     phông vẫn đúng). `currentFontSelectionIndex` tính hai phông có sẵn, danh sách chỉ hiện một. Nhánh
-     `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
 226. **(máy)** **Đồng bộ giờ hay hỏng qua điểm phát của điện thoại** (2026-12-29). Nguyên nhân chính là điểm phát "VuTQ" mất Internet từng đợt
      (Wi-Fi vẫn nối, không tra được tên máy chủ): X4 Pro và Plus cùng hỏi một lúc thì cùng hỏng; chủ nói điện thoại hay tự tắt Wi-Fi.
      Firmware cũng yếu: trong 10 giây chỉ kịp hỏi một máy chủ. Đã sửa trên main: hỏi lần lượt ba máy chủ,
      mỗi máy chủ 2 giây (`lib/TrustedTime/SntpQuery.h`), không tiết kiệm điện Wi-Fi lúc hỏi. Bốn lượt cùng lúc: X4 Pro bản mới
      được 3, Plus bản cũ (395d68706) được 1. Khi không tra được tên, một lượt kéo tới 14 giây. Còn: thử qua mạng ổn định.
-227. **(máy)** **X3 treo khi vào một mục trong Cài đặt lúc Thư viện đang quét** (2026-12-29, bản 30ad46f6b; 2.19.2 cũng có): chép tạm
-     cả 165 dòng cài đặt = một khối liền 24 KB (mục 221 chỉ bỏ lần xin 45 KB). Đã sửa trên main:
-     mỗi trang chỉ tạo dòng thuộc nhóm của nó (nhiều nhất 45 dòng trên X3), menu điều khiển trong sách cũng vậy. Giả lập so 30
-     trang với cách cũ. **Đạt trên X3** (bản 6ff900f55, chủ báo 2026-12-29: vào Cài đặt không treo nữa; chưa xem nhật ký thẻ). Còn: trang cài đặt trên web
-     (`CrossPointWebServer::handleGetSettings` và lúc lưu) vẫn chép cả danh sách.
 228. **X3: quét Thư viện báo "prior index read failed"** (nhật ký thẻ 2026-12-29, ở cuốn 141 rồi 359; tệp `library.idx` giống hệt
      bản sao lưu nên không hỏng), hai lần liền thì thôi quét. Cũng có hai lần khựng 15-17 giây khi đang quét. Chưa rõ nguyên nhân;
      nhật ký ở `~/x3-card-backup/logs-20261229-1224`.
@@ -638,8 +643,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      182 rút gọn Carousel). Còn xem: thời gian vẽ Hôm nay trên X3 (đọc bìa 5 lần thay vì 3), máy xoay ngang.
 ## K. Chờ chủ dự án quyết
 
-Danh sách lọc 2026-12-30, gửi chủ chọn cho đợt 12 (chưa chọn, chưa viết code): 250 (đăng font), 134 (phần khẩu vị), 260-264 dưới đây; Plus: 84, 85, 86,
-90, 128, 190.
+Bảng chọn nằm ở đầu tệp ("Còn lại").
 
 260. [vừa] **Cắm sạc khi máy đã ngủ thì dàn trang sẵn** (phần để ngỏ của 212): cần đường khởi động riêng khi có điện USB. Chưa tìm hiểu kỹ.
 261. [nhỏ] **Ảnh JPEG trong sách mịn hơn bằng khuếch tán sai số**, như PNG thu nhỏ đang có (ý phụ của 251). Chỉ giữ nếu ảnh so sánh đẹp hơn.
@@ -924,6 +928,15 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **225** **Danh sách phông trong menu đọc đánh dấu "Đã chọn" lệch một dòng** khi dùng phông trên thẻ (thấy trên Plus 2026-12-29; chọn
+  phông vẫn đúng). `currentFontSelectionIndex` tính hai phông có sẵn, danh sách chỉ hiện một. Nhánh
+  `fix/reader-font-list-mark`, thử trên Plus đạt; đã gộp vào main 2026-12-29 (3.251 test, 16 đường giả lập ở 395d68706).
+- **227** **X3 treo khi vào một mục trong Cài đặt lúc Thư viện đang quét** (2026-12-29, bản 30ad46f6b; 2.19.2 cũng có): chép tạm
+  cả 165 dòng cài đặt = một khối liền 24 KB (mục 221 chỉ bỏ lần xin 45 KB). Đã sửa trên main:
+  mỗi trang chỉ tạo dòng thuộc nhóm của nó (nhiều nhất 45 dòng trên X3), menu điều khiển trong sách cũng vậy. Giả lập so 30
+  trang với cách cũ. **Đạt trên X3** (bản 6ff900f55, chủ báo 2026-12-29: vào Cài đặt không treo nữa; chưa xem nhật ký thẻ). Còn: trang cài đặt trên web
+  (`CrossPointWebServer::handleGetSettings` và lúc lưu) vẫn chép cả danh sách.
 
 - 2026-12-30, đợt 10 (trong main, chưa phát hành; chờ thử trên máy, xem "Thử trên máy một thể"):
   - **254** Gập mục lục nhiều cấp: `src/util/TocFolding.h`, tệp `toc-folds.bin` và `toc-levels.bin` trong cache của sách; kiểm bằng `--toc-folding`.
