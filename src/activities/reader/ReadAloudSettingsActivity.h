@@ -2,10 +2,6 @@
 
 #if CROSSINK_TTS
 
-#include <FreeInkApp.h>
-#include <FreeInkUIGfxRenderer.h>
-
-#include <atomic>
 #include <string>
 #include <vector>
 
@@ -24,21 +20,12 @@ class ReadAloudSettingsActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<16, 4>;
   enum Row : int { RowVoice, RowSize, RowSpeed, RowHighlight, ROW_COUNT };
 
   ButtonNavigator buttonNavigator;
-  freeink::ui::GfxRendererTarget uiTarget;
-  UiApp app;
-  std::atomic<bool> uiReady{false};
   int selectedIndex = 0;
-  int visibleRows = 1;
-  int topIndex = 0;
   std::string values[ROW_COUNT];
 
-  static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
-  void buildListScreen(UiApp::ScreenType& screen);
   void refreshValues();
   void activate(int row);
 };
