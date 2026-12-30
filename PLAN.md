@@ -11,7 +11,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 ## Việc đã chọn (chủ quyết 2026-12-25, thêm 2026-12-29)
 
 Chủ chọn làm hết các mục dưới đây (2026-12-29), giao theo team; mỗi team một nhánh, chủ duyệt rồi mới gộp vào main. Chi tiết từng
-mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đợt 1-5 và mục 212 đã vào main (xem "Đã xong"), chỉ còn thử trên máy.
+mục ở "Đã xong". Thứ tự do Claude đề xuất, đổi được. Các đợt 1-5 và mục 212 đã vào main (xem "Đã xong"), chỉ còn thử trên máy.
 
 - Đợt 6-8 (229-242) đã phát hành ở v2.21.0, chỉ còn thử trên máy.
 - **Đợt 9 (sửa lỗi, 243-250, nhóm P4):** đã gộp vào main 2026-12-30 (chủ duyệt), đã đẩy lên GitHub, chưa phát hành: `fix/card-and-network` (243, 244, 249),
@@ -430,7 +430,7 @@ Không còn việc.
 
 (115 giọng nam tiếng Việt: bỏ 2026-12-17, xem "Đã bỏ".)
 
-190. [vừa] **Nghe nhạc MP3 / FLAC trên Plus** (chủ đề xuất 2026-12-17, chưa duyệt bản thiết kế). Flash: v2.13.0 dùng 91,1%
+190. [vừa] **Nghe nhạc MP3 / FLAC trên Plus** (sách nói MP3 đã có, chưa có trình nghe nhạc; chủ đề xuất 2026-12-17, chưa duyệt bản thiết kế). Flash: v2.13.0 dùng 91,1%
      (7.525.190 / 8.257.536 B, còn ~715 KB). Ước tính chưa build: MP3 đã có minimp3 của sách nói (0 KB); màn nghe nhạc
      (danh sách bài, thư mục, trộn, lặp, nhớ vị trí; dùng lại bộ phát sách nói) ~20-60 KB; FLAC bằng dr_flac (một header,
      public domain / MIT-0) ~30-50 KB (libFLAC ~100-150 KB, không cần). Tổng ~60-110 KB, còn >600 KB; PSRAM 16 MB đủ.
@@ -645,7 +645,8 @@ Danh sách lọc 2026-12-30, gửi chủ chọn cho đợt 12 (chưa chọn, ch�
 261. [nhỏ] **Ảnh JPEG trong sách mịn hơn bằng khuếch tán sai số**, như PNG thu nhỏ đang có (ý phụ của 251). Chỉ giữ nếu ảnh so sánh đẹp hơn.
 262. [nhỏ] **Bớt số lần tra bảng chữ khi vẽ trang** (ý phụ của 252). Phải đo trên X3 trước và sau.
 263. [vừa] **App Lua dùng hết màn hình Plus**: nhiều app bố cục theo cỡ X4 nên chỉ chiếm một phần màn (thấy ở 134).
-264. [lớn] **Chia dòng đều cả đoạn kiểu Knuth-Plass** (#4522): khoảng cách chữ đều hơn, nhưng đổi mọi trang của mọi sách.
+264. [vừa] **Chia dòng đều cả đoạn khi bật ngắt từ** (#4522). Khi ngắt từ tắt (mặc định) máy **đã** cân dòng cho cả đoạn
+     (`ParsedText::computeLineBreaks`, quy hoạch động); bật ngắt từ thì xếp từng dòng một (`computeHyphenatedLineBreaks`). Còn thiếu đúng phần này.
 
 (119 và 142 đã duyệt 2026-12-11, xem nhóm N.)
 
@@ -657,10 +658,10 @@ Danh sách lọc 2026-12-30, gửi chủ chọn cho đợt 12 (chưa chọn, ch�
 Pomodoro, sách, nhắc việc, ghi chú, giờ, thời tiết, phiên dịch). Mỗi câu hỏi hiện là một lượt, không hỏi tiếp được;
 chưa gửi ảnh cho AI.
 
-84. [nhỏ] **Điều khiển máy bằng giọng nói**: thêm công cụ cho trợ lý - lật trang, sang chương N, đánh dấu trang, chỉnh
+84. [nhỏ] **Điều khiển máy bằng giọng nói** (đã có: mở sách, ghi chú, báo thức, Pomodoro, tra từ): thêm công cụ cho trợ lý - lật trang, sang chương N, đánh dấu trang, chỉnh
     đèn / âm lượng, bắt đầu / dừng đọc to, mở sách nói.
 85. [vừa] **Hỏi tiếp** trên màn câu trả lời Hỏi AI (giữ vài lượt hội thoại, cùng ngữ cảnh trang / sách).
-86. [nhỏ] **Nhân vật đến trang này** (không tiết lộ): ai là ai, quan hệ - cùng cách lấy chữ như Ôn lại truyện.
+86. [nhỏ] **Nhân vật đến trang này** (không tiết lộ; đã có "Đây là ai, là gì?" cho chữ được chọn, chưa có danh sách nhân vật): ai là ai, quan hệ - cùng cách lấy chữ như Ôn lại truyện.
 87. [nhỏ] **Câu hỏi ôn tập** cuối chương (trắc nghiệm / tự luận ngắn, chấm bằng AI) - cho sách học, sách ngoại ngữ.
 88. [vừa] **Thẻ từ vựng từ AI** + ôn kiểu FSRS (gộp với 60): từ đã tra + nghĩa trong câu do AI viết.
 89. [vừa] **Đọc song ngữ**: dịch cả chương ở nền, lưu ra thẻ, hiện câu dịch dưới từng đoạn hoặc đọc to bản dịch.
@@ -785,41 +786,10 @@ Nguồn: CrossInk v2.1.0 (2026-12-23) và nhánh `development` tới 2026-12-26;
 mục P). Các mục chọn từ P và P2 đã làm. Đối chiếu bằng cách đọc code; chỉ mục 229 đã chạy thử. `#số` = PR CrossPoint, mã hex =
 commit CrossInk.
 
-Lỗi có trong code của fork:
-
-229. [vừa] **Thư viện gộp nhầm tác giả Việt** (68f7db9bf): khóa tác giả chỉ giữ 12 byte (`CLIX_AUTHOR_KEY_BYTES`), rồi cả nhóm hiện theo
-     một tên. Chạy `authorKey()` của fork: Nguyễn Ngọc Tư / Thuần / Thạch / Tiến chung khóa "ngoc nguyen"; Nguyễn Huy Thiệp / Huy Tưởng,
-     Nguyễn Đình Thi / Đình Tú, Nguyễn Quang Thiều / Quang Sáng cũng vậy. Sửa: khóa là dấu vân tay của cả tên. Phải quét lại Thư viện.
-230. [nhỏ] **Ghép remote Bluetooth thứ hai làm mất remote thứ nhất** (#4995), X3 / X4 / X4 Pro / X4 Classic: `MAX_CONNECTIONS=1` nên bảng CSFC
-     có 1 chỗ dù cho 4 remote. Thêm cờ `MYNEWT_VAL_BLE_STORE_MAX_CSFCS=4`. Plus dùng thư viện khác, không bị.
-231. [vừa] **Chú thích, liên kết trong đoạn dài nhảy sai trang** (#4924): neo giữa đoạn trải nhiều trang bị ghi vào trang cuối đoạn; phần còn lại
-     sau mục 208. Phải tăng phiên bản cache chương: mọi sách dàn trang lại một lần.
-232. [nhỏ] **Đọc hỏng tệp vị trí thì mở từ đầu rồi ghi đè** (9ff5b10fc, #4866): giữ tệp cũ tới khi người đọc lật trang. Đáng làm vì X3 của chủ
-     có lần đọc thẻ lỗi dù tệp còn tốt (mục 228).
-233. [nhỏ] **Gói lỗi nhỏ**: ảnh bìa ghi dở khi mất điện vẫn được dùng (7a949638e); sách tự chuyển vào Read không được đánh dấu đã đọc
-     (1774143d3); X3 / X4: khung hình đầu sau khi bật chưa áp dụng chống phai nắng (192e97f79); danh sách plugin giải phóng font khi màn còn
-     đang vẽ (cùng kiểu #4949, `PluginCatalogActivity::allocateItems`).
-
-Tốn ít bộ nhớ, nhanh hơn:
-
-234. [nhỏ] **Cờ `-fno-ipa-sra`** (#4959): họ bớt được 44 KB flash trên X4, danh sách chậm thêm 2-3 ms. X4 Pro của fork đầy 98,7%. Chưa đo trên fork.
-     Kèm bảng CRC của PNGdec lấy từ ROM: 9 KB (#4960).
-235. [nhỏ] **X3 / X4: bớt phân mảnh RAM khi mở sách** (#4954, 7b7d2f992): gọi `time()` sớm lúc khởi động, không dùng `%f` ở thanh trạng thái,
-     trả hẳn bộ đệm của kho trích đoạn.
-236. [vừa] **Khai báo cài đặt nằm trong flash** (#4935, 9ef47398a): tiếp mục 227, đỡ cấp phát RAM mỗi lần duyệt cài đặt.
-237. [vừa] **Mở sách và vẽ chữ TTF nhanh hơn**: đọc mục lục ZIP theo khối 2 KB khớp sector (8d4e0f43b), đệm lúc đọc danh mục sách (dbf0ae174), nhớ
-     kerning TTF ở máy có PSRAM (401ad9c0f, f025d7a40). Đo trước và sau.
-
-Tính năng:
-
-238. [vừa] **Phóng to và kéo ảnh trong EPUB** tới 4x (14eb34ae0).
-239. [nhỏ] **Vùng chạm lật trang tùy chỉnh** (#4820), máy cảm ứng.
-240. [nhỏ] **Chỉnh thời gian nhấn giữ và nhấn đúp** (caa9c2208).
-241. [nhỏ] **Thụt đầu dòng theo sách / tự động / 0-5 khoảng** (356dcd0bc, #4940), thay "Luôn thụt đầu dòng".
-242. [vừa] **Tự giãn dòng cho đầy trang** (Auto-fit Line Spacing của CrossInk), không đổi số trang.
-
 Đã có: tìm trong sách, vẽ sẵn trang sau, dàn trang khi sạc, đồng bộ khi ngủ, hẹn giờ chế độ tối, đặt làm mặc định, số từ mỗi phút. Không cần:
 Dessen (app của họ; fork có app Lua), chữ Indic, EEGO A4, Picco, giao diện Lyra / Dashboard, CrossInk cho Plus (fork có cổng riêng).
+
+(229-242 đã làm và phát hành ở v2.21.0: xem "Đã xong". Chi tiết từng mục lúc chọn: git, PLAN.md trước 2026-12-30.)
 
 ## P4. Học từ PR đang mở của CrossPoint và lỗi báo ở CrossInk (đọc 2026-12-29, chủ chọn làm hết cùng ngày)
 
@@ -827,40 +797,15 @@ Nguồn: CrossPoint `develop` tới 2026-12-29 (từ lần đọc trước chỉ
 (`development` không có commit mới từ 2026-12-26). Đối chiếu bằng cách đọc code; chưa tái hiện, chưa đo. PR đang mở có thể còn sửa: lấy ý tưởng,
 tự viết và tự test. `#số` = PR CrossPoint, `CI#số` = lỗi ở CrossInk.
 
-Lỗi có trong code của fork:
-
-243. [vừa] **Ghi thẻ có lúc khựng nhiều giây khi thẻ nhiều sách** (#4970): SdFat tìm cụm trống từ đầu thẻ ở lần ghi đầu sau khi bật, và lùi lại
-     mỗi khi xóa một tệp nằm ở đầu thẻ. Họ đo được 3-10 giây. Fork dùng đúng SdFat 2.3.1 đó, chưa vá. Sửa: lấy điểm bắt đầu từ FSINFO, nhớ
-     8 cụm vừa trả. Đụng vào ghi FAT: phải test bằng ảnh thẻ giả (đầy, phân mảnh, mất điện giữa chừng) và đo trước.
-244. [nhỏ] **Chuyển sách sang thư mục khác từ trang web hoặc WebDAV thì mất vị trí đọc, dấu trang, thống kê** (#4923): hai chỗ này (và chuyển
-     qua cổng USB nối tiếp với loại tệp khác) không gọi `BookMoveUtils`; đổi tên trên web và đổi tên trên máy thì đã giữ.
 258. [nhỏ] **Tên mạng chạm đường kẻ dưới tiêu đề** ở màn điểm phát sóng trên Plus (thấy trong giả lập 2026-12-30, có sẵn từ trước đợt 9):
      `CompactHeader::contentTop` + `drawSubHeader`; màn Calibre dùng cùng cách vẽ.
-245. [nhỏ] **Khung xem chú thích luôn hiện chú thích số 1** (CI#1034) khi sách đặt chú thích trong `<aside>`, `<section>`, `<dd>`: thiếu các thẻ này
-     trong danh sách của `PreviewBlockLocator`.
-246. [nhỏ] **Danh sách chú thích của trang lệch một trang** (#4999) khi có từ ngắt dòng trước số chú thích: `wordsExtractedInBlock` đếm từ bị ngắt thành
-     hai. Phải tăng phiên bản cache chương. Làm chung lượt với 247.
-247. [nhỏ] **Trang bắt đầu bằng dòng trống** (#5000) ở sách ngăn đoạn bằng đoạn rỗng `&nbsp;`.
-248. [nhỏ] **Sách có bìa là tệp SVG thì không có bìa** (#4952): SVG chỉ bọc một ảnh JPEG / PNG; lấy ảnh bên trong.
-249. [nhỏ] **Điểm phát sóng của máy không có mật khẩu** (#4690): ai ở gần cũng vào được trang chuyển tệp. Mật khẩu ngẫu nhiên, có trong mã QR
-     nên quét là vào. Đổi thói quen dùng: cần chủ quyết.
-250. [nhỏ] **Kerning font thẻ SD cộng chồng hai bảng GPOS** (#4903), chữ sát quá ở vài cặp. Sửa bộ chuyển font; phải tạo và đăng lại các font .cpfont.
-     Còn chưa: tạo và đăng lại font (chờ chủ đồng ý); code đã gộp 2026-12-30.
-
-Tính năng, tốc độ:
-
-251. [vừa] **Ảnh trong sách mịn hơn** (#4790): thay lưới Bayer 4x4 bằng lưới nhiễu xanh 8x8, không chậm hơn theo họ. Nên chụp so sánh trước khi chọn.
-252. [vừa] **X3 / X4: vẽ chữ khử răng cưa một lượt thay vì hai** (#4748, #4744), cần thêm 8 KB RAM tạm. Đo trên X3 trước và sau.
-253. [nhỏ] **Vạch chương trên thanh tiến độ** (#4704), tắt sẵn.
-254. [nhỏ] **Mục lục nhiều cấp gập lại được** (#4814).
-255. [nhỏ] **Chọn việc khi giữ vào chữ** (#4671): chỉ bật Tra từ thì giữ là tra ngay.
-256. [vừa] **Gõ chữ bằng bàn phím Bluetooth** (#4692): mật khẩu Wi-Fi, tìm kiếm, ghi chú.
-257. [vừa] **Tải dở thì lần sau tải tiếp** (#4791), cả khi đã thoát hoặc khởi động lại.
 
 Đã có, không cần: giới hạn quy tắc CSS không dựng lại (#4788), ảnh bìa giải nén thu nhỏ (#4979), `<ol start>` (#4626), thụt treo ra ngoài trang (#4873),
 tra từ có dấu nháy (#4529), giờ của đoạn trích theo đồng hồ (#4942), dấu trang theo đúng chương (#4941), hiện trang đầu sớm (#4898), chống phai nắng
-màn đầu (CI#1043, mục 233). Để sau: chia dòng Knuth-Plass (#4522, lớn, đổi mọi trang), PDF / FB2 (#4997, bản nháp), font vector mới (#5001,
+màn đầu (CI#1043, mục 233). Để sau: chia dòng Knuth-Plass (#4522, mục 264), PDF / FB2 (#4997, bản nháp), font vector mới (#5001,
 #4993, bản nháp). Theo dõi: X3 treo ở CrossInk 2.1.0 (CI#1073, chưa rõ nguyên nhân).
+
+(243-250, 253-257 đã làm và gộp vào main 2026-12-30: xem "Đã xong". 251, 252 bỏ: xem "Đã bỏ". 250 còn tạo và đăng lại font .cpfont, chờ chủ đồng ý.)
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
