@@ -611,7 +611,7 @@ Pair the keyboard under **Remotes & controllers** first. Then, whenever the on-s
 - **Enter** is **OK**, **Esc** goes back without saving.
 - With the **Tiếng Việt** layout chosen on the on-screen keyboard, the keyboard types Telex too. Passwords, user names, network names and addresses are typed letter for letter, on both keyboards. The other layouts do not change what the Bluetooth keyboard types.
 
-The reader has to tell a keyboard from a page turner or gamepad that calls itself one. It does so at the first capital, digit, sign or letter other than **A D J K S W X Z** typed in a text entry, and remembers the device (until **Forget paired devices**), so this happens once. Until then the space bar and those eight letters are the buttons they are on a gamepad, and so are the arrow keys, **Enter** and **Backspace**:
+The reader has to tell a keyboard from a page turner or gamepad that calls itself one. It does so at the first capital, digit, sign or letter other than **A D J K S W X Z** typed in a text entry, and after two different ones it remembers the device (until **Forget paired devices** or until another keyboard is used), so this happens once. Until then the space bar and those eight letters are the buttons they are on a gamepad, and so are the arrow keys, **Enter** and **Backspace**:
 
 - **W A S D** and space only move the highlight on the on-screen keyboard. The reader adds them to the text once the next letter follows within 2 seconds.
 - **X** and **K** also press the highlighted key, which can leave a wrong character: remove it with **Backspace** after the next letter.
