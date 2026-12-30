@@ -14,13 +14,13 @@ Chủ chọn làm hết các mục dưới đây (2026-12-29), giao theo team; m
 mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đợt 1-5 và mục 212 đã vào main (xem "Đã xong"), chỉ còn thử trên máy.
 
 - Đợt 6-8 (229-242) đã phát hành ở v2.21.0, chỉ còn thử trên máy.
-- **Đợt 9-10 (243-257, nhóm P4):** chủ chọn làm hết ngày 2026-12-29. Đợt 9 sửa lỗi: 243-250. Đợt 10 tính năng, tốc độ: 251-257. Ba nhánh:
-  `fix/card-and-network` (243, 244, 249, 256, 257), `fix/book-content` (245-248, 251, 254), `feat/reader-display` (250, 252, 253, 255). Chủ duyệt
-  rồi mới gộp vào main. **Tạm dừng 2026-12-30 09:25 (chủ bảo dừng), chưa nhánh nào vào main, chưa xem lại, chưa test đủ:**
-  - Đã commit: 243, 244 (`fix/card-and-network`); 245 và liên kết tới `<a name>` (`fix/book-content`); 250, 253 (`feat/reader-display`).
-  - Dở dang, commit "WIP" cuối mỗi nhánh, chưa build: 249 và 257; 246; 255.
-  - Chưa bắt đầu: 256; 247, 248, 251, 254; 252.
-  - Ba nhánh đã đẩy lên GitHub để dự phòng. Chi tiết bàn giao: đầu [CLAUDE.md](CLAUDE.md).
+- **Đợt 9 (sửa lỗi, 243-250, nhóm P4):** xong code 2026-12-30, chờ chủ duyệt gộp vào main: `fix/card-and-network` (243, 244, 249),
+  `fix/book-content` (245-248), `feat/reader-display` (250, 253 của đợt 10), `fix/host-tests-new-gcc` (test build được với GCC 14).
+  Bản gộp thử: `trial/batch-9`. Kiểm ở 36f87eca4: 3.333 test không lỗi, 17 đường giả lập (thêm `--file-moves`), 3.695 lần mất điện giả lập
+  không hỏng thẻ (trước: 177), bốn firmware build được (flash X3 97,1%, X4 Pro 97,7%, X4 Classic 94,6%, Plus 91,2%). Chưa thử trên máy thật.
+  Còn của 250: tạo và đăng lại các font .cpfont (cần chủ đồng ý).
+- **Đợt 10 (251-257):** 253 xong cùng đợt 9. Dở dang, commit "WIP" chưa build, mỗi mục một nhánh: 255 (`feat/word-hold-actions`), 257
+  (`feat/resume-downloads`). Chưa bắt đầu: 251, 252, 254, 256. 251 và 252 chỉ giữ nếu ảnh so sánh / số đo cho thấy có lợi.
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
@@ -29,6 +29,13 @@ mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đ�
 Không dừng từng việc để chờ thử máy: việc nào xong mà cần máy thật thì ghi cách thử vào đây, làm hết các đợt rồi thử
 một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. Mục cũ ghi cách thử ở nhóm của nó.
 
+- Đợt 9 (mới qua test máy chủ và giả lập):
+  1. **243**, X3 với thẻ khoảng 10.000 sách, và X4 Pro: sau khi bật máy, lật trang tới lần lưu đầu tiên và chép một sách qua Wi-Fi. Đạt: không
+     khựng vài giây; máy tính kiểm thẻ (chkdsk) không báo lỗi. Làm trước, vì mọi lần ghi thẻ đi qua đây; chép thẻ ra máy tính trước.
+  2. **249**, X3 và Plus: Create Hotspot, quét mã QR bằng điện thoại. Đạt: vào mạng không phải gõ; tắt rồi mở lại vẫn vào được; sau
+     New Hotspot Password thì mật khẩu cũ không vào được nữa.
+  3. **244**, một máy: đọc dở một sách, chuyển nó sang thư mục khác từ trang web. Đạt: mở lại đúng trang, còn dấu trang.
+  4. **246, 247, 248**: sách nhiều chú thích, sách ngăn đoạn bằng dòng trống, sách có bìa SVG. **253**: bật vạch chương ở thanh tiến độ.
 - Mục cũ. Plus: 12, 110, 113, 116, 117, 118, 196, 197. Hai máy: 201. X4 Pro / Plus: 200. X3 / X4 Pro: 150, 153, 155.
   Cần người có X4 Classic: 194, 204.
 - Chủ quyết 2026-12-25 (202): đồng bộ hai máy **không gộp giờ đọc, số trang, số lần đọc của từng sách** (máy chủ thống kê
@@ -807,6 +814,8 @@ Lỗi có trong code của fork:
      8 cụm vừa trả. Đụng vào ghi FAT: phải test bằng ảnh thẻ giả (đầy, phân mảnh, mất điện giữa chừng) và đo trước.
 244. [nhỏ] **Chuyển sách sang thư mục khác từ trang web hoặc WebDAV thì mất vị trí đọc, dấu trang, thống kê** (#4923): hai chỗ này (và chuyển
      qua cổng USB nối tiếp với loại tệp khác) không gọi `BookMoveUtils`; đổi tên trên web và đổi tên trên máy thì đã giữ.
+258. [nhỏ] **Tên mạng chạm đường kẻ dưới tiêu đề** ở màn điểm phát sóng trên Plus (thấy trong giả lập 2026-12-30, có sẵn từ trước đợt 9):
+     `CompactHeader::contentTop` + `drawSubHeader`; màn Calibre dùng cùng cách vẽ.
 245. [nhỏ] **Khung xem chú thích luôn hiện chú thích số 1** (CI#1034) khi sách đặt chú thích trong `<aside>`, `<section>`, `<dd>`: thiếu các thẻ này
      trong danh sách của `PreviewBlockLocator`.
 246. [nhỏ] **Danh sách chú thích của trang lệch một trang** (#4999) khi có từ ngắt dòng trước số chú thích: `wordsExtractedInBlock` đếm từ bị ngắt thành

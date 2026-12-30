@@ -1,5 +1,30 @@
 ## [Unreleased]
 
+### Added
+
+- **Chapter marks on the reading progress bar** (off by default): where each chapter of the book begins.
+
+### Changed
+
+- **The reader's own hotspot has a password.** The QR code on the screen holds it, so joining is still one scan; without
+  a camera, type the password shown. Settings > Connections > New Hotspot Password makes another one.
+
+### Fixed
+
+- **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
+  the card.
+- **A flat battery or a pulled card while saving** no longer leaves files that share space with others.
+- **A book moved to another folder from the web page or over WebDAV** keeps its reading position, bookmarks, clippings and
+  statistics.
+- **The footnote preview** shows the note that was asked for, not always the first, in books that keep notes in other
+  elements; links to older `<a name>` targets work.
+- **The page's list of footnotes and the publisher's page numbers** no longer slip to the next page after a hyphenated word. Every
+  chapter is laid out again once after the update.
+- **No page begins with a blank line** in books that separate paragraphs with empty ones.
+- **Books whose cover is an SVG around a picture** have a cover.
+- **Letters too close together in some pairs** (kerning): fixed for TTF / OTF fonts. Card fonts made before keep it until they
+  are made again.
+
 ## [2.21.0] - 2026-12-29
 
 ### Added
