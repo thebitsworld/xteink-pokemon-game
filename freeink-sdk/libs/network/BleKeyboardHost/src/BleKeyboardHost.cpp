@@ -216,6 +216,11 @@ struct BareKeys {
 };
 BareKeys g_bareKeys{};
 
+// xteink-pokemon: the report that holds the keyboard's array of 8-bit key usages (KeyboardReport). A touchpad or a
+// vendor report of the same length must not be read as keys.
+bool g_hasKeyArray = false;
+uint8_t g_keyArrayReportId = 0;
+
 bool isBareKeys(uint8_t reportId, size_t len) {
   return g_bareKeys.len != 0 && reportId == g_bareKeys.reportId && len == g_bareKeys.len;
 }
@@ -477,6 +482,43 @@ BareKeys bareKeysOf(const uint8_t* map, size_t len) {
   return found;
 }
 
+// xteink-pokemon: finds the first Input that is an array of 8-bit usages on the Keyboard page.
+void parseKeyArray(const uint8_t* map, const size_t len) {
+  g_hasKeyArray = false;
+  uint32_t page = 0, size = 0, id = 0;
+  for (size_t i = 0; map && i < len;) {
+    const uint8_t prefix = map[i];
+    if (prefix == 0xFE) {  // long item
+      if (i + 1 >= len) return;
+      i += 3 + map[i + 1];
+      continue;
+    }
+    const size_t n = (prefix & 3) == 3 ? 4 : (prefix & 3);
+    if (i + n >= len) return;
+    uint32_t value = 0;
+    for (size_t b = 0; b < n; ++b) value |= static_cast<uint32_t>(map[i + 1 + b]) << (8 * b);
+    switch (prefix & 0xFC) {
+      case 0x04:  // Usage Page
+        page = value;
+        break;
+      case 0x74:  // Report Size
+        size = value;
+        break;
+      case 0x84:  // Report ID
+        id = value;
+        break;
+      case 0x80:  // Input: Data, Array
+        if (page == 0x07 && size == 8 && (value & 0x03) == 0) {
+          g_hasKeyArray = true;
+          g_keyArrayReportId = static_cast<uint8_t>(id);
+          return;
+        }
+        break;
+    }
+    i += 1 + n;
+  }
+}
+
 // Scan a HID Report Map descriptor for Usage Page (0x05 nn) items and note whether
 // a keyboard (0x07) or consumer (0x0C) page is present, plus a heuristic byte index
 // where the active code tends to live (keyboard reports: byte[2]; compact consumer
@@ -578,6 +620,7 @@ bool setupHid(NimBLEClient* client) {
   g_hasConsumerPage = false;
   g_preferredByteIndex = 0xFF;
   g_bareKeys = {};
+  g_hasKeyArray = false;  // xteink-pokemon
   g_lastGenericCode = 0;
   if (NimBLERemoteCharacteristic* rmap = hid->getCharacteristic(NimBLEUUID(kCharReportMap))) {
     if (rmap->canRead()) {
@@ -585,6 +628,7 @@ bool setupHid(NimBLEClient* client) {
       parseReportMapHints(v.data(), v.size());
       parseGamepadLayout(v.data(), v.size());  // xteink-pokemon
       g_bareKeys = bareKeysOf(v.data(), v.size());
+      parseKeyArray(v.data(), v.size());  // xteink-pokemon
 #if FREEINK_BLE_HID_REPORT_DEBUG
       Serial.printf("[BleHid] report map: kbd=%d consumer=%d preferredByte=%d bareKeysLen=%u len=%u\n",
                     g_hasKeyboardPage, g_hasConsumerPage, (int)g_preferredByteIndex, (unsigned)g_bareKeys.len,
@@ -992,6 +1036,8 @@ bool BleKeyboardHost::end(uint32_t timeoutMs) {
   clearReconnectPlansLocked();
   rawHead_ = 0;
   rawTail_ = 0;
+  reportCount_ = 0;  // xteink-pokemon
+  lastReport_ = {};
   rawCode_ = 0;
   rawReports_ = 0;
   rawDropped_ = false;
@@ -1326,6 +1372,32 @@ bool BleKeyboardHost::popRawButton(RawButtonEvent& out) {
   return got;
 }
 
+// xteink-pokemon
+bool BleKeyboardHost::popKeyboardReport(KeyboardReport& out) {
+  bool got = false;
+  portENTER_CRITICAL(&g_mux);
+  if (reportCount_ > 0) {
+    out = reports_[reportFirst_];
+    reportFirst_ = static_cast<uint8_t>((reportFirst_ + 1) % kReportQueueLen);
+    --reportCount_;
+    got = true;
+  }
+  portEXIT_CRITICAL(&g_mux);
+  return got;
+}
+
+// xteink-pokemon
+void BleKeyboardHost::pushKeyboardReport(const uint8_t mods, const uint8_t (&keys)[6]) {
+  portENTER_CRITICAL(&g_mux);
+  if (mods != lastReport_.mods || memcmp(keys, lastReport_.keys, sizeof(lastReport_.keys)) != 0) {
+    lastReport_.mods = mods;
+    memcpy(lastReport_.keys, keys, sizeof(lastReport_.keys));
+    if (reportCount_ < kReportQueueLen) ++reportCount_;
+    reports_[(reportFirst_ + reportCount_ - 1) % kReportQueueLen] = lastReport_;
+  }
+  portEXIT_CRITICAL(&g_mux);
+}
+
 bool BleKeyboardHost::pushRawLocked(const uint32_t code, const bool pressed, const uint32_t atMs,
                                     const uint8_t keycode, const uint8_t mods, const uint8_t keep,
                                     const bool wasRest) {
@@ -1476,6 +1548,14 @@ void BleKeyboardHost::onReportIngest(const uint8_t* data, size_t len) {
     mod = p[0];
     for (int i = 0; i < 6; ++i) keys[i] = p[1 + i];
     keyboardShaped = true;
+  }
+
+  // xteink-pokemon: the whole key state, before the edges below read from it.
+  {
+    const uint8_t frameId = len == 9 ? data[0] : g_notifyReportId;
+    const bool keyArray = g_hasKeyArray && (n == 7 || n == 8) &&
+                          (frameId == 0 || g_keyArrayReportId == 0 || frameId == g_keyArrayReportId);
+    if (keyArray || isBareKeys(g_notifyReportId, n)) pushKeyboardReport(mod, keys);
   }
 
   bool emittedKb = false;
@@ -1845,6 +1925,10 @@ void BleKeyboardHost::onLinkDown() {
   connecting_ = false;
   connAddr_[0] = '\0';
   heldUsage_ = 0;
+  // xteink-pokemon: what was held is let go, also for an app that never saw the link down.
+  reportFirst_ = 0;
+  reportCount_ = 1;
+  reports_[0] = lastReport_ = {};
   // No button is held across a link drop, and the next remote may rest on other bytes.
   rawCode_ = 0;
   rawReports_ = 0;
@@ -1972,6 +2056,8 @@ const PairedHidDevice& BleKeyboardHost::paired(uint8_t) const {
 void BleKeyboardHost::forget(const char*) {}
 bool BleKeyboardHost::popKey(KeyEvent&) { return false; }
 bool BleKeyboardHost::popRawButton(RawButtonEvent&) { return false; }
+bool BleKeyboardHost::popKeyboardReport(KeyboardReport&) { return false; }
+void BleKeyboardHost::pushKeyboardReport(uint8_t, const uint8_t (&)[6]) {}
 void BleKeyboardHost::onScanResultIngest(const char*, const char*, int, uint8_t, bool, bool) {}
 void BleKeyboardHost::onReportIngest(const uint8_t*, size_t) {}
 void BleKeyboardHost::onLinkUp(const char*, const char*, uint8_t) {}

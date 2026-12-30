@@ -15,6 +15,9 @@
 // knows by name (BleRemoteProfiles.h: Free 2, Free3-R, Smart 1-E, BOOX Keypage...) get their odd
 // buttons as Right / Left without learning.
 //
+// While a text entry is on screen a keyboard types text instead (util/BluetoothTyping.h); remotes and gamepads go on
+// steering the on-screen keyboard.
+//
 // Four more buttons can be learned for actions (after the eight controls):
 // frontlight on/off, Quick Lock (the same button lets go), a full refresh and
 // a screenshot - the power button's shortcut actions (dispatchShortcutAction).
@@ -89,6 +92,8 @@ uint32_t learnedCode(uint8_t slot);
 void setLearnedCodes(const uint32_t (&codes)[LearnSlotCount]);
 void clearLearnedCodes();
 bool hasLearnedCodes();
+// Paired devices were forgotten: none is known to be a keyboard any more.
+void forgetKeyboard();
 // True when two learned codes name the same controller button (a touch-mapping
 // pad's taps land a little apart each time).
 bool sameButton(uint32_t a, uint32_t b);

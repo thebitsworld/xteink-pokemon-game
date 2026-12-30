@@ -1145,6 +1145,76 @@ void testNextLinkStartsWithNoButtonHeld() {
 
 }  // namespace
 
+// xteink-pokemon: the keys held, as the text entry reads them.
+std::string drainReports() {
+  std::string out;
+  freeink::KeyboardReport r;
+  while (host().popKeyboardReport(r)) {
+    char part[8];
+    std::snprintf(part, sizeof part, "%02X:", r.mods);
+    out += part;
+    for (const uint8_t key : r.keys) {
+      if (key == 0) continue;
+      std::snprintf(part, sizeof part, "%02X.", key);
+      out += part;
+    }
+    out += ' ';
+  }
+  return out;
+}
+
+void testKeyboardReportsSayWhatIsHeld() {
+  fakeble::resetWorld();
+  serveRemote(kKeyboardMap, sizeof kKeyboardMap);
+  CHECK(fakeble::beginHost());
+  CHECK(fakeble::connectTo(kRemote));
+  frame(g_inputReport, {0x02, 0, 0, 0, 0, 0, 0, 0});        // Shift alone
+  frame(g_inputReport, {0x02, 0, 0x04, 0, 0, 0, 0, 0});     // Shift + A
+  frame(g_inputReport, {0x02, 0, 0x04, 0, 0, 0, 0, 0});     // said twice
+  fakeble::advanceMillis(1000);                             // held in silence
+  host().poll();
+  frame(g_inputReport, {0, 0, 0x04, 0x05, 0, 0, 0, 0});     // B joins, Shift is up
+  frame(g_inputReport, {0, 0x05, 0, 0, 0, 0, 0});           // the compact report: A is up
+  frame(g_inputReport, {0, 0, 0, 0, 0, 0, 0, 0});
+  CHECK(drainReports() == "02: 02:04. 00:04.05. 00:05. 00: ");
+
+  // More changes than the ring holds: the last one is what is held.
+  for (int i = 0; i < 40; ++i) {
+    sendKeys(static_cast<uint8_t>(0x04 + i % 20));
+    sendKeys(0);
+  }
+  const std::string many = drainReports();
+  CHECK(many.size() > 5 && many.substr(many.size() - 5) == " 00: ");
+
+  sendKeys(0x04);
+  fakeble::peerDisconnect();
+  CHECK(drainReports() == "00: ");
+}
+
+// Only the report the map gives the key array is keys: not a media key's, not a touchpad's of the same length.
+void testKeyboardReportsLeaveOtherReportsOut() {
+  fakeble::resetWorld();
+  const int mapChar = fakeble::addCharacteristic(0x2A4B, true, false, false);
+  fakeble::setValue(mapChar, kKeyboardConsumerMap, sizeof kKeyboardConsumerMap);
+  const int keys = fakeble::addInputReport(1);
+  const int media = fakeble::addInputReport(2);
+  CHECK(fakeble::beginHost());
+  CHECK(fakeble::connectTo(kRemote));
+  frame(media, {0xE9, 0x00});
+  frame(media, {0x00, 0x00});
+  frame(media, {0x00, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09});
+  frame(media, {0x02, 0x00, 0x00, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09});  // led by its report id
+  CHECK(drainReports().empty());
+  frame(keys, {0, 0, 0x04, 0, 0, 0, 0, 0});
+  frame(keys, {0x01, 0, 0, 0, 0, 0, 0, 0, 0});  // led by its report id
+  CHECK(drainReports() == "00:04. 00: ");
+
+  // No report map, no keyboard.
+  const int in = connectBareRemote(3);
+  frame(in, {0, 0, 0x04, 0, 0, 0, 0, 0});
+  CHECK(drainReports().empty());
+}
+
 void testRemoteButtonProfiles() {
   using namespace freeink;
   CHECK(remoteButtonProfileIndex(nullptr) == -1);
@@ -1245,6 +1315,8 @@ int main() {
   testFullRingDropsWholePressesNeverAReleaseAlone();
   testAxisGamepadButtonComesAsOneTapNamedByItsZone();
   testNextLinkStartsWithNoButtonHeld();
+  testKeyboardReportsSayWhatIsHeld();
+  testKeyboardReportsLeaveOtherReportsOut();
   fakeble::resetWorld();
 
   std::printf("%d checks, %d failed\n", checksRun, checksFailed);

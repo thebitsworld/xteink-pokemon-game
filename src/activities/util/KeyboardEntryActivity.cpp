@@ -170,6 +170,7 @@ void KeyboardEntryActivity::onEnter() {
   touchRouter.holdMs = TOUCH_LONG_PRESS_MS;
   touchRouter.overrideHoldMs = TOUCH_DEL_LONG_PRESS_MS;
   interactionsReady = false;
+  typing::session().restart();
   requestUpdate();
 }
 
@@ -390,15 +391,26 @@ bool KeyboardEntryActivity::clearAllOrAltOnSelected() {
   return false;
 }
 
-std::string KeyboardEntryActivity::displayTextForCurrentState() const {
-  std::string displayText = text;
+void KeyboardEntryActivity::publishText() {
+  std::lock_guard<std::mutex> lock(shownMutex);
+  shownText = text;
+  shownCursorPos = cursorPos;
+}
+
+void KeyboardEntryActivity::requestUpdate(const bool immediate) {
+  publishText();
+  Activity::requestUpdate(immediate);
+}
+
+std::string KeyboardEntryActivity::displayTextFor(const std::string& source, const size_t cursor) const {
+  std::string displayText = source;
   if (inputType != InputType::Password || passwordVisible) {
     return displayText;
   }
 
   // Keep byte offsets aligned with text, but never reveal a lone UTF-8 byte.
-  const size_t revealEnd = cursorMode ? 0 : std::min(cursorPos, text.length());
-  const size_t revealStart = utf8Prev(text, revealEnd);
+  const size_t revealEnd = cursorMode ? 0 : std::min(cursor, source.length());
+  const size_t revealStart = utf8Prev(source, revealEnd);
   for (size_t i = 0; i < displayText.length(); i++) {
     if (i < revealStart || i >= revealEnd) {
       displayText[i] = '*';
@@ -581,7 +593,62 @@ fui::Rect KeyboardEntryActivity::keyboardRect() const {
                    static_cast<int16_t>(std::max(0, hasTouch ? bottom - y : std::min(height, bottom - y)))};
 }
 
+bool KeyboardEntryActivity::typeKey(const typing::Key& key) {
+  // Typing takes the cursor back from the buttons' cursor mode.
+  cursorMode = false;
+  togglePos = false;
+  hintVisible = false;
+  delPressCount = 0;
+  // A letter that also steers may be down still: its release must not press the selected key.
+  upHeld = downHeld = rightHeld = confirmHeld = false;
+  if (mappedInput.hasTouchHardware()) buttonSelectionVisible = false;
+  cursorPos = std::min(cursorPos, text.length());
+  switch (key.edit) {
+    case typing::Edit::Char: {
+      const char out[2] = {key.ch, '\0'};
+      // The keyboard types letters whatever layer the on-screen one shows, so Telex does not mind the symbols.
+      const bool telex = inputType == InputType::Text && keyboard_layouts::isTelex(layoutIndex);
+      if (!(telex && telex::type(text, cursorPos, key.ch, maxLength))) insertUtf8(out);
+      return true;
+    }
+    case typing::Edit::Enter:
+      if (text.length() < minLength) return true;
+      onComplete(text);
+      return false;
+    case typing::Edit::Escape:
+      onCancel();
+      return false;
+    case typing::Edit::Backspace:
+      backspaceUtf8();
+      return true;
+    case typing::Edit::Delete:
+      text.erase(cursorPos, utf8Next(text, cursorPos) - cursorPos);
+      return true;
+    case typing::Edit::Left:
+      cursorPos = utf8Prev(text, cursorPos);
+      return true;
+    case typing::Edit::Right:
+      cursorPos = utf8Next(text, cursorPos);
+      return true;
+    case typing::Edit::Home:
+      cursorPos = 0;
+      return true;
+    case typing::Edit::End:
+      cursorPos = text.length();
+      return true;
+  }
+  return true;
+}
+
 void KeyboardEntryActivity::loop() {
+  typing::Key typed;
+  bool typedAny = false;
+  while (typing::session().take(typed)) {
+    if (!typeKey(typed)) return;
+    typedAny = true;
+  }
+  if (typedAny) requestUpdate();
+
 #if CROSSINK_APP_CAP_TOUCH
   if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
     onCancel();
@@ -833,7 +900,15 @@ void KeyboardEntryActivity::render(RenderLock&&) {
                           metrics.verticalSpacing * 4 + metrics.keyboardVerticalOffset;
   int inputHeight = 0;
 
-  std::string displayText = displayTextForCurrentState();
+  // These two hide the members of the same name, which belong to the main task.
+  std::string text;
+  size_t cursorPos = 0;
+  {
+    std::lock_guard<std::mutex> lock(shownMutex);
+    text = shownText;
+    cursorPos = shownCursorPos;
+  }
+  std::string displayText = displayTextFor(text, cursorPos);
 
   const bool isPassword = (inputType == InputType::Password);
   const int effectiveMargin = textFieldMargin();
@@ -1175,7 +1250,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   // the same key again) must survive an older refresh completing.
   uint32_t expected = feedback;
   if (feedback && pendingFeedback.compare_exchange_strong(expected, 0)) {
-    requestUpdate();  // Remove the flash even if typing has stopped.
+    Activity::requestUpdate();  // Remove the flash even if typing has stopped.
   }
 #endif
 }

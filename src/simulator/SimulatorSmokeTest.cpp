@@ -25,6 +25,7 @@
 #include <fstream>
 
 #include "BookFontSystem.h"
+#include "BluetoothTypingSmokeTest.h"
 #include "BookmarkListSmokeTest.h"
 #include "ChargingLayoutSmokeTest.h"
 #include "FileMoveSmokeTest.h"
@@ -2017,10 +2018,12 @@ struct ScreenCalibrationSmokeTest {
     keyboard->passwordVisible = false;
     keyboard->cursorMode = false;
     valid &= keyboard->displayTextForCurrentState() == "***é";
+    keyboard->publishText();
     keyboard->render(std::move(lock));
     capture("upstream-password-utf8");
     keyboard->text.clear();
     keyboard->cursorPos = 0;
+    keyboard->publishText();
     keyboard->render(std::move(lock));
     const auto keys = keyboard->keyboardRect();
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -9150,6 +9153,7 @@ class SimulatorSmokeTest {
     if (tickPageAheadSmokeTest()) return;
     if (tickChargingLayoutSmokeTest()) return;
     if (tickFileMoveSmokeTest()) return;
+    if (tickBluetoothTypingSmokeTest()) return;
 
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();
