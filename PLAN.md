@@ -17,7 +17,6 @@ Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục
 | Đang làm (đợt 11) | 217, 219, 228, 258 |
 | Chờ chủ chọn, mọi máy | 134 dọn giao diện (nhỏ); 250 tạo và đăng lại font thẻ (nhỏ); 260 cắm sạc lúc ngủ thì dàn trang (vừa); 261 ảnh JPEG mịn hơn (nhỏ); 262 bớt tra bảng chữ (nhỏ, chưa đo); 264 cân dòng khi bật ngắt từ (vừa) |
 | Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 128 ghi âm; 190 nghe nhạc; 263 app Lua đầy màn hình |
-| Chờ người khác báo thêm | 224 ảnh lỗi gói ngôn ngữ |
 | Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
 | Phát hành | Đợt 9, 10, 11, sau khi thử máy và chủ bảo |
 
@@ -219,10 +218,6 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 228. **X3: quét Thư viện báo "prior index read failed"** (nhật ký thẻ 2026-12-29, ở cuốn 141 rồi 359; tệp `library.idx` giống hệt
      bản sao lưu nên không hỏng), hai lần liền thì thôi quét. Cũng có hai lần khựng 15-17 giây khi đang quét. Chưa rõ nguyên nhân;
      nhật ký ở `~/x3-card-backup/logs-20261229-1224`.
-224. **Có người báo tải gói ngôn ngữ lỗi trên 2.19.2, "Downloads unavailable"** (chủ chuyển lại 2026-12-29, chưa rõ máy).
-     Gói trên GitHub tải được, đúng mã. Trong bản này không đường nào mở màn hình có câu đó (tải lỗi thì ghi "Could not
-     download the language pack"). **Chủ thử trên X3 chạy 2.19.2 ngày 2026-12-29: tải được** (nhật ký: tải và kiểm mã đều 0), không tái
-     hiện được. Chờ ảnh và loại máy của người báo.
 216. **(máy)** **Mỗi lần mở sách lại dàn trang lại** (chủ báo 2026-12-26, Plus, "Toàn bộ phần", font trên thẻ). Hai
      nguyên nhân, tái hiện trên giả lập; sửa cả hai trong đợt 3 (chủ duyệt, 2026-12-27):
      - Font `.cpfont`: tối đa hai cỡ chữ phụ (tiêu đề) chỉ được nạp khi RAM trong còn 96 KB + cỡ đó; cỡ nào nạp được lại
@@ -823,7 +818,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 - 2026-12-30: thôi theo dõi, code đã phát hành giữ nguyên: **194** X4 Classic, Desk chạy pin (đồng hồ nháy mỗi phút sửa ở v2.15.0, người báo có thể vẫn
   còn; thoát Desk phải giữ nút nguồn: chưa rõ lý do); **196** Vạn Quyển, thanh thiên kiếp tràn sau menu (sửa ở v2.17.0); **204** X4 Classic, lật nhanh bị
-  hụt và bóng chữ (sửa ở v2.19.1). Có người báo lại thì mở lại; chi tiết: git, PLAN.md trước ngày này.
+  hụt và bóng chữ (sửa ở v2.19.1). **224** có người báo tải gói ngôn ngữ
+  lỗi "Downloads unavailable" trên 2.19.2: không tái hiện được, chủ thử trên X3 thì tải được. Có người báo lại thì mở lại; chi tiết: git, PLAN.md trước ngày này.
 - 2026-12-30: **259** kiểm chứng chỉ HTTPS khi đồng bộ và tải tệp (chủ: không làm). Đồng bộ, OPDS, font, gói ngôn ngữ, từ điển, giọng đọc vẫn mã hoá
   mà không kiểm máy chủ (`setInsecure()`); hỏi bản firmware mới thì có kiểm. Nếu làm lại: bộ chứng chỉ gốc đã nằm sẵn trong firmware (`x509_crt_bundle`).
 - 2026-12-30, thử rồi bỏ theo điều kiện đã đặt: **251** lưới nhiễu xanh 8x8 cho ảnh trong sách: ở 4 mức xám không đẹp hơn, mảng xám truyện tranh xấu
