@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-30, v2.21.0 released, batch 9 merged in main, unreleased)
+## Where things stand (2026-12-30, v2.21.0 released, batches 9 and 10 merged in main, unreleased)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -22,7 +22,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     Section cache 165 / 0xB5. Checked at
     36f87eca4: 3333 host tests without a failure, 17 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-9-36f87eca4 (flash X3 97.1%, X4 Pro 97.7%, X4 Classic 94.6%, Plus 91.2%). On no real reader.
-  - **Batch 10 (2026-12-30): 254, 255, 256, 257 done and reviewed, merged for trial on `trial/batch-10`, waiting for the owner's yes to go into main.**
+  - **Batch 10 (2026-12-30): 254, 255, 256, 257 done and reviewed, merged in main (845404258, owner's yes), not pushed, not released.**
     Branches: `feat/toc-folding`, `feat/word-hold-actions`, `feat/bluetooth-typing`, `feat/resume-downloads`. 251 and 252 were tried and dropped
     (PLAN "Đã bỏ"; `feat/image-dither` and `feat/one-pass-gray` keep the trials and their measuring tools, never merge them).
     Checked at 21dd588a8: 3481 host tests, 21 smoke routes, four firmwares in C:/Users/VuTQ/firmware-builds/batch-10-21dd588a8 (flash X3 97.4%,
