@@ -638,6 +638,15 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      182 rút gọn Carousel). Còn xem: thời gian vẽ Hôm nay trên X3 (đọc bìa 5 lần thay vì 3), máy xoay ngang.
 ## K. Chờ chủ dự án quyết
 
+Danh sách lọc 2026-12-30, gửi chủ chọn cho đợt 12 (chưa chọn, chưa viết code): 250 (đăng font), 134 (phần khẩu vị), 260-264 dưới đây; Plus: 84, 85, 86,
+90, 128, 190.
+
+260. [vừa] **Cắm sạc khi máy đã ngủ thì dàn trang sẵn** (phần để ngỏ của 212): cần đường khởi động riêng khi có điện USB. Chưa tìm hiểu kỹ.
+261. [nhỏ] **Ảnh JPEG trong sách mịn hơn bằng khuếch tán sai số**, như PNG thu nhỏ đang có (ý phụ của 251). Chỉ giữ nếu ảnh so sánh đẹp hơn.
+262. [nhỏ] **Bớt số lần tra bảng chữ khi vẽ trang** (ý phụ của 252). Phải đo trên X3 trước và sau.
+263. [vừa] **App Lua dùng hết màn hình Plus**: nhiều app bố cục theo cỡ X4 nên chỉ chiếm một phần màn (thấy ở 134).
+264. [lớn] **Chia dòng đều cả đoạn kiểu Knuth-Plass** (#4522): khoảng cách chữ đều hơn, nhưng đổi mọi trang của mọi sách.
+
 (119 và 142 đã duyệt 2026-12-11, xem nhóm N.)
 
 (188 đã làm 2026-12-25: xem "Đã xong".)
