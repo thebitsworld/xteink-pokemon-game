@@ -584,7 +584,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 - **Wi-Fi Transmit Power**: Lower it if the reader drops off a nearby router; the default suits most homes.
 - **New Hotspot Password**: Makes a new password for **Create Hotspot**; devices that joined before need it to join again.
 
-- **Remotes & controllers** (under **Bluetooth**; X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad. The page turners Free 2, Free2-R, Free3, Free3-R, Smart 1-E and BOOX Keypage turn pages without learning their buttons. Besides the page and menu controls, learned buttons can toggle the frontlight, Quick Lock (and unlock), refresh the screen or take a screenshot.
+- **Remotes & controllers** (under **Bluetooth**; X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad. The page turners Free 2, Free2-R, Free3, Free3-R, Smart 1-E and BOOX Keypage turn pages without learning their buttons. Besides the page and menu controls, learned buttons can toggle the frontlight, Quick Lock (and unlock), refresh the screen or take a screenshot. A keyboard also types text, see [below](#typing-on-a-bluetooth-keyboard).
 
 - **Sound output** and **Speaker volume** (Metalio E-INK4 Plus, under **Sound**): Where read aloud, audiobooks and the AI's answers play (the speaker, Bluetooth headphones or USB-C earbuds), with **Play a test tone**, and the speaker's volume. Each of them picks the output when it starts: USB-C earbuds if plugged in, else the saved Bluetooth headphones if they connect, else the speaker (the voice assistant: USB-C earbuds or the speaker). USB-C earbuds are digital USB-C earbuds or a USB-C DAC dongle; passive USB-C-to-3.5 mm adapters do not work. Unplug any charger or computer cable first: the Plus powers the earbuds from its battery and does not charge meanwhile. Unplugging the earbuds goes back to the speaker.
 
@@ -604,6 +604,30 @@ Which entries you see depends on your device. Button devices show **Front Button
 - **Read aloud settings** (Metalio E-INK4 Plus): Voice, speed, size and highlight for reading a book aloud; the same page as in the Reader Menu.
 
 - **Plugins**: Turn plugins on or off; installed plugins open from **Apps > Plugins**.
+
+##### Typing on a Bluetooth Keyboard
+
+Pair the keyboard under **Remotes & controllers** first. Then, whenever the on-screen keyboard is open (a Wi-Fi password, a search, a name), type on it:
+
+- Letters, digits and signs as on a **US keyboard**, with **Shift** and **Caps Lock**, and the number pad. A key held down repeats.
+- **Backspace** and **Delete** remove a character. **Left**, **Right**, **Home** and **End** move the cursor; **Up** and **Down** go to the start and the end.
+- **Enter** is **OK**, **Esc** goes back without saving.
+- With the **Tiếng Việt** layout chosen on the on-screen keyboard, the keyboard types Telex too. Passwords, user names, network names and addresses are typed letter for letter, on both keyboards. The other layouts do not change what the Bluetooth keyboard types.
+
+The reader has to tell a keyboard from a page turner or gamepad that calls itself one. It does so at the first capital, digit, sign or letter other than **A D J K S W X Z** typed in a text entry, and remembers the device (until **Forget paired devices**), so this happens once. Until then the space bar and those eight letters are the buttons they are on a gamepad, and so are the arrow keys, **Enter** and **Backspace**:
+
+- **W A S D** and space only move the highlight on the on-screen keyboard. The reader adds them to the text once the next letter follows within 2 seconds.
+- **X** and **K** also press the highlighted key, which can leave a wrong character: remove it with **Backspace** after the next letter.
+- **Z**, **J** and **Backspace** go back and close the text entry: open it again and start with another letter, or type any other letter first and delete it.
+
+A key learned under **Controller buttons** stays that button and never types, and a device on which such a button was used is taken for a remote until it connects again. If your keyboard does not type, reset the learned buttons. Keyboards that send their keys only as a bitmap ("N-key rollover") and keyboards with a built-in multi-touch touchpad do not type.
+
+On every other screen the keyboard is a remote again: arrows and **Page Up** / **Page Down** turn pages, **Enter** selects, **Esc** goes back. If the keyboard disconnects while you type, the text stays; go on with the on-screen keyboard or wait for it to connect again.
+
+| Reader | Where a Bluetooth keyboard types |
+| --- | --- |
+| X4 Pro, X4 Classic, Metalio E-INK4 Plus | Wherever Bluetooth is on. It is paused in Desk, on the AI screens and while Wi-Fi is kept connected from the swipe-down panel |
+| X3, X4 | Only while a book is open (searching in it): Bluetooth is off everywhere else to leave memory free, so **Wi-Fi passwords need the on-screen keyboard** |
 
 #### 3.6.6 System
 

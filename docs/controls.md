@@ -39,6 +39,9 @@ others, the reader learns which button does what; besides the direction, select
 and back controls, a learned button can toggle the frontlight, Quick Lock (and
 unlock), refresh the screen or take a screenshot.
 
+A paired **keyboard** also types text; see
+[Typing on a Bluetooth Keyboard](./user-guide.md#typing-on-a-bluetooth-keyboard).
+
 ## Moving Through Lists (Button Devices)
 
 Outside the reader, the buttons work the same way on every tab (Today, Library,

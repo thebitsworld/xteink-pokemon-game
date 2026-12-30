@@ -294,6 +294,8 @@ add_subdirectory(input_wake)
 add_subdirectory(button_navigation)
 add_subdirectory(button_capture)
 add_subdirectory(held_release_suppression)
+add_subdirectory(bluetooth_typing)
+add_subdirectory(bluetooth_input)
 add_subdirectory(book_list_facts)
 
 add_test(NAME GposKerningTest

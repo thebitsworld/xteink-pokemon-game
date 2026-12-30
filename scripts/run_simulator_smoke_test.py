@@ -640,6 +640,8 @@ def run_smoke(args: argparse.Namespace) -> int:
         if args.toc_folding:
             env["CROSSINK_SIMULATOR_SMOKE_TOC_FOLDING"] = "1"
             write_nested_contents_book(temp_root / "fs_" / simulator_book_path.lstrip("/"))
+        if args.bluetooth_typing:
+            env["CROSSINK_SIMULATOR_SMOKE_BLUETOOTH_TYPING"] = "1"
         if args.file_moves:
             env["CROSSINK_SIMULATOR_SMOKE_FILE_MOVES"] = "1"
             with socket.socket() as probe:
@@ -730,6 +732,10 @@ def run_smoke(args: argparse.Namespace) -> int:
 
     if args.toc_folding and "Simulator smoke test passed: contents folding" not in proc.stdout:
         print("Simulator did not complete the contents folding checks", file=sys.stderr)
+        return 2
+
+    if args.bluetooth_typing and "Simulator smoke test passed: bluetooth typing" not in proc.stdout:
+        print("Simulator did not complete the Bluetooth typing checks", file=sys.stderr)
         return 2
 
     if args.file_moves and "Simulator smoke test passed: file moves" not in proc.stdout:
@@ -889,6 +895,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--support-export", action="store_true", help="Check support export privacy, scopes, cancellation and failure preservation")
     parser.add_argument("--charging-layout", action="store_true", help="Check books laid out while asleep on a charger: stops, finishes, keeps settings, and the reader takes the chapters")
     parser.add_argument("--toc-folding", action="store_true", help="Check folding a table of contents of two levels with the keys: what a hold does, the chapter opened, and what is kept")
+    parser.add_argument("--bluetooth-typing", action="store_true", help="Check that a Bluetooth keyboard types in the text entry screen and nowhere else")
     parser.add_argument("--file-moves", action="store_true", help="Check that reading data follows a book moved from the web page or over WebDAV")
     parser.add_argument("--page-ahead", action="store_true", help="Check turns to a page drawn ahead: the same planes and pages, dropped by changes, stopped by keys, idle afterwards (X4 Pro)")
     parser.add_argument("--bookmarks", action="store_true", help="Check long bookmark lists from Home and the reader, scrolling, deletion and jumps; captures via --about-captures")
