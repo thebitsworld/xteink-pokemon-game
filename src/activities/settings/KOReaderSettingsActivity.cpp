@@ -185,7 +185,7 @@ void KOReaderSettingsActivity::handleSelection() {
   switch (selectedIndex) {
     case ROW_USERNAME:
       startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_KOREADER_USERNAME),
-                                                                     KOREADER_STORE.getUsername(), 64, InputType::Text),
+                                                                     KOREADER_STORE.getUsername(), 64, InputType::Credential),
                              [this](const ActivityResult& result) {
                                if (!result.isCancelled) {
                                  const auto& kb = std::get<KeyboardResult>(result.data);
@@ -196,7 +196,7 @@ void KOReaderSettingsActivity::handleSelection() {
       break;
     case ROW_PASSWORD:
       startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_KOREADER_PASSWORD),
-                                                                     KOREADER_STORE.getPassword(), 64, InputType::Text),
+                                                                     KOREADER_STORE.getPassword(), 64, InputType::Credential),
                              [this](const ActivityResult& result) {
                                if (!result.isCancelled) {
                                  const auto& kb = std::get<KeyboardResult>(result.data);
@@ -237,7 +237,7 @@ void KOReaderSettingsActivity::handleSelection() {
       const size_t slot = selectedIndex == ROW_CUSTOM_HEADER_1 ? 0 : 1;
       auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(
           renderer, mappedInput, I18N.get(ROW_LABELS[selectedIndex]),
-          formatHttpHeaderLine(KOREADER_STORE.getCustomHeaders()[slot]), 160, InputType::Text);
+          formatHttpHeaderLine(KOREADER_STORE.getCustomHeaders()[slot]), 160, InputType::Credential);
       if (!keyboard) {
         LOG_ERR("KOSync", "Cannot allocate header keyboard");
         break;

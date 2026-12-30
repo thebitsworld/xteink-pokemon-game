@@ -53,6 +53,9 @@ enum class WifiSelectionState {
  * The onComplete callback receives true if connected successfully, false if cancelled.
  */
 class WifiSelectionActivity final : public Activity {
+#ifdef SIMULATOR
+  friend struct BluetoothTypingSmokeTest;
+#endif
   ButtonNavigator buttonNavigator;
 
   WifiSelectionState state = WifiSelectionState::SCANNING;

@@ -31,6 +31,9 @@ constexpr PreservedCacheFile EPUB_USER_STATE_FILES[] = {
     {"progress.bin.bak", "upload_preserve_progress.bin.bak"},
     {"reader_settings.bin", "upload_preserve_reader_settings.bin"},
     {"reading_speed.bin", "upload_preserve_reading_speed.bin"},
+    // Checked against the new contents table when it is read (TocFolding::loadState).
+    {"toc-folds.bin", "upload_preserve_toc-folds.bin"},
+    {"toc-folds.bin.bak", "upload_preserve_toc-folds.bin.bak"},
     {"dictionary_history.txt", "upload_preserve_dictionary_history.txt"},
     {"dictionary_history.txt.bak", "upload_preserve_dictionary_history.txt.bak"},
     {"reading_stats_off", "upload_preserve_reading_stats_off"},

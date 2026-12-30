@@ -655,6 +655,8 @@ bool BookMetadataCache::buildBookBin(const std::string& epubPath, const BookMeta
   }
 
   const bool buildFilesClosed = closeBuildFiles();
+  const std::string tocLevels = cachePath + TOC_LEVELS_FILE;
+  if (Storage.exists(tocLevels.c_str())) Storage.remove(tocLevels.c_str());
   if (buildIoFailure || !buildFilesClosed || !OwnedFileSwap::publish(finalPath, staged)) {
     LOG_ERR("BMC", "Failed to publish book metadata");
     Storage.remove(staged.c_str());
@@ -933,6 +935,35 @@ bool BookMetadataCache::visitSpine(const SpineVisitor visit, void* const context
       return false;
     }
     visit(context, i, tocIndex, cumulativeSize);
+  }
+  return true;
+}
+
+bool BookMetadataCache::visitTocLevels(const TocLevelVisitor visit, void* const context) {
+  if (!loaded || tocCount == 0) return false;
+  const size_t fileSize = bookFile.size();
+  uint32_t first = 0;
+  if (!bookFile.seek(lutOffset + static_cast<size_t>(spineCount) * sizeof(uint32_t)) ||
+      !readPodChecked(bookFile, first, fileSize) || !bookFile.seek(first)) {
+    return false;
+  }
+  serialization::BufferedFileReader reader(bookFile, SPINE_WALK_BUFFER_SIZE);
+  for (int i = 0; i < tocCount; ++i) {
+    // Title, href and anchor are passed over.
+    for (int text = 0; text < 3; ++text) {
+      uint32_t length = 0;
+      if (reader.read(&length, sizeof(length)) != sizeof(length) || length > MAX_BUILD_ENTRY_STRING_BYTES ||
+          !reader.seek(reader.position() + length)) {
+        return false;
+      }
+    }
+    uint8_t level = 0;
+    int16_t spineIndex = -1;
+    if (reader.read(&level, sizeof(level)) != sizeof(level) ||
+        reader.read(&spineIndex, sizeof(spineIndex)) != sizeof(spineIndex)) {
+      return false;
+    }
+    visit(context, i, level);
   }
   return true;
 }

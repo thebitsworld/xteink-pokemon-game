@@ -97,6 +97,16 @@ struct RawButtonEvent {
   }
 };
 
+// xteink-pokemon: every key a keyboard holds, as its report said, for an app that types text and needs what the key
+// events leave out: releases, modifiers alone, and keys that stay down while others are pressed.
+struct KeyboardReport {
+  uint8_t mods = 0;     // HID modifier bitmask
+  uint8_t keys[6] = {}; // HID usages, 0 = empty slot, all 0x01 = too many keys down
+  // Where a RawButtonEvent of this report names a key: its report id, and the byteIndex of the first key slot.
+  uint8_t reportId = 0;
+  uint8_t firstKeyByte = 0;
+};
+
 // A BLE device seen during a scan.
 struct DiscoveredDevice {
   char addr[18] = {0};  // "AA:BB:CC:DD:EE:FF"
@@ -226,6 +236,11 @@ class BleKeyboardHost {
   // no change. A press only goes in with room left for its release; when the
   // ring is full the whole press is dropped, never a release alone.
   bool popRawButton(RawButtonEvent& out);
+  // xteink-pokemon: pop the next change of the keys held on a keyboard: the key array its report map declares, never a
+  // gamepad's or a media key's report. In the ring before the raw edges of the same report. When the ring is full
+  // the newest entry is replaced, so the last one always says what is held now. A link that drops
+  // leaves one report with no key.
+  bool popKeyboardReport(KeyboardReport& out);
 
   // --- Internal: called by the NimBLE backend (not for app use). These keep the
   // public header free of NimBLE types — the .cpp translates BLE objects into
@@ -244,6 +259,7 @@ class BleKeyboardHost {
   bool pushRawLocked(uint32_t code, bool pressed, uint32_t atMs, uint8_t keycode, uint8_t mods, uint8_t keep,
                      bool wasRest = false);
   void ingestRawEdge(const uint8_t* data, size_t len, uint32_t now, uint32_t lastMs);
+  void pushKeyboardReport(uint8_t mods, const uint8_t (&keys)[6], uint8_t reportId, uint8_t firstKeyByte);  // xteink-pokemon
   void enqueue(const KeyEvent& ev);    // ring push (spinlock-guarded)
   void emitUsage(uint8_t usage, uint8_t mods);  // translate + enqueue
   void persistBonds();
@@ -283,6 +299,13 @@ class BleKeyboardHost {
   volatile uint32_t heldSince_ = 0;
   volatile uint32_t lastRepeat_ = 0;
   uint8_t prevKeys_[6] = {0};  // backend-task only
+
+  // xteink-pokemon: KeyboardReport ring and the last one put in. Guarded by the ring lock.
+  static constexpr uint8_t kReportQueueLen = 16;
+  KeyboardReport reports_[kReportQueueLen];
+  uint8_t reportFirst_ = 0;
+  uint8_t reportCount_ = 0;
+  KeyboardReport lastReport_;
 
   // Raw button edges (RawButtonEvent), their own ring. rawCode_ is the button the
   // last frame held (0 = none); rawReports_ counts frames that repeated it, which

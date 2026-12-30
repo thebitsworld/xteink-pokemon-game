@@ -2651,6 +2651,12 @@ BookMetadataCache::TocEntry Epub::getTocItem(const int tocIndex) const {
   return bookMetadataCache->getTocEntry(tocIndex);
 }
 
+bool Epub::visitTocLevels(const BookMetadataCache::TocLevelVisitor visit, void* const context) const {
+  return bookMetadataCache && bookMetadataCache->visitTocLevels(visit, context);
+}
+
+uint32_t Epub::metadataCacheBytes() const { return bookMetadataCache ? bookMetadataCache->fileBytes() : 0; }
+
 int Epub::getTocItemsCount() const {
   if (!bookMetadataCache || !bookMetadataCache->isLoaded()) {
     return 0;

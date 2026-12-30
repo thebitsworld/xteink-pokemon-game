@@ -1184,9 +1184,12 @@ void SettingsActivity::openStringEditor(const SettingInfo& setting) {
 
   const size_t maxLength = setting.stringMaxLen > 0 ? setting.stringMaxLen - 1 : 0;
   const size_t minLength = setting.nameId == StrId::STR_DEVICE_NAME ? CrossPointSettings::MIN_DEVICE_NAME_LENGTH : 0;
+  const bool address =
+      setting.nameId == StrId::STR_DESK_PC_ADDRESS || setting.nameId == StrId::STR_DESK_CALENDAR_ADDRESS;
+  const InputType inputType = address || setting.obfuscated ? InputType::Credential : InputType::Text;
   const SettingInfo selectedSetting = setting;
   startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, I18N.get(setting.nameId),
-                                                                 initialText, maxLength, InputType::Text, minLength),
+                                                                 initialText, maxLength, inputType, minLength),
                          [this, selectedSetting](const ActivityResult& result) {
                            if (result.isCancelled) {
                              requestUpdate();
@@ -1660,7 +1663,14 @@ void SettingsActivity::toggleCurrentSetting() {
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
     // Toggle the boolean value using the member pointer
     const bool currentValue = SETTINGS.*(setting.valuePtr);
+    const uint8_t wordHoldBefore = SETTINGS.wordHoldActions();
     SETTINGS.*(setting.valuePtr) = !currentValue;
+    if (isWordHoldSwitch(setting) && CrossPointSettings::keepWordHoldAction(SETTINGS, wordHoldBefore)) {
+      optionPopup.show(setting.nameId, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); });
+      optionPopup.setDetails(tr(STR_WORD_HOLD_KEEP_ONE));
+      requestUpdate();
+      return;
+    }
   } else if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     const uint8_t currentValue = SETTINGS.*(setting.valuePtr);
     const uint8_t currentIndex = enumDisplayIndexForRawValue(setting, currentValue);

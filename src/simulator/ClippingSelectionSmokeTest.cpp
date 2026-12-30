@@ -21,6 +21,7 @@
 #include "activities/reader/DictionaryWordSelectActivity.h"
 #include "activities/reader/EpubReaderActivity.h"
 #include "activities/reader/EpubReaderDrawerActivity.h"
+#include "util/WordHoldActions.h"
 
 extern ActivityManager activityManager;
 extern GfxRenderer renderer;
@@ -86,15 +87,17 @@ void verifyOverlayBounds() {
       };
       for (const auto point : {TextSelectionOverlay::Rect{safe.x, safe.y, 1, 1},
                                TextSelectionOverlay::Rect{safe.right(), safe.bottom(), 1, 1}}) {
-        for (const bool lookup : {false, true}) {
+        for (uint8_t offered = 1; offered < 1u << TextSelectionOverlay::actionCount; ++offered) {
           TextSelectionOverlay::Layout layout;
-          TextSelectionOverlay::placeActions(renderer, layout, point, point, lookup);
+          TextSelectionOverlay::placeActions(renderer, layout, point, point, offered);
           require(inside(layout.bar), "Scaled or rotated toolbar escaped usable screen bounds");
           for (const auto& button : layout.actions) {
             require(inside(button), "Scaled or rotated toolbar escaped usable screen bounds");
           }
-          require(layout.actions[TextSelectionOverlay::lookupAction].empty() != lookup,
-                  "Look Up visibility does not follow dictionary availability");
+          for (int action = 0; action < TextSelectionOverlay::actionCount; ++action) {
+            require(layout.actions[action].empty() == !(offered & (1u << action)),
+                    "The toolbar does not show the offered actions");
+          }
         }
         for (const bool left : {false, true}) {
           for (const bool isStart : {false, true}) {
@@ -111,7 +114,7 @@ void verifyOverlayBounds() {
         TextSelectionOverlay::Layout layout;
         layout.start = TextSelectionOverlay::handle(safe, word, true, true);
         layout.end = TextSelectionOverlay::handle(safe, word, false, false);
-        TextSelectionOverlay::placeActions(renderer, layout, word, word, true);
+        TextSelectionOverlay::placeActions(renderer, layout, word, word, word_hold::LOOKUP | word_hold::HIGHLIGHT);
         const bool atTop = wordY == safe.y;
         require(layout.showPointer && layout.pointerUp == atTop, "Toolbar did not flip below a top-edge selection");
         require(atTop ? layout.bar.y >= layout.end.dot.bottom() : layout.bar.bottom() <= layout.start.dot.y,
@@ -136,7 +139,7 @@ void verifyOverlayBounds() {
         TextSelectionOverlay::Layout layout;
         layout.start = TextSelectionOverlay::handle(safe, first, true, true);
         layout.end = TextSelectionOverlay::handle(safe, last, false, false);
-        TextSelectionOverlay::placeActions(renderer, layout, first, last, true);
+        TextSelectionOverlay::placeActions(renderer, layout, first, last, word_hold::LOOKUP | word_hold::HIGHLIGHT);
         require(inside(layout.bar) && !layout.showPointer, "Fallback toolbar placement escaped the screen");
         for (const auto* handle : {&layout.start, &layout.end}) {
           require(!overlaps(layout.bar, handle->dot) && !overlaps(layout.bar, handle->stem),
@@ -409,6 +412,8 @@ bool ClippingSelectionSmokeTest::tick() {
   static int holdX = 0, holdY = 0, synonymX = 0, synonymY = 0;
   static uint8_t dictionaryDefinitionWaitTicks = 0;
   static int holdMode = 0;
+  static int switchMode = 0;
+  static size_t switchCount = 0;
   if (millis() - lastStep < 250 || RenderLock::peek()) return false;
   lastStep = millis();
   auto* reader = dynamic_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity());
@@ -601,6 +606,24 @@ bool ClippingSelectionSmokeTest::tick() {
       break;
     case 21: {
       require(reader, "Outside tap did not dismiss selection");
+      if (switchMode < 5) {
+        // PLAN 255, still without a dictionary: Look Up alone, Highlight alone, everything off, Highlight alone after a
+        // drag, and word lookup from the menu, which ignores the switches.
+        SETTINGS.wordHoldAction = CrossPointSettings::WORD_HOLD_ASK;
+        SETTINGS.wordHoldLookup = switchMode == 0 || switchMode == 4;
+        SETTINGS.wordHoldHighlight = switchMode == 1 || switchMode == 3;
+        SETTINGS.wordHoldAskAi = 0;
+        switchCount = CLIPPINGS.clippingCount();
+        if (switchMode == 4) {
+          reader->openWordSelect(false);
+          stage = 103;
+          break;
+        }
+        mappedInputManager.simulatorInjectTouchDown(holdX, holdY);
+        stage = 100;
+        break;
+      }
+      SETTINGS.wordHoldLookup = SETTINGS.wordHoldHighlight = SETTINGS.wordHoldAskAi = 1;
       // Install the fixtures after the checks for reading without a dictionary.
       std::filesystem::create_directories("fs_/.dictionaries");
       std::filesystem::copy("fs_/dictionary-smoke", "fs_/.dictionaries/Primary",
@@ -638,6 +661,62 @@ bool ClippingSelectionSmokeTest::tick() {
       stage = 87;
       break;
     }
+    case 100:
+      if (!selection) {
+        --stage;
+        break;
+      }
+      if (switchMode == 3) {
+        moveEndpoint(selection->navigator.getCurrentFlatIndex() + 3);
+        stage = 106;
+        break;
+      }
+      mappedInputManager.simulatorInjectTouchRelease(holdX, holdY);
+      break;
+    case 106:
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+      stage = 101;
+      break;
+    case 103:
+      selectWord();
+      break;
+    case 104:
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+      break;
+    case 105:
+      actionsReady();
+      press(TextSelectionOverlay::Rect{0, 0, 2, 2});
+      stage = 102;
+      break;
+    case 101:
+      if (switchMode == 2) {
+        actionsReady();
+        capture("word-hold-all-off");
+        press(TextSelectionOverlay::Rect{0, 0, 2, 2});
+        break;
+      }
+      if (!reader) {
+        --stage;
+        break;
+      }
+      if (switchMode == 1 || switchMode == 3) {
+        require(CLIPPINGS.clippingCount() == switchCount + 1, "Highlight alone did not save once");
+        const auto* clipping = CLIPPINGS.clippingAt(switchCount);
+        require(clipping && (clipping->endWordIndex > clipping->startWordIndex) == (switchMode == 3),
+                "Highlight alone did not save the held words");
+        RenderLock lock;
+        require(CLIPPINGS.removeClippingAt(switchCount), "Could not remove the highlight");
+      } else {
+        require(CLIPPINGS.clippingCount() == switchCount, "Look Up alone saved a clipping");
+      }
+      ++switchMode;
+      stage = 21;
+      break;
+    case 102:
+      mappedInputManager.simulatorInjectTouchRelease(x, y);
+      ++switchMode;
+      stage = 21;
+      break;
     case 87:
       require(reader, "Long press did not return to reader");
       SETTINGS.wordHoldAction = CrossPointSettings::WORD_HOLD_LOOKUP;
@@ -719,15 +798,18 @@ bool ClippingSelectionSmokeTest::tick() {
           --stage;
           break;
         }
-        const std::string expectedPrimary = holdMode == 4 ? "/.dictionaries/Zeta/dict" : "/.dictionaries/Primary/dict";
-        const std::string expectedSource = holdMode == 4 ? expectedPrimary : "/.dictionaries/Fallback/dict";
+        const std::string expectedPrimary = holdMode >= 4 ? "/.dictionaries/Zeta/dict" : "/.dictionaries/Primary/dict";
+        const std::string expectedSource = holdMode >= 4 ? expectedPrimary : "/.dictionaries/Fallback/dict";
         require(definition->foundLocation.folderPath == expectedSource && definition->headword == "the",
                 "Direct lookup did not open the fallback definition");
         require(Dictionary::readConfiguredDictPath() == expectedPrimary, "Fallback changed the primary");
         if (holdMode == 3)
           require(definition->historyStatus == LookupHistory::Status::AltForm && definition->historyWord == "bottom",
                   "Secondary alternate form was not resolved");
-        capture(holdMode == 4 ? "word-hold-primary" : holdMode == 3 ? "word-hold-synonym" : "word-hold-fallback");
+        capture(holdMode == 5   ? "word-hold-lookup-only"
+                : holdMode == 4 ? "word-hold-primary"
+                : holdMode == 3 ? "word-hold-synonym"
+                                : "word-hold-fallback");
         mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
         stage = 86;
       }
@@ -751,6 +833,15 @@ bool ClippingSelectionSmokeTest::tick() {
         stage = holdMode == 4 ? 87 : 82;
         break;
       }
+      if (holdMode == 4) {
+        // PLAN 255: Look Up alone looks a word up at once where Ask would show the toolbar.
+        ++holdMode;
+        SETTINGS.wordHoldAction = CrossPointSettings::WORD_HOLD_ASK;
+        SETTINGS.wordHoldHighlight = SETTINGS.wordHoldAskAi = 0;
+        stage = 82;
+        break;
+      }
+      SETTINGS.wordHoldHighlight = SETTINGS.wordHoldAskAi = 1;
 
       reader->openWordSelect(false);
       stage = 22;

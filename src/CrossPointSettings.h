@@ -557,6 +557,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr uint8_t WORD_HOLD_USE_GLOBAL = 3;
   // xteink-pokemon: a held word shows the selection toolbar (look up, highlight, Ask AI) by default.
   uint8_t wordHoldAction = WORD_HOLD_ASK;
+  // Which actions a held word offers (src/util/WordHoldActions.h), PLAN 255. One stays on: keepWordHoldAction().
+  uint8_t wordHoldLookup = 1;
+  uint8_t wordHoldHighlight = 1;
+  uint8_t wordHoldAskAi = 1;
   // Available only on multi-touch hardware; defaults on for pinch font resizing.
   uint8_t pinchFontResizeEnabled = 1;
   // Two-finger twist rotates the reader screen. Multi-touch hardware only.
@@ -1053,6 +1057,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static bool isTwoFingerSwipeActionAvailable(uint8_t action, bool frontlightPresent, bool hasColorTemperature);
   static bool normalizeTwoFingerSwipeActions(CrossPointSettings& settings,
                                              uint8_t CrossPointSettings::* editedField = nullptr);
+  uint8_t wordHoldActions() const;  // the wordHold switches as a word_hold mask
+  // One of the wordHold switches stays on: when a change left none, they go back to `before` (0: all on). True then.
+  static bool keepWordHoldAction(CrossPointSettings& settings, uint8_t before = 0);
   static uint8_t sleepTimeoutEnumToMinutes(uint8_t legacyValue);
   static uint8_t sleepScreenStorageToMode(uint8_t storedValue);
   static uint8_t sleepScreenModeToStorage(uint8_t mode);

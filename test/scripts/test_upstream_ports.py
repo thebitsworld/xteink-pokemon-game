@@ -40,11 +40,12 @@ class KeyboardEntryActivity {
   bool passwordVisible = false, cursorMode = false;
   size_t cursorPos = 0;
   static size_t utf8Prev(const std::string&, size_t);
-  std::string displayTextForCurrentState() const;
+  std::string displayTextForCurrentState() const { return displayTextFor(text, cursorPos); }
+  std::string displayTextFor(const std::string& source, size_t cursor) const;
 };
 '''
 source += function(keyboard, 'size_t KeyboardEntryActivity::utf8Prev(')
-source += function(keyboard, 'std::string KeyboardEntryActivity::displayTextForCurrentState(')
+source += function(keyboard, 'std::string KeyboardEntryActivity::displayTextFor(')
 source += '\nnamespace pluginhttp {\n'
 source += 'using Headers = std::vector<std::pair<std::string, std::string>>;\nbool validHeaders(const Headers&) { return true; }\n'
 source += function(http, 'std::string urlEncodeQuery(')

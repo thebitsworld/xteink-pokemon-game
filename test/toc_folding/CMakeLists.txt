@@ -1,0 +1,3 @@
+add_executable(TocFoldingTest TocFoldingTest.cpp)
+target_link_libraries(TocFoldingTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(TocFoldingTest)

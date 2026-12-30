@@ -1,0 +1,3 @@
+add_executable(WordHoldActionsTest WordHoldActionsTest.cpp)
+target_link_libraries(WordHoldActionsTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(WordHoldActionsTest)

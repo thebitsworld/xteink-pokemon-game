@@ -31,8 +31,9 @@ published for it, with their size and licence. Choose one to download it; choose
 the screen then says so.
 
 Every file is checked against the list's SHA-256 before the dictionary is put in place, and an update replaces the old
-dictionary only when the new one is complete. If the connection is lost, **Retry** goes on from where it stopped. The
-dictionary lands in `/dictionaries` (or `/.dictionaries` if the card has that folder) as a normal StarDict folder;
+dictionary only when the new one is complete. If the connection is lost or you cancel, the next
+download of the same dictionary goes on from where it stopped, also after a restart; only the latest unfinished one is
+kept. The dictionary lands in `/dictionaries` (or `/.dictionaries` if the card has that folder) as a normal StarDict folder;
 folders you copied yourself are never changed. Nothing about you or your books is sent.
 
 Both dictionaries prepared for this, Vietnamese - Vietnamese and English - Vietnamese, are built from
@@ -97,6 +98,11 @@ Under **Settings > Controls > Taps & Gestures > Long-press Text**, choose
 **Clip** to save the word immediately or **Ask** to show the floating
 **Look Up** and **Clip** toolbar. Dragging across words opens the toolbar
 in all three modes.
+The **Long-press: Look Up**, **Long-press: Highlight** and (Metalio Plus)
+**Long-press: Ask AI** switches below it choose what a held word offers. Leave
+only **Look Up** on to look up a word as you lift your finger, or a phrase after
+a drag, with no toolbar. Word lookup from the reader menu always offers
+everything.
 Drag either selection handle to adjust the highlighted range. To select a phrase,
 keep holding after selection opens, drag to the last word, then lift your
 finger. Hold on the page's final word for about one second to continue onto

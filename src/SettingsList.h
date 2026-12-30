@@ -820,18 +820,28 @@ inline std::vector<SettingInfo> buildControlsTiltSettingsList(const std::vector<
   return settings;
 }
 
+// Look Up, Highlight and Ask AI of a held word: CrossPointSettings::keepWordHoldAction leaves one on.
+inline bool isWordHoldSwitch(const SettingInfo& setting) {
+  return setting.valuePtr == &CrossPointSettings::wordHoldLookup ||
+         setting.valuePtr == &CrossPointSettings::wordHoldHighlight ||
+         setting.valuePtr == &CrossPointSettings::wordHoldAskAi;
+}
+
 inline std::vector<SettingInfo> buildControlsTapsGesturesSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
   const bool hasPinch = hasSettingByName(allSettings, StrId::STR_PINCH_FONT_RESIZE);
   const bool hasRotation = hasSettingByName(allSettings, StrId::STR_TWO_FINGER_ROTATION);
   const bool hasTwoFingerSwipe = hasSettingByName(allSettings, StrId::STR_TWO_FINGER_SWIPE_UP);
   const bool hasEdgeGestures = hasSettingByName(allSettings, StrId::STR_LEFT_EDGE_UP);
-  settings.reserve(6 + (hasPinch ? 1u : 0u) + (hasRotation ? 1u : 0u) + (hasTwoFingerSwipe ? 1u : 0u) +
+  settings.reserve(9 + (hasPinch ? 1u : 0u) + (hasRotation ? 1u : 0u) + (hasTwoFingerSwipe ? 1u : 0u) +
                    (hasEdgeGestures ? 1u : 0u));
   addSettingByName(settings, allSettings, StrId::STR_NEXT_PAGE);
   addSettingByName(settings, allSettings, StrId::STR_PREV_PAGE);
   addSettingByName(settings, allSettings, StrId::STR_TAP_ZONES);
   addSettingByName(settings, allSettings, StrId::STR_WORD_HOLD_ACTION);
+  addSettingByName(settings, allSettings, StrId::STR_WORD_HOLD_LOOKUP);
+  addSettingByName(settings, allSettings, StrId::STR_WORD_HOLD_HIGHLIGHT);
+  addSettingByName(settings, allSettings, StrId::STR_WORD_HOLD_ASK_AI);
   if (hasPinch) addSettingByName(settings, allSettings, StrId::STR_PINCH_FONT_RESIZE);
   if (hasRotation) addSettingByName(settings, allSettings, StrId::STR_TWO_FINGER_ROTATION);
   addSettingByName(settings, allSettings, StrId::STR_TAP_HIDE_STATUS_BAR);

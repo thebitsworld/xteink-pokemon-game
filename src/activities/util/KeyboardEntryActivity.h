@@ -4,13 +4,17 @@
 
 #include <atomic>
 #include <cstdint>
+#include <mutex>
 #include <string>
 #include <utility>
 
 #include "activities/Activity.h"
+#include "util/BluetoothTyping.h"
 #include "util/ButtonNavigator.h"
 
-enum class InputType { Text, Password, Url };
+// Credential: text whose exact letters count (passwords, user names, network names, addresses). It looks like Text, but
+// Telex never changes what is typed.
+enum class InputType { Text, Password, Url, Credential };
 
 // Text entry on the FreeInkUI keyboard component: the SDK layout tables and
 // keyboard() do the key rendering and hit-rect registration, InteractionBuffer
@@ -34,12 +38,14 @@ class KeyboardEntryActivity : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  void requestUpdate(bool immediate = false) override;
   bool preventAutoSleep() override { return true; }
   uint8_t inputPollDelayMs() const override { return mappedInput.hasTouchHardware() ? 2 : 10; }
 
  private:
 #ifdef SIMULATOR
   friend struct ScreenCalibrationSmokeTest;
+  friend struct BluetoothTypingSmokeTest;
 #endif
   std::string title;
   std::string text;
@@ -110,6 +116,12 @@ class KeyboardEntryActivity : public Activity {
   // release/acquire ordering pairs the first publish with the main task.
   std::atomic<bool> interactionsReady{false};
 
+  // What render() draws: the main task goes on editing text and cursorPos meanwhile. requestUpdate() refreshes it.
+  std::mutex shownMutex;
+  std::string shownText;
+  size_t shownCursorPos = 0;
+  void publishText();
+
   int delPressCount = 0;
   bool hintVisible = false;
   unsigned long hintShowTime = 0;
@@ -119,7 +131,8 @@ class KeyboardEntryActivity : public Activity {
   void onComplete(std::string text);
   void onCancel();
   InputFieldTouchTarget inputFieldTouchTargetFromPoint(int x, int y, size_t& position) const;
-  std::string displayTextForCurrentState() const;
+  std::string displayTextForCurrentState() const { return displayTextFor(text, cursorPos); }
+  std::string displayTextFor(const std::string& source, size_t cursor) const;
   // Advance of s[start, end) measured in place by temporarily null-terminating
   // at `end` — avoids a substr temporary per measurement.
   int measureRange(std::string& s, int start, int end) const;
@@ -140,6 +153,8 @@ class KeyboardEntryActivity : public Activity {
   // screen needs a repaint; OK/cancel finish the activity instead.
   bool activateValue(int16_t value, bool longPress);
   bool clearAllOrAltOnSelected();
+  // One key of a Bluetooth keyboard. False once it closed the screen.
+  bool typeKey(const typing::Key& key);
 
   void insertUtf8(const char* out);
   bool backspaceUtf8();

@@ -108,23 +108,22 @@ const Handle* handleAt(const Layout& layout, const int x, const int y) {
   return score(layout.start) < score(layout.end) ? &layout.start : &layout.end;
 }
 
-void placeActions(const GfxRenderer& renderer, Layout& layout, Rect firstWord, Rect lastWord,
-                  const bool lookupAvailable, const bool aiAvailable) {
+void placeActions(const GfxRenderer& renderer, Layout& layout, Rect firstWord, Rect lastWord, const uint8_t offered) {
   for (auto& action : layout.actions) action = {};
   layout.bar = {};
   layout.showPointer = false;
-  layout.showIcons = !aiAvailable;
+  layout.showIcons = (offered & (1u << aiAction)) == 0;
   const auto safe = safeArea(renderer);
   if (safe.empty()) return;
   if (firstWord.empty()) firstWord = lastWord;
   if (lastWord.empty()) lastWord = firstWord;
 
   const int font = uiScaleSpec().bodyFontId;
-  const bool visible[actionCount] = {lookupAvailable, true, aiAvailable};
+  const auto visible = [offered](const int action) { return (offered & (1u << action)) != 0; };
   int widths[actionCount] = {};
   int total = 0;
   for (int i = 0; i < actionCount; ++i) {
-    if (!visible[i]) continue;
+    if (!visible(i)) continue;
     const int labelWidth = renderer.getTextWidth(font, label(i), EpdFontFamily::BOLD);
     const int iconWidth = layout.showIcons ? kIconSize + kIconGap : 0;
     widths[i] = std::max(layout.showIcons ? kSegmentMinWidth : kSegmentMinWidth * 3 / 4,
@@ -217,7 +216,7 @@ void placeActions(const GfxRenderer& renderer, Layout& layout, Rect firstWord, R
                                    : barX + barWidth / 2);
   int x = barX;
   for (int i = 0; i < actionCount; ++i) {
-    if (!visible[i]) continue;
+    if (!visible(i)) continue;
     layout.actions[i] = makeRect(x, barY, widths[i], barHeight);
     x += widths[i];
   }

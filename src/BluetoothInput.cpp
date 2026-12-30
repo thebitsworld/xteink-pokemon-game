@@ -28,6 +28,7 @@
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "activities/RenderLock.h"
+#include "util/BluetoothTyping.h"
 
 // The NimBLE host's buffers and pools in PSRAM (linked with --wrap, see
 // [env:pokemon-x4-pro]): the framework's sdkconfig.h pins NimBLE to internal
@@ -57,6 +58,7 @@ constexpr char TAG[] = "BT";
 constexpr char HOST_NAME[] = "Xteink Pokemon";
 constexpr char BUTTONS_PATH[] = "/.crosspoint/bluetooth_buttons.bin";
 constexpr char BUTTONS_TMP_PATH[] = "/.crosspoint/bluetooth_buttons.tmp";
+constexpr char KEYBOARD_PATH[] = "/.crosspoint/bluetooth_keyboard.bin";
 // BTB1: the eight controls; BTB2 adds the action slots (both read).
 constexpr uint8_t BUTTONS_MAGIC_V1[4] = {'B', 'T', 'B', '1'};
 constexpr uint8_t BUTTONS_MAGIC[4] = {'B', 'T', 'B', '2'};
@@ -75,6 +77,11 @@ uint8_t pendingAction = 0;  // CrossPointSettings::SHORT_PWRBTN, 0 = none (IGNOR
 // The connected remote's SDK profile (BleRemoteProfiles.h), looked up once per link.
 int remoteProfile = -1;
 bool remoteProfileKnown = false;
+// The device that last proved to be a keyboard: it types from its first key when it links again. Kept on the card.
+char keyboardAddr[18] = {};
+bool keyboardLoaded = false;
+bool keyboardNoted = false;  // nothing to remember on this link: its address is in keyboardAddr, or was just forgotten
+freeink::KeyboardReport keyboardReport;  // the one roleOfKey() is asked about
 bool learnedLoaded = false;
 bool learning = false;
 uint32_t learnedPress = 0;
@@ -296,8 +303,7 @@ uint8_t controlForTouch(const uint32_t code) {
   return best;
 }
 
-// The connected remote's profile key for `code` as a control, else NO_CONTROL.
-uint8_t controlForProfile(const uint32_t code) {
+bool hasRemoteProfile() {
   if (!remoteProfileKnown) {
     remoteProfileKnown = true;
     remoteProfile = freeink::remoteButtonProfileIndex(BleHid.connectedName());
@@ -305,7 +311,12 @@ uint8_t controlForProfile(const uint32_t code) {
       LOG_INF(TAG, "Remote profile: %s", freeink::kRemoteButtonProfiles[remoteProfile].namePrefix);
     }
   }
-  if (remoteProfile < 0) return NO_CONTROL;
+  return remoteProfile >= 0;
+}
+
+// The connected remote's profile key for `code` as a control, else NO_CONTROL.
+uint8_t controlForProfile(const uint32_t code) {
+  if (!hasRemoteProfile()) return NO_CONTROL;
   const auto& profile = freeink::kRemoteButtonProfiles[remoteProfile];
   for (uint8_t i = 0; i < profile.count; ++i) {
     const auto& b = profile.buttons[i];
@@ -334,6 +345,67 @@ uint8_t controlFor(const freeink::RawButtonEvent& event) {
   const uint8_t fromProfile = controlForProfile(code);
   if (fromProfile != NO_CONTROL) return fromProfile;
   return controlForKey(event.keycode);
+}
+
+// Whether a learned code names this key of keyboardReport. One of another report (a remote's button bits, 04 00 00)
+// may well have the value of a letter.
+bool isCodeOfKey(const uint32_t code, const uint8_t usage) {
+  if (code == 0 || (code & 0xFF) != usage) return false;
+  const uint8_t at = static_cast<uint8_t>(code >> 8);
+  const uint8_t id = static_cast<uint8_t>(code >> 16);
+  if (at == 0xFF) return id == 0xFF;  // a key pressed while another was held
+  return id == keyboardReport.reportId && at >= keyboardReport.firstKeyByte && at < 8;
+}
+
+typing::KeyRole roleOfKey(const uint8_t usage) {
+  if (hasRemoteProfile()) return typing::KeyRole::Learned;
+  for (const uint32_t code : learned) {
+    if (isCodeOfKey(code, usage)) return typing::KeyRole::Learned;
+  }
+  return controlForKey(usage) != NO_CONTROL ? typing::KeyRole::Default : typing::KeyRole::Free;
+}
+
+// A button the user taught, or one of a remote known by name.
+bool isLearnedCode(const uint32_t code) {
+  return std::find(std::begin(learned), std::end(learned), code) != std::end(learned) ||
+         controlForProfile(code) != NO_CONTROL;
+}
+
+void loadKeyboard() {
+  if (keyboardLoaded) return;
+  keyboardLoaded = true;
+  HalFile file;
+  if (!Storage.openFileForRead(TAG, KEYBOARD_PATH, file)) return;
+  if (file.read(keyboardAddr, sizeof(keyboardAddr) - 1) != static_cast<int>(sizeof(keyboardAddr) - 1)) {
+    keyboardAddr[0] = '\0';
+  }
+  file.close();
+}
+
+// Once per link, when it proved to be a keyboard.
+void noteKeyboard() {
+  const char* addr = BleHid.connectedAddr();
+  if (std::strlen(addr) != sizeof(keyboardAddr) - 1) return;
+  keyboardNoted = true;
+  if (std::strcmp(keyboardAddr, addr) == 0) return;
+  std::memcpy(keyboardAddr, addr, sizeof(keyboardAddr));
+  (void)Storage.mkdir("/.crosspoint");
+  HalFile file;
+  if (!Storage.openFileForWrite(TAG, KEYBOARD_PATH, file)) return;  // remembered until the restart then
+  file.write(reinterpret_cast<const uint8_t*>(keyboardAddr), sizeof(keyboardAddr) - 1);
+  file.close();
+}
+
+// Hands the keyboard's reports to the text entry (typing::Session drops them when none is open).
+void readKeyboard() {
+  const freeink::KeyboardReport& in = keyboardReport;
+  while (BleHid.popKeyboardReport(keyboardReport)) {
+    typing::Report report;
+    report.mods = in.mods;
+    std::copy(std::begin(in.keys), std::end(in.keys), std::begin(report.keys));
+    typing::session().report(report, millis(), &roleOfKey);
+  }
+  if (typing::session().isProven() && !keyboardNoted) noteKeyboard();
 }
 
 // The power button's action for an action slot.
@@ -470,6 +542,7 @@ void restartForWholeHeap() {
 
 void begin(const bool allowStart) {
   loadLearned();
+  loadKeyboard();
 #if FREEINK_MCU_C3
   // X3/X4: the radio starts in the reader only (policyTick()).
   (void)allowStart;
@@ -609,13 +682,27 @@ void pump(const MappedInputManager& input) {
   input.remoteBeginFrame();
   if (!BleHid.isRunning()) {
     if (heldControls() != 0) releaseAll(input);  // stopped or paused while a button was down
+    typing::session().linkDown();
+    wasConnected = false;  // whatever links next is a new link
     return;
   }
   BleHid.poll();
 
   const bool connected = BleHid.isConnected();
   if (wasConnected && !connected) releaseAll(input);  // a dropped link releases what it held
-  if (wasConnected != connected) remoteProfileKnown = false;  // another remote may link next
+  if (wasConnected != connected) {
+    remoteProfileKnown = false;  // another remote may link next
+    typing::session().linkDown();
+    keyboardNoted = false;
+    if (connected) {  // begin() did not run on a network boot
+      loadLearned();
+      loadKeyboard();
+    }
+    if (connected && keyboardAddr[0] != '\0' && std::strcmp(keyboardAddr, BleHid.connectedAddr()) == 0) {
+      keyboardNoted = true;
+      typing::session().linkUp(true);
+    }
+  }
   wasConnected = connected;
 
   // A release that came in the frame of its press waits one frame, so screens
@@ -645,8 +732,10 @@ void pump(const MappedInputManager& input) {
     if (code != 0) release(code);
   }
 
+  readKeyboard();
   freeink::RawButtonEvent event;
   while (BleHid.popRawButton(event)) {
+    readKeyboard();  // the report of this edge is in by now, should it have come just after the call above
     const uint32_t code = event.code();
     if (learning) {
       learnFrom(event);
@@ -657,11 +746,17 @@ void pump(const MappedInputManager& input) {
       continue;
     }
     if (event.wasRest) continue;
+    typing::Session& text = typing::session();
+    const bool taught = isLearnedCode(code);
+    if (taught) text.learnedButtonUsed();
+    // Text, not a button. What the user taught stays a button, but for what follows the key that closed an entry.
+    if (text.swallows(event.keycode) && !(taught && text.isOpen())) continue;
     const uint8_t action = actionFor(code);
     if (action != CrossPointSettings::SHORT_PWRBTN::IGNORE) {
       pendingAction = action;  // runs from the main loop (takeAction()); its release finds nothing held
       continue;
     }
+    if (text.isKeyboard() && text.isOpen() && !taught) continue;
     const uint8_t control = controlFor(event);
     if (control == NO_CONTROL) continue;
     Held* slot = nullptr;
@@ -773,6 +868,15 @@ bool sameButton(const uint32_t a, const uint32_t b) {
   const int dx = std::abs(static_cast<int>(a & 0xFF) - static_cast<int>(b & 0xFF));
   const int dy = std::abs(static_cast<int>((a >> 8) & 0xFF) - static_cast<int>((b >> 8) & 0xFF));
   return std::max(dx, dy) <= 1;
+}
+
+void forgetKeyboard() {
+  keyboardAddr[0] = '\0';
+  keyboardLoaded = true;
+  // The link may outlast the pairing for a moment: it must not be remembered again.
+  keyboardNoted = true;
+  typing::session().linkDown();
+  Storage.remove(KEYBOARD_PATH);
 }
 
 bool hasLearnedCodes() {

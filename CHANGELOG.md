@@ -3,6 +3,17 @@
 ### Added
 
 - **Chapter marks on the reading progress bar** (off by default): where each chapter of the book begins.
+- **Foldable table of contents** in EPUB books with several levels: in Select Chapter, tap the arrow at the end of a row, or
+  hold Select, to fold a part and what is under it. All is unfolded at first; each book keeps what you folded.
+- **Choose what holding a word offers** (Settings > Controls > Taps & Gestures, touch readers): a switch each for Look Up,
+  Highlight and, on the Metalio Plus, Ask AI; all on, as before. With one left on, it runs as your finger lifts, without
+  the toolbar: with only Look Up, holding a word looks it up.
+- **An interrupted download goes on where it stopped**, also after Cancel, leaving the screen or a restart: books from
+  OPDS and plugin catalogs, fonts, dictionaries, voices, the language pack and firmware updates. Only when the server confirms
+  that the file is still the same one; otherwise it starts again.
+- **Type with a Bluetooth keyboard** wherever the on-screen keyboard opens: Wi-Fi passwords, search, names. On the X4 Pro,
+  X4 Classic and Metalio E-INK4 Plus everywhere; on the X3 and X4 only in a book, as Bluetooth runs only there. Everywhere
+  else the keyboard turns pages and moves through menus as before.
 
 ### Changed
 
@@ -11,6 +22,8 @@
 
 ### Fixed
 
+- **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
+  passwords, user names, network names and addresses.
 - **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
   the card.
 - **A flat battery or a pulled card while saving** no longer leaves files that share space with others.

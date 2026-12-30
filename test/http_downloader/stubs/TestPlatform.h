@@ -53,6 +53,7 @@ inline bool failWrite = false, failSync = false, failClose = false, failDirector
 inline bool failFilesystemSync = false;
 inline size_t filesystemSyncCalls = 0;
 inline uint64_t cardCapacity = 0, cardUsedBytes = 0;
+inline bool cardCountsFiles = false;  // what `files` holds is used space too
 inline size_t fileWriteOpens = 0, capacityChecks = 0;
 inline std::map<std::string, size_t> fileSyncCallsByPath;
 inline std::set<std::string> failRemovePaths, failRenameSources, failDirectoryIterationPaths, failClosePaths,
@@ -68,9 +69,17 @@ struct FsFile {
   size_t fileSize() const { return files[path].size(); }
   uint64_t fileSize64() const { return files[path].size(); }
   size_t position() const { return files[path].size(); }
+  size_t at = std::string::npos;  // the end unless seek() was called
+  bool seek(size_t offset) {
+    at = offset;
+    return offset <= files[path].size();
+  }
   size_t write(const uint8_t* data, size_t n) {
     if (failWrite) return 0;
-    files[path].append((const char*)data, n);
+    std::string& content = files[path];
+    const size_t start = std::min(at, content.size());
+    content.replace(start, std::min(n, content.size() - start), (const char*)data, n);
+    if (at != std::string::npos) at = start + n;
     return n;
   }
   size_t getName(char* name, size_t capacity) {
@@ -111,9 +120,20 @@ struct StorageFake {
     ++capacityChecks;
     return cardCapacity;
   }
-  uint64_t usedBytes() { return cardUsedBytes; }
+  uint64_t usedBytes() {
+    uint64_t used = cardUsedBytes;
+    if (cardCountsFiles)
+      for (const auto& entry : files) used += entry.second.size();
+    return used;
+  }
   bool exists(const char* p) { return files.count(p); }
   bool remove(const char* p) { return !failRemovePaths.count(p) && files.erase(p) > 0; }
+  bool removeDir(const char* p) {
+    const std::string prefix = std::string(p) + "/";
+    for (auto it = files.begin(); it != files.end();)
+      it = it->first.compare(0, prefix.size(), prefix) == 0 ? files.erase(it) : std::next(it);
+    return true;
+  }
   bool rename(const char* a, const char* b) {
     if (failRenameSources.count(a) || !exists(a) || exists(b)) return false;
     files[b] = std::move(files[a]);
@@ -176,6 +196,8 @@ struct Reply {
   bool complete = true;
   std::string location;
   std::string etag = "\"v1\"";
+  std::string lastModified;
+  std::string date;
   std::string disposition;
   std::vector<std::string> extraDispositions;
   size_t chunkSize = 0;
@@ -229,7 +251,8 @@ inline int esp_http_client_open(FakeHttp* h, int) { return h->reply.status < 0 ?
 inline int64_t esp_http_client_fetch_headers(FakeHttp* h) {
   for (auto kv : {std::pair{"Location", h->reply.location}, std::pair{"Content-Range", h->reply.range},
                   std::pair{"WWW-Authenticate", h->reply.authenticate}, std::pair{"ETag", h->reply.etag},
-                  std::pair{"Content-Disposition", h->reply.disposition}}) {
+                  std::pair{"Content-Disposition", h->reply.disposition},
+                  std::pair{"Last-Modified", h->reply.lastModified}, std::pair{"Date", h->reply.date}}) {
     if (!kv.second.empty()) {
       esp_http_client_event_t e{1, h->config.user_data, kv.first, kv.second.c_str()};
       h->config.event_handler(&e);
@@ -314,6 +337,8 @@ class SecureHttpClient {
            : std::string(key) == "www-authenticate"    ? reply.authenticate
            : std::string(key) == "content-range"       ? reply.range
            : std::string(key) == "etag"                ? reply.etag
+           : std::string(key) == "last-modified"       ? reply.lastModified
+           : std::string(key) == "date"                ? reply.date
            : std::string(key) == "location"            ? reply.location
            : std::string(key) == "content-disposition" ? reply.disposition
                                                        : std::string{};

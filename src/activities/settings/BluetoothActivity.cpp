@@ -175,6 +175,7 @@ void BluetoothActivity::activate(const Row& row) {
       break;
     case RowKind::ForgetAll:
       while (BleHid.pairedCount() > 0) BleHid.forget(BleHid.paired(0).addr);
+      bt::forgetKeyboard();
       break;
   }
   rebuildRows();

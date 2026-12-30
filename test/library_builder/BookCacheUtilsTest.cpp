@@ -91,6 +91,20 @@ TEST_F(BookCacheUtilsTest, ClearsDerivedFilesWhileKeepingReadingState) {
   EXPECT_EQ(fake::directoryEntriesByPath[cachePath], 0u);
 }
 
+// Folded parts of the contents stay when the book is uploaded again (PLAN 254); the levels, read from the old file, go.
+TEST_F(BookCacheUtilsTest, ReplacementKeepsFoldedContentsButNotTheirLevels) {
+  fake::add(cachePath + "/toc-folds.bin", "folds");
+  fake::add(cachePath + "/toc-folds.bin.bak", "older");
+  fake::add(cachePath + "/toc-levels.bin", "levels");
+  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
+  for (const auto& [name, expected] : {std::pair{"/toc-folds.bin", "folds"}, std::pair{"/toc-folds.bin.bak", "older"}}) {
+    ASSERT_TRUE(Storage.exists((cachePath + name).c_str())) << name;
+    const auto& bytes = fake::files.at(cachePath + name)->bytes;
+    EXPECT_EQ(std::string(bytes.begin(), bytes.end()), expected);
+  }
+  EXPECT_FALSE(Storage.exists((cachePath + "/toc-levels.bin").c_str()));
+}
+
 // The lists' answers in RAM (PLAN 188): this book's go with its cache, the others stay.
 TEST_F(BookCacheUtilsTest, ClearingDropsOnlyThisBooksListAnswers) {
   const auto now = +[] { return tab_screens::Revisions{}; };

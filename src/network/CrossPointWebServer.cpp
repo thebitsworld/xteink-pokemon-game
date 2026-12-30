@@ -188,8 +188,10 @@ bool isWebSettingAvailable(const SettingInfo& setting) {
   }
 
   const bool isTouchSetting =
-      setting.nameId == StrId::STR_WORD_HOLD_ACTION || setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
-      setting.nameId == StrId::STR_NEXT_PAGE || setting.nameId == StrId::STR_PREV_PAGE ||
+      setting.nameId == StrId::STR_WORD_HOLD_ACTION || setting.nameId == StrId::STR_WORD_HOLD_LOOKUP ||
+      setting.nameId == StrId::STR_WORD_HOLD_HIGHLIGHT || setting.nameId == StrId::STR_WORD_HOLD_ASK_AI ||
+      setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN || setting.nameId == StrId::STR_NEXT_PAGE ||
+      setting.nameId == StrId::STR_PREV_PAGE ||
       setting.nameId == StrId::STR_TAP_ZONES || setting.nameId == StrId::STR_TAP_HIDE_STATUS_BAR ||
       setting.nameId == StrId::STR_PINCH_FONT_RESIZE ||
       setting.nameId == StrId::STR_TWO_FINGER_ROTATION || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_UP ||
@@ -2274,6 +2276,7 @@ void CrossPointWebServer::handlePostSettings() {
   uint8_t CrossPointSettings::* twoFingerSwipeEdited = nullptr;
 
   std::unique_lock<std::mutex> settingsLock(SETTINGS.getMutex());
+  const uint8_t wordHoldBefore = SETTINGS.wordHoldActions();
   auto apply = [&](const SettingInfo& s) {
     if (!s.key || !isWebSettingAvailable(s)) return;
     if (!doc[s.key].is<JsonVariant>()) return;
@@ -2345,6 +2348,7 @@ void CrossPointWebServer::handlePostSettings() {
   if (twoFingerSwipeEdited != nullptr) {
     CrossPointSettings::normalizeTwoFingerSwipeActions(SETTINGS, twoFingerSwipeEdited);
   }
+  CrossPointSettings::keepWordHoldAction(SETTINGS, wordHoldBefore);  // the page reads them again
   settingsLock.unlock();  // saveToFile acquires the settings mutex itself.
   if (!SETTINGS.saveToFile()) {
     if (!folderValue.isUnbound()) strcpy(SETTINGS.opdsDownloadFolder, previousFolder.c_str());

@@ -106,6 +106,10 @@ class BookMetadataCache {
   void cacheSpineCumulativeSizes();
 
  public:
+  // The contents' levels as the chapter list keeps them (TocFolding.h), in the book's cache folder. Goes when the
+  // metadata is built again.
+  static constexpr char TOC_LEVELS_FILE[] = "/toc-levels.bin";
+
   BookMetadata coreMetadata;
 
   explicit BookMetadataCache(std::string cachePath, const bool cacheCumulativeSizes = false)
@@ -146,8 +150,12 @@ class BookMetadataCache {
   // Every spine entry's size and TOC index in one buffered pass, without a seek or a string per entry.
   using SpineVisitor = void (*)(void* context, int spineIndex, int16_t tocIndex, uint32_t cumulativeSize);
   bool visitSpine(SpineVisitor visit, void* context);
+  // Every contents entry's level, likewise in one pass.
+  using TocLevelVisitor = void (*)(void* context, int tocIndex, uint8_t level);
+  bool visitTocLevels(TocLevelVisitor visit, void* context);
   TocEntry getTocEntry(int index);
   int getSpineCount() const { return spineCount; }
   int getTocCount() const { return tocCount; }
+  uint32_t fileBytes() { return loaded ? static_cast<uint32_t>(bookFile.size()) : 0; }
   bool isLoaded() const { return loaded; }
 };

@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-30 (đợt 9-10, 243-257, tạm dừng giữa chừng). Trước đó 2026-12-29 (phát hành v2.21.0: đợt 6-8, 229-242; phát hành v2.20.0). Trước đó 2026-12-28 (đợt 4 gộp vào main, 213, 215, 171, 173, 130, 134; đợt 5 gộp vào main; mới 219-222). Trước đó cùng ngày (đợt 3: 214, 168, 169, 170, 66, thêm 216, 218 gộp vào main; mới 217). Trước đó 2026-12-25 (dọn: 154, 198, 199 sang "Đã xong", 120, 121, 129, 151, 174 sang "Đã bỏ"; chủ chọn việc, xem "Việc đã chọn"). Trước đó 2026-12-23 (mới 205-215 học từ CrossInk 2.1.0 RC, mục P2). Trước đó 2026-12-22 (phát hành v2.19.1: 204 X4 Classic lật trang và bóng chữ; phát hành v2.19.0: 201; mới 202, 203; trước đó v2.18.0: 198, 199, 200; 200 gộp vào main, chờ thử trên máy; mới 200 font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ; mới 198 Vạn Quyển hiện máu, 199 hình tượng nam / nữ). Trước đó 2026-12-18 (phát hành v2.17.0: 197 quét mượt hơn, thêm Chéo / Phải sang trái, 196 thanh thiên kiếp; mới 197 hiệu ứng chuyển màn kiểu quét trên Plus; phát hành v2.16.0: 8 tay cầm Bluetooth Plus, 194 log nút nguồn X4C; 8 tay cầm Bluetooth trên Plus sửa, chủ thử: chạy; phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-30 (đợt 9 gộp vào main; đợt 10 xong phần code, chờ chủ duyệt gộp; bỏ 251, 252). Trước đó 2026-12-29 (phát hành v2.21.0: đợt 6-8, 229-242; phát hành v2.20.0). Trước đó 2026-12-28 (đợt 4 gộp vào main, 213, 215, 171, 173, 130, 134; đợt 5 gộp vào main; mới 219-222). Trước đó cùng ngày (đợt 3: 214, 168, 169, 170, 66, thêm 216, 218 gộp vào main; mới 217). Trước đó 2026-12-25 (dọn: 154, 198, 199 sang "Đã xong", 120, 121, 129, 151, 174 sang "Đã bỏ"; chủ chọn việc, xem "Việc đã chọn"). Trước đó 2026-12-23 (mới 205-215 học từ CrossInk 2.1.0 RC, mục P2). Trước đó 2026-12-22 (phát hành v2.19.1: 204 X4 Classic lật trang và bóng chữ; phát hành v2.19.0: 201; mới 202, 203; trước đó v2.18.0: 198, 199, 200; 200 gộp vào main, chờ thử trên máy; mới 200 font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ; mới 198 Vạn Quyển hiện máu, 199 hình tượng nam / nữ). Trước đó 2026-12-18 (phát hành v2.17.0: 197 quét mượt hơn, thêm Chéo / Phải sang trái, 196 thanh thiên kiếp; mới 197 hiệu ứng chuyển màn kiểu quét trên Plus; phát hành v2.16.0: 8 tay cầm Bluetooth Plus, 194 log nút nguồn X4C; 8 tay cầm Bluetooth trên Plus sửa, chủ thử: chạy; phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -19,8 +19,10 @@ mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đ�
   Kiểm ở 36f87eca4: 3.333 test không lỗi, 17 đường giả lập (thêm `--file-moves`), 3.695 lần mất điện giả lập
   không hỏng thẻ (trước: 177), bốn firmware build được (flash X3 97,1%, X4 Pro 97,7%, X4 Classic 94,6%, Plus 91,2%). Chưa thử trên máy thật.
   Còn của 250: tạo và đăng lại các font .cpfont (cần chủ đồng ý).
-- **Đợt 10 (251-257):** 253 xong cùng đợt 9. Dở dang, commit "WIP" chưa build, mỗi mục một nhánh: 255 (`feat/word-hold-actions`), 257
-  (`feat/resume-downloads`). Chưa bắt đầu: 251, 252, 254, 256. 251 và 252 chỉ giữ nếu ảnh so sánh / số đo cho thấy có lợi.
+- **Đợt 10 (251-257):** 253 xong cùng đợt 9. Xong phần code và đã qua xem lại, **chờ chủ duyệt gộp** (gộp thử ở `trial/batch-10`): 254 (`feat/toc-folding`),
+  255 (`feat/word-hold-actions`), 256 (`feat/bluetooth-typing`), 257 (`feat/resume-downloads`). Bỏ sau khi thử: 251, 252 (xem "Đã bỏ").
+  Kiểm bản gộp ở 21dd588a8: 3.481 test không lỗi, 21 đường giả lập, bốn firmware build được (flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%,
+  Plus 91,4%). Chưa thử trên máy thật.
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
@@ -36,6 +38,15 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      New Hotspot Password thì mật khẩu cũ không vào được nữa.
   3. **244**, một máy: đọc dở một sách, chuyển nó sang thư mục khác từ trang web. Đạt: mở lại đúng trang, còn dấu trang.
   4. **246, 247, 248**: sách nhiều chú thích, sách ngăn đoạn bằng dòng trống, sách có bìa SVG. **253**: bật vạch chương ở thanh tiến độ.
+- Đợt 10 (mới qua test máy chủ và giả lập):
+  1. **257**, một máy: tải một font hoặc sách lớn, tắt Wi-Fi hoặc bấm Huỷ giữa chừng, khởi động lại rồi tải lại. Đạt: đi tiếp từ chỗ dừng và
+     mở được; thử thêm một lần với cập nhật firmware qua mạng.
+  2. **256**, X4 Pro hoặc Plus với một bàn phím Bluetooth: quét Wi-Fi khi Bluetooth đang bật, gõ mật khẩu, vào mạng (X4 Pro từng thiếu bộ nhớ khi
+     bật cả hai). Gõ nhanh, giữ phím xoá, Shift, Caps Lock; Enter đóng ô mà màn sau không nhúc nhích; tắt bàn phím giữa chừng rồi bật lại.
+     Tay lật trang vẫn điều khiển bàn phím trên màn hình. X3: tìm trong sách.
+  3. **254**: sách có phần và chương: gập một phần (chạm mũi tên hoặc giữ Chọn), mở một chương nằm dưới phần đã gập, mở lại vẫn còn gập. X3 với
+     truyện vài nghìn chương: mở Chọn chương hai lần, lần hai không chậm hơn trước.
+  4. **255**, X4 Pro hoặc Plus: chỉ để Tra từ, giữ một từ: hiện nghĩa ngay. Tắt nốt công tắc cuối: máy báo và giữ lại. Plus: chỉ để Hỏi AI.
 - Mục cũ. Plus: 12, 110, 113, 116, 117, 118, 196, 197. Hai máy: 201. X4 Pro / Plus: 200. X3 / X4 Pro: 150, 153, 155.
   Cần người có X4 Classic: 194, 204.
 - Chủ quyết 2026-12-25 (202): đồng bộ hai máy **không gộp giờ đọc, số trang, số lần đọc của từng sách** (máy chủ thống kê
@@ -228,9 +239,10 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 219. [nhỏ] **Vài lượt smoke test không đạt** (thấy lúc làm đợt 4, 2026-12-28; bản đem so sánh cũng vậy, chưa rõ nguyên nhân):
      `--status-bar-feature` (X3, X4 Pro), X4 Pro `--home-swipe`, `--context-menu-sync-return library`,
      `--file-browser-sync-return`, `--filename-font-dir`; X3 `--page-ahead` (chạy xong nhưng không thấy kết quả);
-     X4 Pro `--clipping-selection` lúc đạt lúc không ("Saved highlight was not drawn"; 2026-12-28: 4 trong 12 lần). Rất có thể
-     do bài test: `verifySavedHighlightSpacing` thêm đoạn trích giả trước khi lấy `RenderLock`, tác vụ vẽ kịp vẽ trang thật thì
-     gắn nó vào chữ của trang đó. Thử: thêm nó khi đã giữ khoá. Các lượt khác: chưa biết lỗi ở test hay ở máy.
+     X4 Pro `--clipping-selection` lúc đạt lúc không ("Saved highlight was not drawn"; 2026-12-28: 4 trong 12 lần; 2026-12-30: main
+     3 trong 8 lần). Do bài test (đọc code): ngay lúc `verifySavedHighlightSpacing` chạy luôn có một lượt vẽ lại đang chờ; nó thêm đoạn trích giả
+     khi chưa giữ khoá, tác vụ vẽ kịp vẽ trang thật thì đoạn đó bị đánh dấu là sai chỗ. Sửa: với từng kiểu giãn dòng, thêm, vẽ, kiểm và gỡ trong
+     cùng một `RenderLock` (chỉ thêm dưới khoá thì chưa đủ). Các lượt khác: chưa biết lỗi ở test hay ở máy.
 
 220. **(máy)** [vừa] **Thư viện đếm lại mọi sách mỗi lần đổi bộ lọc** (người dùng X4 Pro báo 2026-12-24,
      [issue 8](https://github.com/thebitsworld/xteink-pokemon-game/issues/8), 253 sách). Sửa 2026-12-28 trên
@@ -888,6 +900,11 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-30, thử rồi bỏ theo điều kiện đã đặt: **251** lưới nhiễu xanh 8x8 cho ảnh trong sách: ở 4 mức xám không đẹp hơn, mảng xám truyện tranh xấu
+  hơn; chỉ ảnh chụp ở chế độ đen trắng đẹp hơn mà máy không phân biệt được với nét vẽ (bản thử và công cụ so sánh: `feat/image-dither`, d5f925dbf).
+  Ý khác chưa thử: khuếch tán sai số cho JPEG như PNG thu nhỏ đang có. **252** vẽ hai mặt xám một lượt trên X3 / X4: ước tính chỉ bớt ~30 ms mỗi
+  trang mà cần thêm 8 KB RAM (`feat/one-pass-gray`, 55fbbb4c0, đo bằng mô phỏng chip C3). Nếu đo trên X3 thấy bước vẽ xám trên 150 ms ở trang 14 pt
+  thì xem lại.
 - 2026-12-28: **123** OPDS "Kho Sách" có sẵn (khosach.mnd.vn: robots.txt chặn mọi chương trình, không thấy danh mục OPDS, không ghi
   giấy phép; ai cần tự nhập địa chỉ OPDS). **61** gửi sách qua OneDrive, bot Telegram, cổng web riêng (bản ghi để tham khảo:
   [book-delivery-design.md](docs/development/book-delivery-design.md)).
@@ -953,6 +970,12 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- 2026-12-30, đợt 10 (chờ chủ duyệt gộp; chờ thử trên máy, xem "Thử trên máy một thể"):
+  - **254** Gập mục lục nhiều cấp: `src/util/TocFolding.h`, tệp `toc-folds.bin` và `toc-levels.bin` trong cache của sách; kiểm bằng `--toc-folding`.
+  - **255** Công tắc Tra từ / Đánh dấu / Hỏi AI khi giữ một từ: `src/util/WordHoldActions.h`; công tắc cuối không tắt được, cả trên trang web.
+  - **256** Gõ bằng bàn phím Bluetooth: `src/util/BluetoothTyping.*`, kiểm bằng `--bluetooth-typing`. X3 / X4 chỉ khi đang mở sách. `InputType::Credential`:
+    mật khẩu, tên mạng, tài khoản không còn bị Telex sửa, kể cả bàn phím trên màn hình.
+  - **257** Tải tiếp phần dở (sách OPDS, font, từ điển, giọng đọc, gói ngôn ngữ, firmware): phần dở ở `/.crosspoint/xfer`; bấm Huỷ thì giữ lại phần đã tải.
 - 2026-12-30, đợt 9 (chưa phát hành; chờ thử trên máy, xem "Thử trên máy một thể"):
   - **243** SdFat vá 0003-0006: tìm cụm trống từ gợi ý FSINFO, ghi FAT và mục thư mục theo thứ tự chịu được mất điện. **244** Chuyển sách
     qua web / WebDAV đi qua `BookMoveUtils`; kiểm bằng `--file-moves`.

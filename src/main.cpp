@@ -183,6 +183,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "simulator/SimulatorSmokeTest.h"
 #endif
 #include "util/BatteryDiagnosticLog.h"
+#include "util/BluetoothTyping.h"
 #include "util/BookListFacts.h"
 #include "util/ButtonNavigator.h"
 #include "util/ButtonShortcutController.h"
@@ -2586,7 +2587,20 @@ void loop() {
                  : inReader                                          ? bt::Place::Reader
                                                                      : bt::Place::Other);
   if (gpio.wasAnyPressed()) bt::noteDeviceInput();
+  // A Bluetooth keyboard types while a text entry is the screen the user sees; under a lock or another screen its keys
+  // are dropped, never kept for later.
+  {
+    bool textEntry = activityManager.isCurrentActivityNamed("KeyboardEntry") && !buttonShortcutController.isQuickLocked();
+#if CROSSINK_AUDIOBOOK
+    textEntry = textEntry && !audiobook::screenLocked();
+#endif
+#if CROSSINK_TTS
+    textEntry = textEntry && !readaloud::screenOff();
+#endif
+    typing::session().setOpen(textEntry);
+  }
   bt::pump(mappedInputManager);
+  typing::session().tick(millis());
 #if CROSSINK_BLUETOOTH
   // A remote button learned for an action (Settings > System > Bluetooth > Controller buttons) runs the power
   // button's shortcut action; Quick Lock is let go by the same remote button, nothing else runs while locked.
@@ -2811,7 +2825,7 @@ void loop() {
 #if CROSSINK_APP_CAP_TOUCH
                            || gpio.wasTouchActivity()
 #endif
-                           || halTiltSensor.hadActivity()
+                           || halTiltSensor.hadActivity() || typing::session().takeActivity()
 #if CROSSINK_REMOTE_INPUT
                            || mappedInputManager.hadRemoteInput()
 #endif

@@ -24,6 +24,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback, void*, s
 #include "esp_ota_ops.h"
 #include "mbedtls/sha256.h"
 #include "network/HttpDownloader.h"
+#include "network/HttpPartial.h"
 #include "network/WifiPowerSaveGuard.h"
 
 namespace {
@@ -423,7 +424,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     LOG_ERR("OTA", "Failed to create OTA staging directory: %s", OTA_STAGE_DIR);
     return INTERNAL_UPDATE_ERROR;
   }
-  Storage.remove(OTA_STAGE_PATH);
+  if (!hasManifestSha256) HttpPartial::discard(OTA_STAGE_PATH);
 
   // Avoid a whole-card free-space scan on the loop task. The staging download
   // checks writes; only a complete, validated image can reach the flash step.
@@ -433,7 +434,11 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
   // wolfSSL currently has no CA bundle, so only use it when the trusted release
   // manifest supplied a digest that pins the firmware bytes. Older HTTPS
   // releases without a digest retain the verified esp_http_client path.
-  if (hasManifestSha256) downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
+  if (hasManifestSha256) {
+    downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
+    // An interrupted download may go on later only because the digest decides over the whole file before flashing.
+    downloadOptions.keepPartial = true;
+  }
   LOG_INF("OTA", "Staging firmware download: url=%s heap=%u maxAlloc=%u", otaUrl.c_str(), ESP.getFreeHeap(),
           ESP.getMaxAllocHeap());
   const auto transferResult = HttpDownloader::downloadToFile(
