@@ -1427,15 +1427,26 @@ void VanQuyenActivity::renderText(const bool clearGray) {
   } else if (!message_.empty()) {
     drawLines(UI_12_FONT_ID, x, y, width, message_.c_str(), 4, true);
   } else {
-    y += drawStage(x, y, width, false);
-    char life[128];
-    if (lifeLine(life, sizeof(life))) y += drawLines(SMALL_FONT_ID, x, y, width, life, 2, true) + 3;
-    y += drawRhythm(x, y, width);
-    y += drawCongPhap(x, y, width) + GAP - 3;
-    y += drawRoots(x, y, width) + GAP;
     const int tilesTop = renderer.getScreenHeight() - bottomReserve() - actionReserve() - 4 -
                          (caveTilesShown() ? caveTilesHeight() : 0);
-    const int lines = std::min(3, (tilesTop - 8 - y) / std::max(1, renderer.getLineHeight(UI_12_FONT_ID)));
+    // A landscape page is too short for all of it: the first part that would run under the tiles is taken off again,
+    // and what follows it is left out (Tu luyện shows both).
+    bool full = false;
+    const auto part = [&](const int height, const int gap) {
+      if (y + height > tilesTop) {
+        renderer.fillRect(0, y, renderer.getScreenWidth(), renderer.getScreenHeight() - y, false);
+        full = true;
+        return;
+      }
+      y += height + gap;
+    };
+    part(drawStage(x, y, width, false), 0);
+    char life[128];
+    if (!full && lifeLine(life, sizeof(life))) part(drawLines(SMALL_FONT_ID, x, y, width, life, 2, true), 3);
+    if (!full) part(drawRhythm(x, y, width), 0);
+    if (!full) part(drawCongPhap(x, y, width), GAP - 3);
+    if (!full) part(drawRoots(x, y, width), GAP);
+    const int lines = full ? 0 : std::min(3, (tilesTop - 8 - y) / std::max(1, renderer.getLineHeight(UI_12_FONT_ID)));
     if (lines > 0) drawGoal(x, y, width, lines, UI_12_FONT_ID);
     if (caveTilesShown()) drawCaveTiles(x, tilesTop, width);
   }
