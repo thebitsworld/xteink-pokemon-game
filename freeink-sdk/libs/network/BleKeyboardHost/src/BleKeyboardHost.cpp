@@ -1387,11 +1387,14 @@ bool BleKeyboardHost::popKeyboardReport(KeyboardReport& out) {
 }
 
 // xteink-pokemon
-void BleKeyboardHost::pushKeyboardReport(const uint8_t mods, const uint8_t (&keys)[6]) {
+void BleKeyboardHost::pushKeyboardReport(const uint8_t mods, const uint8_t (&keys)[6], const uint8_t reportId,
+                                         const uint8_t firstKeyByte) {
   portENTER_CRITICAL(&g_mux);
   if (mods != lastReport_.mods || memcmp(keys, lastReport_.keys, sizeof(lastReport_.keys)) != 0) {
     lastReport_.mods = mods;
     memcpy(lastReport_.keys, keys, sizeof(lastReport_.keys));
+    lastReport_.reportId = reportId;
+    lastReport_.firstKeyByte = firstKeyByte;
     if (reportCount_ < kReportQueueLen) ++reportCount_;
     reports_[(reportFirst_ + reportCount_ - 1) % kReportQueueLen] = lastReport_;
   }
@@ -1555,7 +1558,8 @@ void BleKeyboardHost::onReportIngest(const uint8_t* data, size_t len) {
     const uint8_t frameId = len == 9 ? data[0] : g_notifyReportId;
     const bool keyArray = g_hasKeyArray && (n == 7 || n == 8) &&
                           (frameId == 0 || g_keyArrayReportId == 0 || frameId == g_keyArrayReportId);
-    if (keyArray || isBareKeys(g_notifyReportId, n)) pushKeyboardReport(mod, keys);
+    const bool bare = isBareKeys(g_notifyReportId, n);
+    if (keyArray || bare) pushKeyboardReport(mod, keys, frameId, bare ? 0 : n == 7 ? 1 : 2);
   }
 
   bool emittedKb = false;
@@ -2057,7 +2061,7 @@ void BleKeyboardHost::forget(const char*) {}
 bool BleKeyboardHost::popKey(KeyEvent&) { return false; }
 bool BleKeyboardHost::popRawButton(RawButtonEvent&) { return false; }
 bool BleKeyboardHost::popKeyboardReport(KeyboardReport&) { return false; }
-void BleKeyboardHost::pushKeyboardReport(uint8_t, const uint8_t (&)[6]) {}
+void BleKeyboardHost::pushKeyboardReport(uint8_t, const uint8_t (&)[6], uint8_t, uint8_t) {}
 void BleKeyboardHost::onScanResultIngest(const char*, const char*, int, uint8_t, bool, bool) {}
 void BleKeyboardHost::onReportIngest(const uint8_t*, size_t) {}
 void BleKeyboardHost::onLinkUp(const char*, const char*, uint8_t) {}

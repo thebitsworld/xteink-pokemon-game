@@ -79,7 +79,9 @@ int remoteProfile = -1;
 bool remoteProfileKnown = false;
 // The device that last proved to be a keyboard: it types from its first key when it links again. Kept on the card.
 char keyboardAddr[18] = {};
-bool keyboardNoted = false;  // this link's address is in keyboardAddr
+bool keyboardLoaded = false;
+bool keyboardNoted = false;  // nothing to remember on this link: its address is in keyboardAddr, or was just forgotten
+freeink::KeyboardReport keyboardReport;  // the one roleOfKey() is asked about
 bool learnedLoaded = false;
 bool learning = false;
 uint32_t learnedPress = 0;
@@ -345,14 +347,20 @@ uint8_t controlFor(const freeink::RawButtonEvent& event) {
   return controlForKey(event.keycode);
 }
 
+// Whether a learned code names this key of keyboardReport. One of another report (a remote's button bits, 04 00 00)
+// may well have the value of a letter.
+bool isCodeOfKey(const uint32_t code, const uint8_t usage) {
+  if (code == 0 || (code & 0xFF) != usage) return false;
+  const uint8_t at = static_cast<uint8_t>(code >> 8);
+  const uint8_t id = static_cast<uint8_t>(code >> 16);
+  if (at == 0xFF) return id == 0xFF;  // a key pressed while another was held
+  return id == keyboardReport.reportId && at >= keyboardReport.firstKeyByte && at < 8;
+}
+
 typing::KeyRole roleOfKey(const uint8_t usage) {
   if (hasRemoteProfile()) return typing::KeyRole::Learned;
   for (const uint32_t code : learned) {
-    const uint8_t id = static_cast<uint8_t>(code >> 16);
-    if (code != 0 && (code & 0xFF) == usage && id != freeink::RawButtonEvent::TOUCH_REPORT_ID &&
-        id != freeink::RawButtonEvent::GAMEPAD_REPORT_ID) {
-      return typing::KeyRole::Learned;
-    }
+    if (isCodeOfKey(code, usage)) return typing::KeyRole::Learned;
   }
   return controlForKey(usage) != NO_CONTROL ? typing::KeyRole::Default : typing::KeyRole::Free;
 }
@@ -364,6 +372,8 @@ bool isLearnedCode(const uint32_t code) {
 }
 
 void loadKeyboard() {
+  if (keyboardLoaded) return;
+  keyboardLoaded = true;
   HalFile file;
   if (!Storage.openFileForRead(TAG, KEYBOARD_PATH, file)) return;
   if (file.read(keyboardAddr, sizeof(keyboardAddr) - 1) != static_cast<int>(sizeof(keyboardAddr) - 1)) {
@@ -372,7 +382,7 @@ void loadKeyboard() {
   file.close();
 }
 
-// Once per link, when it shows itself to be a keyboard.
+// Once per link, when it proved to be a keyboard.
 void noteKeyboard() {
   const char* addr = BleHid.connectedAddr();
   if (std::strlen(addr) != sizeof(keyboardAddr) - 1) return;
@@ -388,14 +398,14 @@ void noteKeyboard() {
 
 // Hands the keyboard's reports to the text entry (typing::Session drops them when none is open).
 void readKeyboard() {
-  freeink::KeyboardReport in;
-  while (BleHid.popKeyboardReport(in)) {
+  const freeink::KeyboardReport& in = keyboardReport;
+  while (BleHid.popKeyboardReport(keyboardReport)) {
     typing::Report report;
     report.mods = in.mods;
     std::copy(std::begin(in.keys), std::end(in.keys), std::begin(report.keys));
     typing::session().report(report, millis(), &roleOfKey);
   }
-  if (typing::session().isKeyboard() && !keyboardNoted) noteKeyboard();
+  if (typing::session().isProven() && !keyboardNoted) noteKeyboard();
 }
 
 // The power button's action for an action slot.
@@ -673,6 +683,7 @@ void pump(const MappedInputManager& input) {
   if (!BleHid.isRunning()) {
     if (heldControls() != 0) releaseAll(input);  // stopped or paused while a button was down
     typing::session().linkDown();
+    wasConnected = false;  // whatever links next is a new link
     return;
   }
   BleHid.poll();
@@ -683,6 +694,10 @@ void pump(const MappedInputManager& input) {
     remoteProfileKnown = false;  // another remote may link next
     typing::session().linkDown();
     keyboardNoted = false;
+    if (connected) {  // begin() did not run on a network boot
+      loadLearned();
+      loadKeyboard();
+    }
     if (connected && keyboardAddr[0] != '\0' && std::strcmp(keyboardAddr, BleHid.connectedAddr()) == 0) {
       keyboardNoted = true;
       typing::session().linkUp(true);
@@ -857,7 +872,10 @@ bool sameButton(const uint32_t a, const uint32_t b) {
 
 void forgetKeyboard() {
   keyboardAddr[0] = '\0';
-  keyboardNoted = false;
+  keyboardLoaded = true;
+  // The link may outlast the pairing for a moment: it must not be remembered again.
+  keyboardNoted = true;
+  typing::session().linkDown();
   Storage.remove(KEYBOARD_PATH);
 }
 

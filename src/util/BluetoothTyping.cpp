@@ -121,13 +121,14 @@ void Session::report(const Report& report, const uint32_t nowMs, KeyRole (*roleO
     }
     Key key;
     if (!translate(usage, report.mods, capsLock, key)) continue;
+    const bool decides = key.edit == Edit::Char && (role != KeyRole::Default || (report.mods & SHIFT));
     if (!keyboard) {
       if (remote) continue;
       if (key.edit != Edit::Char) {
         pendingCount = 0;  // steering: the letters before it were too
         continue;
       }
-      if (role == KeyRole::Default && !(report.mods & SHIFT)) {
+      if (!decides) {
         holdBack(key, nowMs);
         continue;
       }
@@ -136,6 +137,10 @@ void Session::report(const Report& report, const uint32_t nowMs, KeyRole (*roleO
         for (uint8_t i = 0; i < pendingCount; ++i) push(pending[i]);
       }
       pendingCount = 0;
+    }
+    if (decides) {
+      if (decidedBy == 0) decidedBy = key.ch;
+      proven = proven || key.ch != decidedBy;
     }
     activity = true;
     push(key);
@@ -188,7 +193,8 @@ void Session::linkUp(const bool knownKeyboard) { keyboard = knownKeyboard; }
 
 void Session::linkDown() {
   // What was typed stays; nothing is held any more.
-  keyboard = remote = quiet = capsLock = false;
+  keyboard = proven = remote = quiet = capsLock = false;
+  decidedBy = 0;
   repeatUsage = pendingCount = 0;
   last = {};
 }
