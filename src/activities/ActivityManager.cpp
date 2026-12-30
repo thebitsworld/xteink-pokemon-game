@@ -948,7 +948,7 @@ bool ActivityManager::handleGlobalHomeGesture() {
   // behavior, and let drawers/dialogs retain their own dismissal handling.
   if (!currentActivity->isBookReaderActivity() && currentActivity->allowGlobalHomeSwipeGesture() &&
       mappedInput.wasBottomEdgeUpSwipe()) {
-    if (!currentActivity->handleHomeGesture()) goHome();
+    if (!currentActivity->handleHomeGesture()) goHome(HomeMenuItem::TODAY);
     return true;
   }
 
@@ -963,7 +963,7 @@ bool ActivityManager::handleGlobalHomeGesture() {
   // Touch-only devices use an edge swipe as a Home shortcut. Keep that
   // shortcut separate from the X4 Pro's physical Back/Home key.
   if (!mappedInput.hasHomeKey()) {
-    if (!currentActivity->handleHomeGesture()) goHome();
+    if (!currentActivity->handleHomeGesture()) goHome(HomeMenuItem::TODAY);
     return true;
   }
 
