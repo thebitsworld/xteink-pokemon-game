@@ -15,8 +15,8 @@ Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục
 | Trạng thái | Mục |
 |---|---|
 | Đang làm (đợt 11) | 217, 219, 228, 258 |
-| Chờ chủ chọn, mọi máy | 134 dọn giao diện (nhỏ); 250 tạo và đăng lại font thẻ (nhỏ); 260 cắm sạc lúc ngủ thì dàn trang (vừa); 261 ảnh JPEG mịn hơn (nhỏ); 262 bớt tra bảng chữ (nhỏ, chưa đo); 264 cân dòng khi bật ngắt từ (vừa) |
-| Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 128 ghi âm; 190 nghe nhạc; 263 app Lua đầy màn hình |
+| Đã chọn (đợt 12, chủ chọn 2026-12-30) | 134 dọn giao diện; 250 tạo font thẻ (đăng lên thì hỏi lại chủ); 260 cắm sạc lúc ngủ thì dàn trang; 261 ảnh JPEG mịn hơn; 262 bớt tra bảng chữ; 264 cân dòng khi bật ngắt từ; 128 ghi âm (Plus) |
+| Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 190 nghe nhạc; 263 app Lua đầy màn hình |
 | Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
 | Phát hành | Đợt 9, 10, 11, sau khi thử máy và chủ bảo |
 
@@ -37,8 +37,10 @@ mục ở "Đã xong". Thứ tự do Claude đề xuất, đổi được. Các 
   Plus 91,4%). Chưa thử trên máy thật.
 - **Đợt 11 (217, 219, 228, 258; chủ duyệt tối 2026-12-30), đang làm:** 228 `fix/library-scan-read`, 217 `fix/desk-leaves-wifi` rồi 258
   `fix/hotspot-header`, 219 `fix/smoke-routes`. 259 (chứng chỉ HTTPS): chủ quyết không làm.
+- **Đợt 12 (chủ chọn 2026-12-30), mỗi mục một nhánh từ main:** Hiển thị 261 rồi 262; Sách 264 rồi 250; Thẻ và hệ thống 260, 134, 128. 261 và 262 chỉ
+  giữ nếu ảnh so sánh / số đo cho thấy có lợi. 250: tạo font và kiểm trên máy tính, đăng lên thì hỏi chủ.
 
-**Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
+**Tạm chưa làm:** các việc riêng khác cho Plus: 190, 263 và nhóm AI 84-104.
 
 ### Thử trên máy một thể (chủ quyết 2026-12-25)
 
