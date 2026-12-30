@@ -102,6 +102,9 @@ struct RawButtonEvent {
 struct KeyboardReport {
   uint8_t mods = 0;     // HID modifier bitmask
   uint8_t keys[6] = {}; // HID usages, 0 = empty slot, all 0x01 = too many keys down
+  // Where a RawButtonEvent of this report names a key: its report id, and the byteIndex of the first key slot.
+  uint8_t reportId = 0;
+  uint8_t firstKeyByte = 0;
 };
 
 // A BLE device seen during a scan.
@@ -256,7 +259,7 @@ class BleKeyboardHost {
   bool pushRawLocked(uint32_t code, bool pressed, uint32_t atMs, uint8_t keycode, uint8_t mods, uint8_t keep,
                      bool wasRest = false);
   void ingestRawEdge(const uint8_t* data, size_t len, uint32_t now, uint32_t lastMs);
-  void pushKeyboardReport(uint8_t mods, const uint8_t (&keys)[6]);  // xteink-pokemon
+  void pushKeyboardReport(uint8_t mods, const uint8_t (&keys)[6], uint8_t reportId, uint8_t firstKeyByte);  // xteink-pokemon
   void enqueue(const KeyEvent& ev);    // ring push (spinlock-guarded)
   void emitUsage(uint8_t usage, uint8_t mods);  // translate + enqueue
   void persistBonds();

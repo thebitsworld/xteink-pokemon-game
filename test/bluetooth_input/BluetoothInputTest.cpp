@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "HalStorage.h"
 #include "MappedInputManager.h"
 #include "fake_ble.h"
 #include "util/BluetoothTyping.h"
@@ -16,6 +17,7 @@
 namespace {
 
 constexpr const char* DEVICE = "AA:BB:CC:DD:EE:01";
+constexpr const char* KEYBOARD_FILE = "/.crosspoint/bluetooth_keyboard.bin";
 constexpr const char* OTHER = "AA:BB:CC:DD:EE:02";
 
 // A keyboard (report 1) with media keys (report 2).
@@ -26,7 +28,8 @@ constexpr uint8_t KEYBOARD_MAP[] = {
     0x01, 0x85, 0x02, 0x19, 0x00, 0x2A, 0xFF, 0x03, 0x26, 0xFF, 0x03, 0x75, 0x10, 0x95, 0x01, 0x81,
     0x00, 0xC0,
 };
-constexpr uint8_t A = 0x04, B = 0x05, N = 0x11, W = 0x1A, X = 0x1B, ENTER = 0x28, RIGHT = 0x4F, UP = 0x52, BACKSPACE = 0x2A, F5 = 0x3E;
+constexpr uint8_t A = 0x04, B = 0x05, N = 0x11, W = 0x1A, X = 0x1B, ENTER = 0x28,
+                  RIGHT = 0x4F, UP = 0x52, BACKSPACE = 0x2A, F5 = 0x3E;
 
 struct BluetoothInput : testing::Test {
   MappedInputManager input;
@@ -34,9 +37,12 @@ struct BluetoothInput : testing::Test {
   int media = -1;
 
   void SetUp() override {
-    fakeble::resetWorld();
     typing::session() = {};
     bt::forgetKeyboard();
+    start();
+  }
+  void start() {
+    fakeble::resetWorld();
     const int map = fakeble::addCharacteristic(0x2A4B, true, false, false);
     fakeble::setValue(map, KEYBOARD_MAP, sizeof(KEYBOARD_MAP));
     keys = fakeble::addInputReport(1);
@@ -76,6 +82,7 @@ struct BluetoothInput : testing::Test {
   void proveKeyboard() {
     frame(true);
     press(B, true);
+    press(N, true);
     typed();
     buttons();
   }
@@ -94,6 +101,20 @@ struct BluetoothInput : testing::Test {
     return out;
   }
 };
+
+// First in this file: the address is read once in a process.
+struct BluetoothFirstLink : BluetoothInput {
+  void SetUp() override {
+    Storage.files[KEYBOARD_FILE] = DEVICE;
+    start();
+  }
+};
+TEST_F(BluetoothFirstLink, ReadsTheKnownKeyboardWithoutBegin) {
+  frame(true);
+  press(W, true);
+  EXPECT_EQ(typed(), "w");
+  EXPECT_EQ(buttons(), "");
+}
 
 TEST_F(BluetoothInput, KeysAreButtonsOutsideATextEntry) {
   press(RIGHT, false);
@@ -219,6 +240,62 @@ TEST_F(BluetoothInput, TaughtButtonsStayButtonsOnAKeyboard) {
   EXPECT_EQ(buttons(), "+Right -Right ");
   uint8_t action = 0;
   EXPECT_TRUE(bt::takeAction(action));
+}
+
+// Buttons taught on a remote that sends a bit per button (04 00 00) have the values of a, e, m and 3.
+TEST_F(BluetoothInput, ButtonBitsTaughtOnAnotherRemoteAreNoLetters) {
+  for (const uint32_t id : {0x000000u, 0x010000u}) {
+    SCOPED_TRACE(id);
+    typing::session().linkDown();
+    uint32_t codes[bt::LearnSlotCount] = {};
+    codes[bt::Left] = id | 0x04;
+    codes[bt::Right] = id | 0x08;
+    codes[bt::A] = id | 0x10;
+    codes[bt::B] = id | 0x20;
+    bt::setLearnedCodes(codes);
+    frame(true);
+    press(0x08, true);
+    EXPECT_EQ(typed(), "e");
+    for (const uint8_t key : {0x0A, 0x04, 0x10, 0x08, 0x2C, 0x20}) press(key, true);
+    EXPECT_EQ(typed(), "game 3");
+    EXPECT_EQ(buttons(), "");
+  }
+}
+
+TEST_F(BluetoothInput, AStrayCharacterIsNotRemembered) {
+  frame(true);
+  press(B, true);
+  press(B, true);
+  press(W, true);
+  EXPECT_EQ(typed(), "bbw");
+  EXPECT_EQ(Storage.files.count(KEYBOARD_FILE), 0u);
+  fakeble::peerDisconnect();
+  frame(true);
+  link(DEVICE);
+  frame(true);
+  press(W, true);
+  EXPECT_EQ(typed(), "");
+  EXPECT_EQ(buttons(), "+Up -Up ");
+}
+
+TEST_F(BluetoothInput, AForgottenKeyboardStaysForgotten) {
+  proveKeyboard();
+  EXPECT_EQ(Storage.files[KEYBOARD_FILE], DEVICE);
+  bt::forgetKeyboard();
+  EXPECT_FALSE(typing::session().isKeyboard());
+  for (int i = 0; i < 5; ++i) frame();
+  frame(true);
+  press(B, true);  // the link is still up
+  press(N, true);
+  EXPECT_EQ(Storage.files.count(KEYBOARD_FILE), 0u);
+  typed();
+  fakeble::peerDisconnect();
+  frame(true);
+  link(DEVICE);
+  frame(true);
+  press(W, true);
+  EXPECT_EQ(typed(), "");
+  EXPECT_EQ(buttons(), "+Up -Up ");
 }
 
 TEST_F(BluetoothInput, MediaKeysTypeNothing) {

@@ -66,6 +66,8 @@ class Session {
   void linkUp(bool knownKeyboard);
   void linkDown();
   bool isKeyboard() const { return keyboard; }
+  // Two different characters that are no button came in: more than a stray press, worth remembering the device for.
+  bool isProven() const { return proven; }
   bool isOpen() const { return open; }
 
   bool take(Key& out);
@@ -84,6 +86,8 @@ class Session {
   Report last;
   bool open = false;
   bool keyboard = false;
+  bool proven = false;
+  char decidedBy = 0;   // the first character that was no button
   bool remote = false;  // a learned button was used on this link: it stays a remote
   // Letters that also steer, typed before the device showed what it is.
   static constexpr uint8_t PENDING = 8;
