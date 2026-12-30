@@ -59,9 +59,9 @@ std::optional<WifiCredential> pickSavedNetwork() {
 #endif
 }
 
-std::optional<WifiCredential> beginSavedNetwork() {
+std::optional<WifiCredential> beginSavedNetwork(bool (*cancelled)()) {
   auto credential = pickSavedNetwork();
-  if (!credential) return std::nullopt;
+  if (!credential || (cancelled != nullptr && cancelled())) return std::nullopt;
 #ifndef SIMULATOR  // the simulator uses the host's network
   WiFi.mode(WIFI_STA);
   WiFi.begin(credential->ssid.c_str(), credential->password.c_str());

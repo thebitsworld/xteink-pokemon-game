@@ -48,7 +48,9 @@
 #include "activities/reader/ReaderUtils.h"
 #include "activities/settings/SettingsActivity.h"
 #include "activities/util/PhotoRender.h"
+#include "network/WifiUtils.h"
 #include "platform/PlusGlass.h"
+#include "sync/AutoSync.h"
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 #include <EpdiyLcd.h>
 #endif
@@ -95,6 +97,7 @@ uint32_t batteryWeatherRetrySec(const int failStreak) {
 constexpr int kBatteryHalfRefreshEvery = 180;        // battery default of "Full refresh": 3 h
 constexpr int kDeepTickHalfRefreshEvery = 15;        // X4 Pro deep-sleep ticks: 15 min
 constexpr uint32_t kBatteryWatchdogMs = 60 * 1000;   // > a 10 s sleep chunk and a weather fetch
+constexpr uint32_t kJoinWaitMs = 5 * 1000;           // a screen waits for a closed Desk's job to let go of the radio
 constexpr uint32_t kPhotoUnattendedMs = 60 * 60 * 1000;  // photo / PC page on battery: back to the clock
 constexpr uint32_t kAddressHoldMs = 800;               // hold Select on the PC page: PC address
 constexpr uint32_t kNetTaskStackBytes = 10240;         // HTTPS + JSON; the loop task has 8192
@@ -553,11 +556,11 @@ void DeskActivity::onExit() {
   }
   open = false;
   batteryNowRequested = false;
-  // The abandoned job takes Wi-Fi down itself once its request returns.
+  // After a job left running, tickNetHandover() does it.
   if (wifiKeptForUsb && !jobLeftRunning) deskweather::wifiDown();
   wifiKeptForUsb = false;
   // Back once Wi-Fi is down: after a job left running, when it has finished.
-  bt::resumeAfterWifi([] { return netJobsRunning.load() > 0; });
+  bt::resumeAfterWifi([] { return netHandover.busy(); });
 }
 
 bool DeskActivity::preventAutoSleep() {
@@ -573,13 +576,27 @@ bool DeskActivity::lightKeepsAwake() {
          (deskpower::externalPower() || powerManager.getBatteryPercentage() >= 10);
 }
 
-std::atomic<int> DeskActivity::netJobsRunning{0};
+desk::NetHandover DeskActivity::netHandover;
+
+void DeskActivity::beforeScreen(const char* name) {
+  if (!deskweather::joining() || !autosync::usesWifi(name)) return;
+  const uint32_t t0 = millis();
+  while (deskweather::joining() && millis() - t0 < kJoinWaitMs) delay(10);
+}
+
+void DeskActivity::tickNetHandover() {
+  if (!netHandover.busy()) return;
+  const bool inUse = autosync::running() || activityManager.anyActivityName(&autosync::usesWifi);
+  if (!netHandover.turnOffNow(inUse) || WiFi.getMode() == WIFI_MODE_NULL) return;
+  deskweather::wifiDown();
+  LOG_INF("DESK", "Wi-Fi off after a job that outlived Desk");
+}
 
 void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const bool userAsked, const int photoIndex) {
   if (netBusy || (!wantWeather && !wantPc && photoIndex < 0)) return;
   // A job a closed Desk left behind still holds the radio: this one starts once it is done (the
   // pending flags stay set, so loop() asks again).
-  if (netJobsRunning.load() > 0) return;
+  if (netHandover.jobRunning()) return;
   netPhotoIndex = photoIndex;
   if (wantWeather) weatherFetchPending = false;
   if (wantPc) pcPollPending = false;
@@ -600,7 +617,6 @@ void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const 
   netJob = std::make_shared<NetJob>();
   netJob->wantWeather = wantWeather;
   netJob->wantPc = wantPc;
-  netJob->keepWifi = netKeepWifi;
   netJob->photoIndex = photoIndex;
   netJob->now = netNow;
   netJob->config = netConfig;
@@ -608,7 +624,7 @@ void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const 
   netJob->pc = netPc;
   netBusy = true;
   deskweather::setCancel(false);
-  ++netJobsRunning;
+  netHandover.jobStarted();
   auto* taskJob = new (std::nothrow) std::shared_ptr<NetJob>(netJob);
   if (taskJob == nullptr ||
       xTaskCreate(&DeskActivity::netTaskEntry, "DeskNet", kNetTaskStackBytes, taskJob, 1, nullptr) != pdPASS) {
@@ -616,7 +632,7 @@ void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const 
     LOG_ERR("DESK", "net task not started: running inline");
     runNetJob(*netJob);
     netJob->done = true;
-    --netJobsRunning;
+    netHandover.jobEnded(false);
   }
   if (page == Page::Main && wantWeather) requestUpdate();
 }
@@ -624,21 +640,24 @@ void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const 
 void DeskActivity::netTaskEntry(void* arg) {
   auto* job = static_cast<std::shared_ptr<NetJob>*>(arg);
   runNetJob(**job);
+  bool wifiLeftOn = false;
   if ((*job)->handedOver.exchange(true)) {
     // Desk closed meanwhile: nothing will apply the results (the forecast is in the cache already).
-    if ((*job)->keepWifi || (*job)->wifiWasKept) deskweather::wifiDown();
+    // Wi-Fi may serve another screen by now: the main loop decides (tickNetHandover).
+    wifiLeftOn = (*job)->wifiStarted || (*job)->wifiWasKept;
     deskweather::setCancel(false);
     LOG_INF("DESK", "net job finished after Desk closed");
   }
   (*job)->done = true;
   delete job;
-  --netJobsRunning;
+  netHandover.jobEnded(wifiLeftOn);
   vTaskDelete(nullptr);
 }
 
 void DeskActivity::runNetJob(NetJob& job) {
+  // Wi-Fi stays up after every step (keepWifi): turning it off is the main loop's.
   if (job.wantWeather) {
-    job.weatherResult = deskweather::refresh(job.config, job.weather, job.now, job.keepWifi);
+    job.weatherResult = deskweather::refresh(job.config, job.weather, job.now, true, &job.wifiStarted);
     // No network at all: the PC poll would only fail the same way.
     if (job.weatherResult == deskweather::Result::NoSavedWifi || job.weatherResult == deskweather::Result::WifiFailed) {
       return;
@@ -646,11 +665,11 @@ void DeskActivity::runNetJob(NetJob& job) {
   }
   if (deskweather::cancelled()) return;  // Desk is closing
   if (job.wantPc) {
-    job.pcResult = deskagent::poll(job.config, job.pc, job.now, job.keepWifi);
+    job.pcResult = deskagent::poll(job.config, job.pc, job.now, true, &job.wifiStarted);
     job.pcRan = true;
   }
   if (job.photoIndex >= 0 && !deskweather::cancelled()) {
-    job.photoResult = deskagent::downloadPhoto(job.config, job.photoIndex, kPcPhotoPath, job.keepWifi);
+    job.photoResult = deskagent::downloadPhoto(job.config, job.photoIndex, kPcPhotoPath, true, &job.wifiStarted);
   }
 }
 
@@ -676,10 +695,16 @@ bool DeskActivity::applyNetJob() {
   netWeatherResult = netJob->weatherResult;
   netPcResult = netJob->pcResult;
   netPhotoResult = netJob->photoResult;
+  // Kept up, or started and not wanted any longer: loop() turns it off then.
+  wifiKeptForUsb = wifiKeptForUsb || netKeepWifi || netJob->wifiStarted;
+  const bool notJoined = netJob->wifiStarted && !hasActiveStationWifiConnection();
   netJob.reset();
   const uint32_t nowMs = millis();
   config = netConfig;
-  wifiKeptForUsb = wifiKeptForUsb || netKeepWifi;
+  if (notJoined) {  // nothing to keep: the next try, or the picker below, starts afresh
+    deskweather::wifiDown();
+    wifiKeptForUsb = false;
+  }
   if (netWantWeather) {
     weather = netWeather;
     weatherResult = netWeatherResult;
@@ -1267,6 +1292,7 @@ void DeskActivity::loop() {
     lastInputMs = millis();
   }
 
+  if (netHandover.takeOver()) wifiKeptForUsb = true;  // a closed Desk's job left Wi-Fi on: Desk's again
   if (applyNetJob()) return;  // opened the Wi-Fi picker
 
   // Once the first frame is on its way: a changed calendar can take a second or two to read.
@@ -1374,7 +1400,7 @@ void DeskActivity::loop() {
     switchPage(Page::Main);  // on battery: the clock (and its battery loop) after an hour alone
     return;
   }
-  // Off the PC page on battery: Wi-Fi kept up for its polls goes down.
+  // Off the PC page on battery: Wi-Fi goes down after each job.
   if (wifiKeptForUsb && !netBusy && page != Page::Pc && !deskpower::externalPower()) {
     deskweather::wifiDown();
     wifiKeptForUsb = false;

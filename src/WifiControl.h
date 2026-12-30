@@ -27,6 +27,7 @@ void forgetStayConnected();
 std::optional<WifiCredential> pickSavedNetwork();
 // WiFi.mode(STA) + WiFi.begin(pickSavedNetwork()). Returns what it joins, nullopt when nothing is saved. Call it
 // where WiFi.begin was allowed before (it may write NVS: not on a task with its stack in PSRAM).
-std::optional<WifiCredential> beginSavedNetwork();
+// `cancelled`: asked after the scan; true joins nothing (nullopt).
+std::optional<WifiCredential> beginSavedNetwork(bool (*cancelled)() = nullptr);
 
 }  // namespace wifictl

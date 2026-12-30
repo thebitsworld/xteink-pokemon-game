@@ -68,14 +68,15 @@ bool agentAddress(const deskweather::Config& cfg, std::string& hostPort) {
 }  // namespace
 
 deskweather::Result downloadPhoto(const deskweather::Config& cfg, const int index, const char* destPath,
-                                  const bool keepWifi) {
+                                  const bool keepWifi, bool* wifiStarted) {
   bool started = false;
   const deskweather::Result w = deskweather::wifiUp(started);
+  if (started && wifiStarted != nullptr) *wifiStarted = true;
+  if (keepWifi) started = false;  // the caller's from here
   if (w != deskweather::Result::Ok) {
     if (started) deskweather::wifiDown();
     return w;
   }
-  if (keepWifi) started = false;
   std::string hostPort;
   if (!agentAddress(cfg, hostPort)) {
     if (started) deskweather::wifiDown();
@@ -93,14 +94,15 @@ deskweather::Result downloadPhoto(const deskweather::Config& cfg, const int inde
 }
 
 deskweather::Result poll(const deskweather::Config& cfg, desk::AgentStats& out, const uint32_t nowUnix,
-                         const bool keepWifi) {
+                         const bool keepWifi, bool* wifiStarted) {
   bool started = false;
   const deskweather::Result w = deskweather::wifiUp(started);
+  if (started && wifiStarted != nullptr) *wifiStarted = true;
+  if (keepWifi) started = false;  // the caller's from here
   if (w != deskweather::Result::Ok) {
     if (started) deskweather::wifiDown();
     return w;
   }
-  if (keepWifi) started = false;
   if (deskweather::cancelled()) {  // Desk is closing: no mDNS query or request now
     if (started) deskweather::wifiDown();
     return deskweather::Result::NoAgent;

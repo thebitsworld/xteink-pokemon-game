@@ -11,6 +11,7 @@
 #include "Agenda.h"
 #include "AgentStats.h"
 #include "ClockFaces.h"
+#include "NetHandover.h"
 #include "Pomodoro.h"
 #include "DeskWeather.h"
 #include "DeskWeatherService.h"
@@ -52,6 +53,12 @@ class DeskActivity final : public Activity {
   // "Light keeps Desk awake" (SETTINGS.deskLightAwake) with the frontlight on and the battery
   // not low: Desk stays awake on battery instead of its battery saver or the reader's sleep.
   static bool lightKeepsAwake();
+  // The network job a closed Desk left running (NetHandover.h). Before a screen opens (ActivityManager): one that
+  // uses Wi-Fi waits while that job looks for a network to join (a scan of 2-3 s, only with several networks saved).
+  static void beforeScreen(const char* name);
+  // Main loop, every pass: turns off the Wi-Fi such a job left on, once nothing else uses it.
+  static void tickNetHandover();
+  static bool netJobRunning() { return netHandover.jobRunning(); }
 
   void onEnter() override;
   void onExit() override;
@@ -130,9 +137,10 @@ class DeskActivity final : public Activity {
   bool netBusy = false;  // a job was started and not applied yet
   // A network job's inputs and results. The task owns a reference, so Desk can close while a request is still
   // blocked (a TLS connect waits up to 60 s and cannot be cancelled): the job then finishes on its own, the forecast
-  // still lands in the cache, and Wi-Fi it kept up goes down. Desk copies the results back in applyNetJob().
+  // still lands in the cache, and the main loop turns Wi-Fi off after it. The job itself only ever joins a network.
+  // Desk copies the results back in applyNetJob().
   struct NetJob {
-    bool wantWeather = false, wantPc = false, keepWifi = false;
+    bool wantWeather = false, wantPc = false;
     int photoIndex = -1;
     uint32_t now = 0;
     deskweather::Config config;
@@ -142,15 +150,16 @@ class DeskActivity final : public Activity {
     deskweather::Result weatherResult = deskweather::Result::Ok;
     deskweather::Result pcResult = deskweather::Result::Ok;
     deskweather::Result photoResult = deskweather::Result::Ok;
+    bool wifiStarted = false;  // the job turned Wi-Fi on
     std::atomic<bool> done{false};
     // Set by the job when its work ends or by Desk when it closes, whichever is first: the second one sees it and
-    // knows who takes Wi-Fi down (both leaving it to the other kept the radio and its RAM until a restart).
+    // knows who looks after Wi-Fi (both leaving it to the other kept the radio and its RAM until a restart).
     std::atomic<bool> handedOver{false};
     bool wifiWasKept = false;  // Desk closed: Wi-Fi was still up from an earlier job
   };
   std::shared_ptr<NetJob> netJob;
-  // Jobs still running, Desk's or one a closed Desk left behind: a new one waits for them.
-  static std::atomic<int> netJobsRunning;
+  // The job running, Desk's or one a closed Desk left behind (a new one waits for it), and the Wi-Fi it left on.
+  static desk::NetHandover netHandover;
   static void runNetJob(NetJob& job);
   bool netWantWeather = false, netWantPc = false, netUserAsked = false, netKeepWifi = false;
   bool netPcRan = false;

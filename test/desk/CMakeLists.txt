@@ -4,6 +4,7 @@ add_executable(DeskLibTest
   OpenMeteoTest.cpp
   AgentStatsTest.cpp
   PomodoroTest.cpp
+  NetHandoverTest.cpp
   RemindersTest.cpp
   IcsTest.cpp
   AgendaTest.cpp
