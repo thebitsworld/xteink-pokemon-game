@@ -38,6 +38,21 @@ constexpr size_t FOCUS_READING_PERCENT = 43;
 constexpr size_t LAYOUT_ARENA_SLAB_BYTES = 4096;
 constexpr size_t INITIAL_TOKEN_VECTOR_RESERVE = 16;
 
+// Balanced breaks with hyphenation on. A line's cost is the square of how far its gaps are stretched, in percent of a
+// space; the penalties are on the same scale.
+constexpr size_t BALANCED_MAX_WORDS = 512;
+constexpr size_t BALANCED_MAX_SPLITS = 512;
+constexpr size_t MAX_BREAKS_PER_WORD = 16;
+constexpr size_t HYPHENS_TRIED = 2;  // of a word at one line end, the longest first
+constexpr uint32_t MAX_LINE_STRETCH = 2000;
+constexpr uint32_t HYPHEN_WORTH_STRETCH = 80;  // a tighter line is not worth a hyphen
+constexpr uint32_t HOPELESS_MARGIN = 150000;   // a line start this much behind the best one is dropped
+constexpr uint32_t LINE_PENALTY = 1000;
+constexpr uint32_t HYPHEN_PENALTY = 10000;
+constexpr uint32_t HYPHEN_AGAIN_PENALTY = 20000;      // the line before ends in a hyphen too
+constexpr uint32_t HYPHEN_LAST_LINE_PENALTY = 20000;  // the last full line
+constexpr uint32_t HYPHEN_LONE_TAIL_PENALTY = 60000;  // nothing but the rest of a word on the last line
+
 bool mayContainRtlBytes(const char* str) {
   for (const auto* p = reinterpret_cast<const unsigned char*>(str); *p; ++p) {
     if (*p >= 0xD6 && *p <= 0xDB) return true;
@@ -236,6 +251,13 @@ std::vector<size_t> cjkCharacterBreakByteOffsets(const std::string& text) {
 int computeJustifyExtra(const int spareSpace, const size_t gapCount) {
   if (gapCount < MIN_JUSTIFY_GAPS || spareSpace <= 0) return 0;
   return spareSpace / static_cast<int>(gapCount);
+}
+
+// Hangul, kana and ideographs break nearly anywhere: filling each line is already even there. Their bytes start at
+// 0xE3, so other text is not decoded.
+bool mayBreakInsideWord(const std::string& word) {
+  return std::any_of(word.begin(), word.end(), [](const char c) { return static_cast<uint8_t>(c) >= 0xE3; }) &&
+         containsCjkBreakableCodepoint(word);
 }
 
 bool isBase64LikeChar(const char c) {
@@ -1101,10 +1123,14 @@ bool ParsedText::layoutAndExtractLines(
   bool breaksOk = false;
   if (hyphenationEnabled || maxLines != SIZE_MAX) {
     // Bounded layout leaves words beyond the emitted lines unsplit for a later width.
-    breaksOk = computeHyphenatedLineBreaks(renderer, fontId, pageWidth, wordWidths, wordContinues, wordNoSpaceBefore,
-                                           lineBreakIndices, maxLines);
-    if (breaksOk) {
-      breaksOk = calculateGapMetrics(naturalGaps, gapSlots, renderer, fontId);
+    breaksOk = maxLines == SIZE_MAX &&
+               computeBalancedHyphenatedBreaks(layoutArena, renderer, fontId, pageWidth, wordWidths, naturalGaps,
+                                               gapSlots, lineBreakIndices);
+    if (!breaksOk) {
+      lineBreakIndices.clear();
+      breaksOk = computeHyphenatedLineBreaks(renderer, fontId, pageWidth, wordWidths, wordContinues, wordNoSpaceBefore,
+                                             lineBreakIndices, maxLines) &&
+                 calculateGapMetrics(naturalGaps, gapSlots, renderer, fontId);
     }
   } else {
     breaksOk = computeLineBreaks(layoutArena, renderer, fontId, pageWidth, wordWidths, wordContinues, wordNoSpaceBefore,
@@ -1342,7 +1368,7 @@ bool ParsedText::calculateWordWidths(ArenaVector<uint16_t>& wordWidths, const Gf
 }
 
 bool ParsedText::calculateGapMetrics(ArenaVector<int16_t>& naturalGaps, ArenaVector<uint8_t>& gapSlots,
-                                     const GfxRenderer& renderer, const int fontId) {
+                                     const GfxRenderer& renderer, const int fontId, const bool keepSoftHyphens) {
   if (!naturalGaps.resize(words.size()) || !gapSlots.resize(words.size())) {
     LOG_ERR("PTX", "OOM allocating gap metric scratch (%u words)", static_cast<unsigned>(words.size()));
     return false;
@@ -1354,7 +1380,9 @@ bool ParsedText::calculateGapMetrics(ArenaVector<int16_t>& naturalGaps, ArenaVec
 
   naturalGaps[0] = 0;
   gapSlots[0] = 0;
-  for (size_t i = 0; i < words.size(); ++i) stripSourceSoftHyphens(i);
+  if (!keepSoftHyphens) {
+    for (size_t i = 0; i < words.size(); ++i) stripSourceSoftHyphens(i);
+  }
   for (size_t i = 1; i < words.size(); ++i) {
     const bool continues = wordContinues[i];
     const bool noSpaceBefore = wordNoSpaceBefore[i];
@@ -1505,6 +1533,214 @@ bool ParsedText::computeLineBreaks(Arena& scratchArena, const GfxRenderer& rende
   return !lineBreakIndices.empty();
 }
 
+// Hyphenation on: the breaks of the whole paragraph chosen together, as computeLineBreaks does for whole words. Shortest
+// path from line start to line start, in text order. Only the word that would overflow a loose line is asked for its
+// hyphenation points, and once; those words come in text order too, so the points of one word are held at a time.
+// False with nothing changed: the caller fills the lines one by one instead.
+bool ParsedText::computeBalancedHyphenatedBreaks(Arena& scratchArena, const GfxRenderer& renderer, const int fontId,
+                                                 const int pageWidth, ArenaVector<uint16_t>& wordWidths,
+                                                 ArenaVector<int16_t>& naturalGaps, ArenaVector<uint8_t>& gapSlots,
+                                                 ArenaVector<size_t>& lineBreakIndices) {
+  const size_t count = words.size();
+  const int firstLineWidth = pageWidth - resolveFirstLineIndent(true, renderer, fontId);
+  if (count > BALANCED_MAX_WORDS || !rubyTexts.empty()) return false;
+  bool softHyphens = false;
+  for (size_t i = 0; i < count; ++i) {
+    if (mayBreakInsideWord(words[i])) return false;
+    softHyphens |= containsSoftHyphen(words[i]);
+  }
+  if (!calculateGapMetrics(naturalGaps, gapSlots, renderer, fontId, /*keepSoftHyphens=*/true)) return false;
+
+  // A line starts at a word (id = its index, `count` is the end) or at the rest of a divided word (count + 1 + index in
+  // `splits`).
+  struct Split {
+    uint32_t cost;
+    uint16_t previous;
+    uint16_t word;
+    uint16_t offset;
+    uint16_t prefixWidth;
+    bool insertedHyphen;
+  };
+  constexpr uint32_t UNREACHED = std::numeric_limits<uint32_t>::max();
+  ArenaVector<uint32_t> costs(scratchArena);
+  ArenaVector<uint16_t> previous(scratchArena);
+  ArenaVector<Split> splits(scratchArena);
+  if (!costs.resize(count + 1) || !previous.resize(count + 1)) return false;
+  std::fill(costs.begin(), costs.end(), UNREACHED);
+  costs[0] = 0;
+
+  const bool justified = blockStyle.alignment == CssTextAlign::Justify;
+  const int space = std::max(1, renderer.getSpaceWidth(fontId, EpdFontFamily::REGULAR));
+  const auto stretchOf = [&](const int spare, const size_t slots, const int width) {
+    // Ragged lines: a tenth of the line left over weighs like gaps twice as wide. A line of one word cannot stretch and
+    // looks like the end of the paragraph: as bad as one gap taking it all.
+    const int unit = justified ? static_cast<int>(std::max<size_t>(slots, 1)) * space : std::max(1, width / 10);
+    return std::min<uint32_t>(MAX_LINE_STRETCH, static_cast<uint32_t>(spare) * 100U / static_cast<uint32_t>(unit));
+  };
+
+  struct WordBreak {
+    uint16_t offset;
+    uint16_t width;  // 0 = not measured yet
+    bool insertedHyphen;
+  };
+  WordBreak wordBreaks[MAX_BREAKS_PER_WORD];
+  size_t wordBreakCount = 0;
+  size_t brokenWord = SIZE_MAX;  // the word wordBreaks belong to
+  size_t brokenWordSplits = 0;
+  size_t furthest = 0;  // the last word a line may start at so far
+
+  const auto restWidthOf = [&](const size_t word, const size_t offset) -> int {
+    const std::string rest = words[word].substr(offset);
+    const auto focus = computeFocusMetadata(rest, wordStyles[word], focusReadingEnabled);
+    return measureTokenWidth(renderer, wordFontId(renderer, fontId, word), rest, focus.style, focus.boundary, false,
+                             characterSpacing);
+  };
+
+  const auto tryLinesFrom = [&](const uint16_t id, const size_t startWord, const uint32_t startCost,
+                                const int startWidth) {
+    const bool afterHyphen = id > count;
+    const int lineLimit = id == 0 ? firstLineWidth : pageWidth;
+    const auto reach = [&](const size_t end, const uint32_t stretch) {
+      const uint32_t cost = startCost + LINE_PENALTY + stretch * stretch;
+      if (cost < costs[end]) {
+        costs[end] = cost;
+        previous[end] = id;
+        furthest = std::max(furthest, end);
+      }
+    };
+    int width = startWidth;
+    size_t slots = 0;
+    size_t fullest = 0;
+    uint32_t fullestStretch = MAX_LINE_STRETCH;
+    bool fullestReached = true;
+    // A word wider than the line is divided at once.
+    const bool startFits = startWidth <= lineLimit;
+    size_t next = startFits ? startWord + 1 : startWord;
+    for (; startFits; ++next) {
+      if (next == count) {
+        const uint32_t cost =
+            startCost + (!afterHyphen ? 0 : next - startWord == 1 ? HYPHEN_LONE_TAIL_PENALTY : HYPHEN_LAST_LINE_PENALTY);
+        if (cost < costs[count]) {
+          costs[count] = cost;
+          previous[count] = id;
+          furthest = count;
+        }
+        return;
+      }
+      if (TokenBoundary::allowsBreak(wordContinues[next], wordNoSpaceBefore[next])) {
+        fullest = next;
+        fullestStretch = stretchOf(lineLimit - width, slots, lineLimit);
+        fullestReached = width * 2 > lineLimit;
+        if (fullestReached) reach(next, fullestStretch);
+      }
+      if (width + naturalGaps[next] + wordWidths[next] > lineLimit) break;
+      width += naturalGaps[next] + wordWidths[next];
+      slots += gapSlots[next];
+    }
+    if (!fullestReached) reach(fullest, fullestStretch);
+    if (fullest != 0 && fullestStretch <= HYPHEN_WORTH_STRETCH) return;
+
+    // `next` does not fit whole.
+    const int available = startFits ? lineLimit - width - naturalGaps[next] : lineLimit;
+    if (available <= 0 || (brokenWord != SIZE_MAX && next < brokenWord)) return;
+    if (next != brokenWord) {
+      brokenWord = next;
+      wordBreakCount = 0;
+      brokenWordSplits = splits.size();
+      uint16_t imageId, imageWidth, imageHeight;
+      if (!parseInlineImageToken(words[next].c_str(), imageId, imageWidth, imageHeight)) {
+        for (const auto& info : Hyphenator::breakOffsets(words[next], false)) {
+          if (info.byteOffset == 0 || info.byteOffset >= words[next].size()) continue;
+          if (wordBreakCount == MAX_BREAKS_PER_WORD) break;
+          wordBreaks[wordBreakCount++] = {static_cast<uint16_t>(info.byteOffset), 0, info.requiresInsertedHyphen};
+        }
+      }
+    }
+    const int wordFont = wordFontId(renderer, fontId, next);
+    size_t tried = 0;
+    for (size_t i = wordBreakCount; i-- > 0;) {
+      auto& point = wordBreaks[i];
+      // Not worth measuring: far too wide by its share of the letters.
+      if (point.width == 0 && point.offset * wordWidths[next] > available * 5 / 4 * static_cast<int>(words[next].size()))
+        continue;
+      if (point.width == 0)
+        point.width =
+            static_cast<uint16_t>(prefixWidthAt(next, point.offset, point.insertedHyphen, renderer, wordFont));
+      if (point.width > available) continue;
+      const uint32_t stretch = stretchOf(available - point.width, startFits ? slots + gapSlots[next] : 0, lineLimit);
+      const uint32_t cost =
+          startCost + LINE_PENALTY + stretch * stretch + HYPHEN_PENALTY + (afterHyphen ? HYPHEN_AGAIN_PENALTY : 0);
+      size_t at = brokenWordSplits;
+      while (at < splits.size() && splits[at].offset != point.offset) ++at;
+      if (at == splits.size()) {
+        if (at == BALANCED_MAX_SPLITS) return;
+        if (wordWidths[next] > pageWidth && restWidthOf(next, point.offset) > pageWidth) return;
+        if (!splits.push_back(
+                {UNREACHED, 0, static_cast<uint16_t>(next), point.offset, point.width, point.insertedHyphen}))
+          return;
+      }
+      if (cost < splits[at].cost) {
+        splits[at].cost = cost;
+        splits[at].previous = id;
+      }
+      if (++tried == HYPHENS_TRIED) return;
+    }
+  };
+
+  size_t nextSplit = 0;
+  // Every way to the end passes a start that is reached and not yet left behind; the cheapest of those is never dropped.
+  const auto worthwhile = [&](const size_t word, const uint32_t cost) {
+    if (cost == UNREACHED) return false;
+    for (size_t i = word; i <= furthest; ++i) {
+      if (costs[i] != UNREACHED && costs[i] + HOPELESS_MARGIN < cost) return false;
+    }
+    for (size_t i = nextSplit; i < splits.size(); ++i) {
+      if (splits[i].cost + HOPELESS_MARGIN < cost) return false;
+    }
+    return true;
+  };
+  for (size_t word = 0; word < count; ++word) {
+    if (worthwhile(word, costs[word])) tryLinesFrom(static_cast<uint16_t>(word), word, costs[word], wordWidths[word]);
+    for (; nextSplit < splits.size() && splits[nextSplit].word == word; ++nextSplit) {
+      const Split split = splits[nextSplit];
+      if (!worthwhile(word + 1, split.cost)) continue;
+      tryLinesFrom(static_cast<uint16_t>(count + 1 + nextSplit), word, split.cost, restWidthOf(word, split.offset));
+    }
+  }
+  // Something wider than the page without a hyphenation point that helps.
+  if (costs[count] == UNREACHED) return false;
+
+  // The chosen line ends, last first. All room is taken before the first word is divided.
+  ArenaVector<uint16_t> ends(scratchArena);
+  size_t divided = 0;
+  for (uint16_t id = static_cast<uint16_t>(count); id != 0;) {
+    // A word wider than the page was left whole at the line before: it wants three lines, which are not looked for here.
+    if (!ends.push_back(id) || (id < count && wordWidths[id] > pageWidth)) return false;
+    divided += id > count;
+    id = id > count ? splits[id - count - 1].previous : previous[id];
+  }
+  if (!lineBreakIndices.reserve(ends.size()) || !wordWidths.reserve(count + divided) ||
+      !naturalGaps.reserve(count + divided) || !gapSlots.reserve(count + divided))
+    return false;
+  size_t added = 0;
+  for (size_t i = ends.size(); i-- > 0;) {
+    if (ends[i] <= count) {
+      lineBreakIndices.push_back(ends[i] + added);
+      continue;
+    }
+    const Split& split = splits[ends[i] - count - 1];
+    const size_t at = split.word + added;
+    splitWordAt(at, split.offset, split.insertedHyphen, split.prefixWidth, renderer, wordFontId(renderer, fontId, at),
+                wordWidths);
+    // The gap before the rest is a line end.
+    naturalGaps.insert(at + 1, 0);
+    gapSlots.insert(at + 1, 0);
+    lineBreakIndices.push_back(at + 1);
+    ++added;
+  }
+  return (!softHyphens && !focusReadingEnabled) || calculateGapMetrics(naturalGaps, gapSlots, renderer, fontId);
+}
+
 // Builds break indices while opportunistically splitting the word that would overflow the current line.
 bool ParsedText::computeHyphenatedLineBreaks(const GfxRenderer& renderer, const int fontId, const int pageWidth,
                                              ArenaVector<uint16_t>& wordWidths, std::vector<bool>& continuesVec,
@@ -1602,8 +1838,6 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
   const std::string& word = words[wordIndex];
   uint16_t imageId, imageWidth, imageHeight;
   if (parseInlineImageToken(word.c_str(), imageId, imageWidth, imageHeight)) return false;
-  const auto style = wordStyles[wordIndex];
-  const int leadingPadding = inlinePaddingBefore(wordIndex);
 
   if (allowFallbackBreaks && isPathologicalUnbrokenToken(word)) {
     return splitTokenAtCodepointBoundary(wordIndex, availableWidth, renderer, fontId, wordWidths);
@@ -1632,14 +1866,7 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
     }
 
     const bool needsHyphen = info.requiresInsertedHyphen;
-    std::string prefix = word.substr(0, offset);
-    if (needsHyphen) {
-      prefix.push_back('-');
-    }
-    const FocusTokenMetadata prefixFocus = computeFocusMetadata(prefix, style, focusReadingEnabled);
-    const int prefixWidth =
-        leadingPadding + measureTokenWidth(renderer, fontId, prefix, prefixFocus.style, prefixFocus.boundary,
-                                           /*appendHyphen=*/false, characterSpacing);
+    const int prefixWidth = prefixWidthAt(wordIndex, offset, needsHyphen, renderer, fontId);
     if (prefixWidth > availableWidth || prefixWidth <= chosenWidth) {
       continue;  // Skip if too wide or not an improvement
     }
@@ -1657,7 +1884,24 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
     return false;
   }
 
-  // Split the word at the selected breakpoint and append a hyphen if required.
+  return splitWordAt(wordIndex, chosenOffset, chosenNeedsHyphen, chosenWidth, renderer, fontId, wordWidths);
+}
+
+int ParsedText::prefixWidthAt(const size_t wordIndex, const size_t offset, const bool insertedHyphen,
+                              const GfxRenderer& renderer, const int fontId) const {
+  std::string prefix = words[wordIndex].substr(0, offset);
+  if (insertedHyphen) prefix.push_back('-');
+  const FocusTokenMetadata focus = computeFocusMetadata(prefix, wordStyles[wordIndex], focusReadingEnabled);
+  return inlinePaddingBefore(wordIndex) + measureTokenWidth(renderer, fontId, prefix, focus.style, focus.boundary,
+                                                            /*appendHyphen=*/false, characterSpacing);
+}
+
+// Splits the word at the selected breakpoint and appends a hyphen if required.
+bool ParsedText::splitWordAt(const size_t wordIndex, const size_t chosenOffset, const bool chosenNeedsHyphen,
+                             const int chosenWidth, const GfxRenderer& renderer, const int fontId,
+                             ArenaVector<uint16_t>& wordWidths) {
+  const std::string& word = words[wordIndex];
+  const auto style = wordStyles[wordIndex];
   std::string remainder = word.substr(chosenOffset);
   uint32_t remainderOffset = visibleOffsetAt(wordIndex);
   uint32_t remainderReferenceOffset =

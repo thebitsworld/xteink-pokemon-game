@@ -127,17 +127,23 @@ class ParsedText {
   void reserveTokenCapacity(size_t additionalTokens);
   int resolveFirstLineIndent(bool isFirstLine, const GfxRenderer& renderer, int fontId) const;
   bool calculateGapMetrics(ArenaVector<int16_t>& naturalGaps, ArenaVector<uint8_t>& gapSlots,
-                           const GfxRenderer& renderer, int fontId);
+                           const GfxRenderer& renderer, int fontId, bool keepSoftHyphens = false);
   bool computeLineBreaks(Arena& scratchArena, const GfxRenderer& renderer, int fontId, int pageWidth,
                          ArenaVector<uint16_t>& wordWidths, std::vector<bool>& continuesVec,
                          std::vector<bool>& noSpaceBeforeVec, ArenaVector<int16_t>& naturalGaps,
                          ArenaVector<uint8_t>& gapSlots, ArenaVector<size_t>& lineBreakIndices);
+  bool computeBalancedHyphenatedBreaks(Arena& scratchArena, const GfxRenderer& renderer, int fontId, int pageWidth,
+                                       ArenaVector<uint16_t>& wordWidths, ArenaVector<int16_t>& naturalGaps,
+                                       ArenaVector<uint8_t>& gapSlots, ArenaVector<size_t>& lineBreakIndices);
   bool computeHyphenatedLineBreaks(const GfxRenderer& renderer, int fontId, int pageWidth,
                                    ArenaVector<uint16_t>& wordWidths, std::vector<bool>& continuesVec,
                                    std::vector<bool>& noSpaceBeforeVec, ArenaVector<size_t>& lineBreakIndices,
                                    size_t maxLines);
   bool hyphenateWordAtIndex(size_t wordIndex, int availableWidth, const GfxRenderer& renderer, int fontId,
                             ArenaVector<uint16_t>& wordWidths, bool allowFallbackBreaks);
+  int prefixWidthAt(size_t wordIndex, size_t offset, bool insertedHyphen, const GfxRenderer& renderer, int fontId) const;
+  bool splitWordAt(size_t wordIndex, size_t chosenOffset, bool chosenNeedsHyphen, int chosenWidth,
+                   const GfxRenderer& renderer, int fontId, ArenaVector<uint16_t>& wordWidths);
   bool splitTokenAtCodepointBoundary(size_t wordIndex, int availableWidth, const GfxRenderer& renderer, int fontId,
                                      ArenaVector<uint16_t>& wordWidths);
   uint32_t visibleOffsetBaseAt(size_t wordIndex) const;

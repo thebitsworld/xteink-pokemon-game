@@ -1468,11 +1468,14 @@ that is open and are removed when it closes, and again before the next one opens
 
 ## `section.bin`
 
-### Version 165 (this fork)
+### Version 166 (this fork)
 
-Complete sections use `165` and suspended ones `0xB5`. The two numbers share one
+Complete sections use `166` and suspended ones `0xB6`. The two numbers share one
 byte, so neither may be a value the other has had: `161` was the suspended `0xA1`
-of version 160, and `162` is `0xA2`. Continue in step (`166` / `0xB6`).
+of version 160, and `162` is `0xA2`. Continue in step (`167` / `0xB7`).
+
+Version 166 has the layout of 165. With hyphenation on, the lines of a paragraph are
+broken elsewhere.
 
 Version 165 has the layout of 164. A page's note list no longer runs ahead of its text after
 divided words, blank lines (`<p>&nbsp;</p>`) are not placed at the top of a page after the
