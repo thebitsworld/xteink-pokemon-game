@@ -35,6 +35,7 @@
 #include "Epub/converters/ImageToFramebufferDecoder.h"
 #include "Epub/htmlEntities.h"
 #include "Epub/tables/TableColumnLayout.h"
+#include "AnchorAttributes.h"
 #include "PreviewBlockLocator.h"
 
 // Minimum file size (in bytes) to show indexing popup - smaller chapters don't benefit from it
@@ -421,6 +422,29 @@ bool isHeaderOrBlock(const char* name) {
          strcmp(name, "caption") == 0;
 }
 
+// Nothing to see on the line: no words, or only spaces and zero-width characters.
+bool isBlankLine(const TextBlock& line) {
+  if (line.hasRuby()) return false;
+  for (uint16_t i = 0; i < line.wordCount(); ++i) {
+    // An underlined, struck-out or shaded space is a line somebody meant to be seen.
+    if ((line.wordStyle(i) & (EpdFontFamily::UNDERLINE | EpdFontFamily::STRIKETHROUGH)) ||
+        line.wordBackgroundSpace(i) || (line.wordFlags(i) & TextBlock::WORD_FLAG_BACKGROUND_BLACK)) {
+      return false;
+    }
+    const auto* text = reinterpret_cast<const unsigned char*>(line.wordText(i));
+    while (const uint32_t cp = utf8NextCodepoint(&text)) {
+      const bool blank = cp == ' ' || cp == '\t' || cp == 0xA0 || cp == 0xAD || (cp >= 0x2000 && cp <= 0x200F) ||
+                         cp == 0x202F || cp == 0x205F || cp == 0x2060 || cp == 0x3000 || cp == 0xFEFF;
+      if (!blank) return false;
+    }
+  }
+  return true;
+}
+
+PreviewBlockLocator::Kind previewKindOfTag(const char* name) {
+  return isHeaderOrBlock(name) ? PreviewBlockLocator::Kind::Block : PreviewBlockLocator::kindOfNoteTag(name);
+}
+
 bool isTableStructuralTag(const char* name) {
   return strcmp(name, "table") == 0 || strcmp(name, "tr") == 0 || strcmp(name, "td") == 0 || strcmp(name, "th") == 0;
 }
@@ -675,6 +699,7 @@ bool ChapterHtmlSlimParser::startNewPage(const char* reason) {
   currentPageParagraphIndex = 0;
   currentPageListItemIndex = 0;
   currentPageVisibleOffsetSet = false;
+  blankPageTop = false;
   return true;
 }
 
@@ -1114,7 +1139,7 @@ void ChapterHtmlSlimParser::locatePreviewBlockStart() {
 }
 
 void ChapterHtmlSlimParser::locatePreviewAnchor() {
-  PreviewBlockLocator locator(previewAnchor.c_str(), isHeaderOrBlock);
+  PreviewBlockLocator locator(previewAnchor.c_str(), previewKindOfTag);
   if (!locator.ok()) {
     LOG_ERR("EHP", "Couldn't create parser to locate preview block");
     return;
@@ -1154,7 +1179,7 @@ void ChapterHtmlSlimParser::locatePreviewAnchor() {
   LOG_DBG("EHP", "Preview anchor '%s' resolves to block at element #%u", previewAnchor.c_str(), previewStartOrdinal);
 }
 
-bool ChapterHtmlSlimParser::handlePreviewScanStart(const XML_Char** atts) {
+bool ChapterHtmlSlimParser::handlePreviewScanStart(const XML_Char* name, const XML_Char** atts) {
   previewElementOrdinal += 1;
   if (previewStartOrdinal != 0 && previewElementOrdinal == previewStartOrdinal) {
     startPreviewAtAnchor();
@@ -1163,8 +1188,7 @@ bool ChapterHtmlSlimParser::handlePreviewScanStart(const XML_Char** atts) {
 
   // Fallback for when no block was located, and a safety net in case the two passes disagree on
   // element ordinals: starting at the anchor is the pre-existing behaviour.
-  const char* idValue = getAttribute(atts, "id");
-  if (!idValue || strcmp(idValue, previewAnchor.c_str()) != 0) {
+  if (!AnchorAttributes(name, atts).matches(previewAnchor.c_str())) {
     depth += 1;
     return true;
   }
@@ -1215,19 +1239,24 @@ void ChapterHtmlSlimParser::addPendingPublisherPageMarker(const char* label) {
   }
 
   PendingPublisherPageMarker marker;
-  marker.wordIndex = wordsExtractedInBlock + (currentTextBlock ? static_cast<int>(currentTextBlock->size()) : 0);
+  marker.wordIndex = currentTextBlock ? static_cast<int>(currentTextBlock->addedWords()) : 0;
   strncpy(marker.label, label, sizeof(marker.label) - 1);
   marker.label[sizeof(marker.label) - 1] = '\0';
   pendingPublisherPageMarkers.push_back(marker);
 }
 
-void ChapterHtmlSlimParser::attachPendingPublisherPageMarkers(const int yPos) {
+// `line`: at the line just laid out, which takes the markers whose next word is on it. Otherwise all text read so far is
+// laid out, and a marker with nothing after it goes too.
+void ChapterHtmlSlimParser::attachPendingPublisherPageMarkers(const int yPos, const bool line) {
   if (!currentPage || pendingPublisherPageMarkers.empty()) {
     return;
   }
 
+  const int end = !currentTextBlock ? INT_MAX
+                  : line            ? static_cast<int>(currentTextBlock->addedWordsBegun())
+                                    : static_cast<int>(currentTextBlock->addedWordsLaidOut()) + 1;
   auto markerIt = pendingPublisherPageMarkers.begin();
-  while (markerIt != pendingPublisherPageMarkers.end() && markerIt->wordIndex <= wordsExtractedInBlock) {
+  while (markerIt != pendingPublisherPageMarkers.end() && markerIt->wordIndex < end) {
     currentPage->addPublisherPageMarker(markerIt->label, yPos);
     ++markerIt;
   }
@@ -2462,10 +2491,12 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     self->sourceExcludedUntilDepth = self->depth;
   }
 
+  bool previewStart = false;
   if (self->isScanningForPreviewAnchor()) {
-    if (self->handlePreviewScanStart(atts)) {
+    if (self->handlePreviewScanStart(name, atts)) {
       return;
     }
+    previewStart = true;
   }
   if (self->previewStopRequested) {
     return;
@@ -2495,14 +2526,16 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
 
   // Skip before ID/TOC processing: invisible targets must not create anchors
   // or page breaks on the following visible block. Empty hidden values count.
-  if (getAttribute(atts, "hidden") != nullptr) {
+  // The note a preview was opened for shows even when the book hides it (pop-up notes).
+  if (!previewStart && getAttribute(atts, "hidden") != nullptr) {
     self->skipCurrentElement();
     return;
   }
 
   // Borrow parser-owned attribute bytes during this callback; copy only when
   // storing an ancestor/id beyond the current element start.
-  const char* rawId = getAttribute(atts, "id");
+  const AnchorAttributes anchors(name, atts);
+  const char* rawId = anchors.id;
   const std::string_view idAttr = rawId ? rawId : "";
   std::string_view classAttr;
   std::string_view styleAttr;
@@ -2578,14 +2611,14 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   }
 
   // Skip elements with display:none before all fast paths (tables, links, etc.).
-  if (cssStyle.hasDisplay() && cssStyle.display == CssDisplay::None) {
+  if (!previewStart && cssStyle.hasDisplay() && cssStyle.display == CssDisplay::None) {
     self->skipCurrentElement();
     return;
   }
 
-  if (rawId &&
-      !(self->isPreviewBuild() && self->previewAnchorFound && strcmp(rawId, self->previewAnchor.c_str()) == 0)) {
-    const char* attrValue = rawId;
+  if (anchors.primary() &&
+      !(self->isPreviewBuild() && self->previewAnchorFound && anchors.matches(self->previewAnchor.c_str()))) {
+    const char* attrValue = anchors.primary();
     // Anchors wait for the text after them: its offset tells the page once the next page starts
     // (setCurrentPageVisibleOffset), whatever the layout moved in between.
     const bool isTocAnchor =
@@ -3451,6 +3484,14 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       self->depth += 1;
       return;
     }
+  }
+
+  // Page layout runs these boxes together; a preview shows one note after another, so each begins a line there. A row
+  // only gets here when the preview starts inside its table.
+  if (self->isPreviewBuild() && self->tableDepth == 0 &&
+      PreviewBlockLocator::kindOfNoteTag(name) == PreviewBlockLocator::Kind::Block) {
+    if (self->partWordBufferIndex > 0) self->flushPartWordBuffer();
+    self->startNewTextBlock(self->blockStyleBuf_[self->blockStyleCount_ - 1].withoutTop().withoutBottom());
   }
 
   const bool blockSpan = strcmp(name, "span") == 0 && self->embeddedStyle && !self->isLightMode() &&
@@ -4444,8 +4485,7 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
       strncpy(entry.href, self->currentFootnote.href, sizeof(entry.href) - 1);
       entry.href[sizeof(entry.href) - 1] = '\0';
       entry.linkId = self->currentFootnote.linkId;
-      int wordIndex =
-          self->wordsExtractedInBlock + (self->currentTextBlock ? static_cast<int>(self->currentTextBlock->size()) : 0);
+      const int wordIndex = self->currentTextBlock ? static_cast<int>(self->currentTextBlock->addedWords()) : 0;
       self->pendingFootnotes.push_back({wordIndex, entry});
       if (self->pendingFootnotes.size() >= MAX_PENDING_FOOTNOTES_BEFORE_LAYOUT && self->tableDepth == 0) {
         if (self->partWordBufferIndex > 0) {
@@ -5220,7 +5260,7 @@ void ChapterHtmlSlimParser::addLineToPage(std::shared_ptr<TextBlock> line, const
 
   // CrossPoint #3875 (Phạm Bình An): charge initial CSS spacing only
   // when the first actual line is emitted, including incremental flushes.
-  if (wordsExtractedInBlock == 0) {
+  if (wordsExtractedInBlock == 0 && !(blankPageTop && currentPage->elements.empty())) {
     const auto& style = currentTextBlock->getBlockStyle();
     if (style.marginTop > 0) currentPageNextY += style.marginTop;
     if (style.paddingTop > 0) currentPageNextY += style.paddingTop;
@@ -5258,15 +5298,26 @@ void ChapterHtmlSlimParser::addLineToPage(std::shared_ptr<TextBlock> line, const
     }
   }
 
-  // Track cumulative words to retire links after laying out their final word.
+  // Retire links after laying out their final word.
   wordsExtractedInBlock += line->wordCount() + lineImages.size();
+  const int laidOut = static_cast<int>(currentTextBlock->addedWordsLaidOut());
   auto footnoteIt = pendingFootnotes.begin();
-  while (footnoteIt != pendingFootnotes.end() && footnoteIt->first <= wordsExtractedInBlock) {
+  while (footnoteIt != pendingFootnotes.end() && footnoteIt->first <= laidOut) {
     currentPage->addFootnote(footnoteIt->second.number, footnoteIt->second.href, footnoteIt->second.linkId);
     ++footnoteIt;
   }
   pendingFootnotes.erase(pendingFootnotes.begin(), footnoteIt);
-  attachPendingPublisherPageMarkers(currentPageNextY);
+  attachPendingPublisherPageMarkers(currentPageNextY, /*line=*/true);
+
+  // CrossPoint #5000: books that part paragraphs with <p>&nbsp;</p> had pages that began with an empty line. After a
+  // page break it takes no room, as a paragraph's top margin does. The page still starts at its text, for links and
+  // saved places. The first page of a chapter keeps its layout, and so does a box that is drawn around the line.
+  if (completedPageCount > 0 && currentPage->elements.empty() && lineImages.empty() && boxScopeCount == 0 &&
+      isBlankLine(*line)) {
+    blankPageTop = true;
+    currentPageNextY = 0;
+    return;
+  }
 
   // Apply horizontal left inset (margin + padding) as x position offset
   const int16_t xOffset = line->getBlockStyle().leftInset();
@@ -5387,6 +5438,7 @@ void ChapterHtmlSlimParser::makePages(const bool completeBlock) {
   if (extraParagraphSpacing) {
     currentPageNextY += lineHeight / 2;
   }
+  if (blankPageTop && currentPage->elements.empty()) currentPageNextY = 0;
 
   if (blockStyle.pageBreakAfter && currentPage && !currentPage->elements.empty()) {
     completeCurrentPage();

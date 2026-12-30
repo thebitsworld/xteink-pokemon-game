@@ -93,6 +93,7 @@ class ChapterHtmlSlimParser {
   uint32_t currentPageVisibleOffset = 0;
   uint32_t currentPageReferenceOffset = 0;
   bool currentPageVisibleOffsetSet = false;
+  bool blankPageTop = false;  // only blank lines so far on this page, which take no room
   int fontId;
   uint16_t rootFontScale = 256;
   std::array<int, MAX_BLOCK_STYLE_DEPTH> blockStyleDepths_{};
@@ -353,7 +354,7 @@ class ChapterHtmlSlimParser {
   void placePendingAnchors();
   void applyTocPageBreak();
   void addPendingPublisherPageMarker(const char* label);
-  void attachPendingPublisherPageMarkers(int yPos);
+  void attachPendingPublisherPageMarkers(int yPos, bool line = false);
   void flushPartWordBuffer();
   void queueInlinePadding(const CssStyle& cssStyle);
   void flushLongTextRunIfNeeded(bool force = false, bool flushLastLine = false);
@@ -370,7 +371,7 @@ class ChapterHtmlSlimParser {
   int effectiveLineHeight() const;
   bool isPreviewBuild() const { return !previewAnchor.empty() && previewMaxPages > 0; }
   bool isScanningForPreviewAnchor() const { return isPreviewBuild() && !previewAnchorFound; }
-  bool handlePreviewScanStart(const XML_Char** atts);
+  bool handlePreviewScanStart(const XML_Char* name, const XML_Char** atts);
   void locatePreviewBlockStart();
   void locatePreviewAnchor();
   void startPreviewAtAnchor();

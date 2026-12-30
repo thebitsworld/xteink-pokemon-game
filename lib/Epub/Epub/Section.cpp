@@ -93,11 +93,13 @@ constexpr uint32_t SECTION_CACHE_MAGIC = 0x535843FF;  // bytes: 0xFF, "CXS"
 // numbers share one byte, so neither may be a number the other one had: 161 was the partial 0xA1 before, and 162 the
 // partial 0xA2. Go on in step and they stay apart.
 // 164 / 0xB4: anchors name the page their own text is on, also inside long paragraphs (231).
-constexpr uint8_t SECTION_FILE_VERSION = 164;
+// 165 / 0xB5: notes are listed on the page of their number (246), no blank line begins a page (247), and the names of
+// <a name> are link targets.
+constexpr uint8_t SECTION_FILE_VERSION = 165;
 // Suspended incremental build: valid pages plus LUTs and a parse-watermark trailer.
 // Change this with layout or payload changes so stale partial pages cannot resume
 // under a different layout contract.
-constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xB4;
+constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xB5;
 constexpr uint32_t HEADER_SIZE =
     sizeof(bool) + 4 * sizeof(uint32_t) + sizeof(PublisherFonts) + sizeof(SECTION_CACHE_MAGIC) + sizeof(uint8_t) +
     sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(bool) + sizeof(uint8_t) + sizeof(uint16_t) + sizeof(uint16_t) +

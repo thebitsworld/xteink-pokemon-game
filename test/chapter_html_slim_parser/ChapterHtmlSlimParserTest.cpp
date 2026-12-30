@@ -9,7 +9,9 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -2880,14 +2882,26 @@ class UnindexedAnchorTest : public ChapterHtmlSlimParserTest {
   };
   std::vector<LaidOutPage> pages;
 
-  void layOut(const std::string& body) {
+  static std::string textBelow(const Page& page, const int top) {
+    std::string text;
+    for (const auto& element : page.elements) {
+      if (element->getTag() != TAG_PageLine || element->yPos < top) continue;
+      const auto& block = *static_cast<const PageLine&>(*element).getBlock();
+      for (uint16_t i = 0; i < block.wordCount(); ++i) text += block.wordText(i) + std::string(" ");
+    }
+    return text;
+  }
+  static std::string pageText(const Page& page) { return textBelow(page, INT_MIN); }
+
+  void layOut(const std::string& body, const std::function<void(const Page&)>& onPage = nullptr) {
     // The external DOCTYPE, as in real books, lets &nbsp; reach the entity handlers.
     Storage.files[filepath] =
         "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"xhtml11.dtd\">\n"
         "<html>\n<head><title>Not counted</title></head>\n<body>\n" + body + "\n</body>\n</html>";
     parser.viewportWidth = 160;
     parser.viewportHeight = 60;
-    parser.completePageFn = [this](std::unique_ptr<Page> page, auto, auto, const uint32_t offset, auto) {
+    parser.completePageFn = [this, onPage](std::unique_ptr<Page> page, auto, auto, const uint32_t offset, auto) {
+      if (onPage) onPage(*page);
       auto& out = pages.emplace_back();
       out.visibleStart = offset;
       for (const auto& element : page->elements) {
@@ -3479,6 +3493,166 @@ TEST_F(ChapterHtmlSlimParserTest, PreviewFindsAPercentEncodedAnchorButKeepsALite
     parser.locatePreviewBlockStart();
     EXPECT_EQ(parser.previewAnchor, expected);
     EXPECT_EQ(parser.previewStartOrdinal, std::string(id) == "other" ? 0u : 4u);
+  }
+}
+
+// CrossPoint #4999: each word divided at a line end counted twice, so a note was listed, and a printed page number
+// placed, before its line.
+TEST_F(UnindexedAnchorTest, NotesAndPageNumbersStayOnTheirPageAfterDividedWords) {
+  renderer.textAdvancePerChar = 4;
+  for (const bool dense : {false, true}) {  // dense: the text is laid out in several steps
+    for (int count = 20; count < (dense ? 24 : 120); ++count) {
+      SCOPED_TRACE(count);
+      renewParser();
+      parser.hyphenationEnabled = true;
+      pages.clear();
+      std::string body = "<p>";
+      for (int i = 0; i < count * (dense ? 40 : 1); ++i) body += "abcdef-ghilmn ";
+      for (int i = 0; i < count % 11; ++i) body += "x ";
+      body += "word<a href=\"#n\">NOTE</a> <span role=\"doc-pagebreak\" title=\"7\"/>MARK ";
+      for (int i = 0; i < 30; ++i) body += "abcdef-ghilmn ";
+      std::vector<std::pair<std::string, std::string>> found;
+      layOut(body + "</p>", [&](const Page& page) {
+        for (const auto& note : page.footnotes) found.emplace_back("NOTE", pageText(page));
+        for (const auto& marker : page.publisherPageMarkers) {
+          found.emplace_back("MARK", textBelow(page, marker.yPos));
+        }
+      });
+      ASSERT_EQ(found.size(), 2u);
+      for (const auto& [word, text] : found) EXPECT_NE(text.find(word), std::string::npos) << word << " in " << text;
+    }
+  }
+}
+
+// CrossPoint #5000: blank paragraphs that ended up at the top of a page pushed its text down.
+TEST_F(UnindexedAnchorTest, BlankLinesTakeNoRoomAtThePageTop) {
+  const char* const blanks[] = {"<p>&nbsp;</p>",       "<p>&#160;&#160;</p>", "<p>&#8203;</p>", "<p>&#12288;</p>",
+                                "<div>&nbsp;</div>",   "<br/>&nbsp;<br/>",    "<br/><br/>",
+                                "<p style=\"margin:9px 0\">&nbsp;</p>"};
+  parser.embeddedStyle = true;
+  for (const bool spaced : {false, true}) {
+    for (const char* blank : blanks) {
+      SCOPED_TRACE(blank);
+      for (int run = 1; run < 7; ++run) {
+        renewParser();
+        parser.extraParagraphSpacing = spaced;
+        pages.clear();
+        std::string body = "<p>Line</p>";
+        for (int i = 0; i < 24; ++i) {
+          for (int n = 0; n < run; ++n) body += blank;
+          body += "<p id=\"at" + std::to_string(i) + "\">Line" + std::to_string(i) + "</p>";
+        }
+        body += blank;
+        std::vector<std::string> lines;
+        size_t count = 0;
+        layOut(body, [&](const Page& page) {
+          ASSERT_FALSE(page.elements.empty());
+          if (count++ > 0) {
+            EXPECT_EQ(page.elements.front()->yPos, 0) << "page " << count;
+            EXPECT_NE(pageText(page).find("Line"), std::string::npos) << "a page without text";
+          }
+          const std::string text = pageText(page);
+          for (size_t at = text.find("Line"); at != std::string::npos; at = text.find("Line", at + 1)) {
+            lines.push_back(text.substr(at, text.find(' ', at) - at));
+          }
+        });
+        ASSERT_GE(pages.size(), 3u);
+        ASSERT_EQ(lines.size(), 25u);
+        for (int i = 0; i < 24; ++i) EXPECT_EQ(lines[i + 1], "Line" + std::to_string(i));
+      }
+    }
+  }
+}
+
+// Books by Calibre put the target of a link on such an empty paragraph.
+TEST_F(UnindexedAnchorTest, AnchorOnABlankLineNamesThePageOfTheTextAfterIt) {
+  std::string body;
+  for (int i = 0; i < 40; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p id=\"a" + n + "\">&nbsp;</p><p>Text" + n + "</p>";
+  }
+  std::vector<std::string> texts;
+  layOut(body, [&](const Page& page) { texts.push_back(pageText(page)); });
+  ASSERT_GT(texts.size(), 3u);
+  int moved = 0;
+  for (const auto& [id, page] : parser.getAnchors()) {
+    ASSERT_LT(page, texts.size()) << id;
+    const std::string word = "Text" + id.substr(1) + " ";
+    // Where the blank line itself was still at the foot of a page, its text may be on the next.
+    if (texts[page].find(word) != std::string::npos) continue;
+    ASSERT_LT(page + 1u, texts.size()) << id;
+    EXPECT_NE(texts[page + 1].find(word), std::string::npos) << id;
+    ++moved;
+  }
+  EXPECT_LT(moved, 40);
+}
+
+TEST_F(UnindexedAnchorTest, UnderlinedSpacesAreALineToSee) {
+  std::string body;
+  for (int i = 0; i < 60; ++i) body += "<p><u>&nbsp;</u></p>";
+  size_t count = 0;
+  layOut(body, [&](const Page& page) { count += page.elements.size(); });
+  EXPECT_EQ(count, 60u);
+}
+
+// CrossInk #1041: books converted from older HTML name their targets with <a name>.
+TEST_F(UnindexedAnchorTest, LegacyNamesAreLinkTargets) {
+  std::string body;
+  for (int i = 0; i < 60; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p><a name=\"n" + n + "\"></a>NOTE" + n + " text</p>";
+  }
+  const auto at = [&] {
+    layOut(body);
+    return findAnchorTextPosition(filepath, "n40");
+  }();
+  ASSERT_TRUE(at.has_value());
+  EXPECT_EQ(wordAt(at->sourceOffset).first, "NOTE40");
+  const auto& anchors = parser.getAnchors();
+  const auto recorded =
+      std::find_if(anchors.begin(), anchors.end(), [](const auto& entry) { return entry.first == "n40"; });
+  ASSERT_NE(recorded, anchors.end());
+  EXPECT_EQ(recorded->second, wordAt(at->sourceOffset).second);
+
+  renewParser();
+  parser.previewAnchor = "n40";
+  parser.previewMaxPages = 1;
+  pages.clear();
+  layOut(body);
+  ASSERT_FALSE(pages.empty());
+  EXPECT_EQ(pages[0].words.front().first, "NOTE40");
+}
+
+// CrossInk #1034: notes in boxes the page layout does not know as blocks.
+TEST_F(UnindexedAnchorTest, PreviewStartsAtTheNoteThatWasOpened) {
+  cssParser.rulesBySelector_["aside"] = CssParser::parseInlineStyle("display: none");
+  const std::array<std::string, 4> shapes[] = {
+      // before, note open, note close, after
+      {"<section><div>", "<aside id=\"fn@\"><p>", "</p></aside>", "</div></section>"},
+      {"<section><div>", "<section hidden=\"\" id=\"fn@\">", "</section>", "</div></section>"},
+      {"<div><dl>", "<dt>@</dt><dd id=\"fn@\">", "</dd>", "</dl></div>"},
+      {"<div><table>", "<tr><td><a id=\"fn@\">@</a></td><td>", "</td></tr>", "</table></div>"},
+  };
+  for (const auto& shape : shapes) {
+    SCOPED_TRACE(shape[1]);
+    std::string body = shape[0];
+    for (int i = 0; i < 40; ++i) {
+      std::string open = shape[1];
+      for (size_t at; (at = open.find('@')) != std::string::npos;) open.replace(at, 1, std::to_string(i));
+      body += open + "Note" + std::to_string(i) + " text" + shape[2];
+    }
+    renewParser();
+    parser.previewAnchor = "fn25";
+    parser.previewMaxPages = 1;
+    pages.clear();
+    layOut(body + shape[3]);
+    ASSERT_EQ(pages.size(), 1u);
+    std::vector<std::string> words;
+    for (const auto& [word, range] : pages[0].words) words.push_back(word);
+    const auto first = std::find(words.begin(), words.end(), "Note25");
+    ASSERT_NE(first, words.end());
+    EXPECT_LE(first - words.begin(), 1);
+    EXPECT_EQ(std::find(words.begin(), words.end(), "Note24"), words.end());
   }
 }
 

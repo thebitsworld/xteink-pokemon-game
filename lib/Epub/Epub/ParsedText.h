@@ -58,6 +58,11 @@ class ParsedText {
     int16_t pixels;
   };
   std::deque<InlinePadding> inlinePaddings;
+  // Words the layout divided at a line end: the index of each front part. The rest is an entry of its own in `words`,
+  // so counts of `words` or of a line's words run ahead of the words that were added.
+  std::vector<size_t> dividedWords;
+  size_t addedWordsLaidOut_ = 0;
+  bool lineEndsInDividedWord_ = false;
   // Source character coordinates use compact deltas while a paragraph is
   // pending, then travel with rendered words for layout-independent anchors.
   struct VisibleOffsetRebase {
@@ -143,6 +148,7 @@ class ParsedText {
   int16_t inlinePaddingBefore(size_t wordIndex) const;
   void shiftInlinePaddingsAfter(size_t wordIndex);
   void eraseInlinePaddingPrefix(size_t count);
+  void noteDividedWord(size_t wordIndex);
   int calculateRubyExtraStartOffset(size_t wordIdx, size_t maxWordIdx, const GfxRenderer& renderer, int fontId) const;
   int calculateRubyExtraEndOffset(size_t lineStartIdx, size_t lineBreakIdx, const GfxRenderer& renderer,
                                   int fontId) const;
@@ -193,6 +199,11 @@ class ParsedText {
   bool isHyphenationEnabled() const { return hyphenationEnabled; }
   size_t size() const { return words.size(); }
   bool isEmpty() const { return words.empty(); }
+  // Places in the paragraph, for what waits for the line of a word: the words and inline images added so far, and how
+  // many of them are on lines already handed out (a divided word counts with its last part).
+  size_t addedWords() const { return addedWordsLaidOut_ + words.size() - dividedWords.size(); }
+  size_t addedWordsLaidOut() const { return addedWordsLaidOut_; }
+  size_t addedWordsBegun() const { return addedWordsLaidOut_ + (lineEndsInDividedWord_ ? 1 : 0); }
   bool isContinuation() const { return isContinuation_; }
   void setContinuation(bool continuation) { isContinuation_ = continuation; }
   bool layoutAndExtractLines(const GfxRenderer& renderer, int fontId, uint16_t viewportWidth,

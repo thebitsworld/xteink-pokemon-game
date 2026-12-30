@@ -29,6 +29,7 @@
 #include <string_view>
 #include <utility>
 
+#include "Epub/CoverImageRef.h"
 #include "Epub/ReferencePageNavigation.h"
 #include "Epub/css/CssCacheSource.h"
 #include "Epub/image/OptimizerCachePublish.h"
@@ -260,67 +261,13 @@ std::string legacyCachePathForFilePath(const std::string& filepath, const std::s
 
 class CoverImageRefScanner final : public Print {
  public:
-  std::string imageRef;
+  CoverImageRef image;
 
   size_t write(uint8_t data) override { return write(&data, 1); }
 
   size_t write(const uint8_t* buffer, size_t size) override {
-    for (size_t i = 0; i < size && imageRef.empty(); ++i) {
-      consume(static_cast<char>(buffer[i]));
-    }
+    for (size_t i = 0; i < size; ++i) image.feed(static_cast<char>(buffer[i]));
     return size;
-  }
-
- private:
-  static constexpr size_t kMaxImageRefLen = 512;
-  static constexpr const char* kXlinkPattern = "xlink:href=\"";
-  static constexpr const char* kSrcPattern = "src=\"";
-
-  size_t xlinkMatched = 0;
-  size_t srcMatched = 0;
-  bool collecting = false;
-  std::string candidate;
-
-  static bool isSupportedImageRef(const std::string& ref) {
-    const auto view = std::string_view{ref};
-    return FsHelpers::hasPngExtension(view) || FsHelpers::hasJpgExtension(view) || FsHelpers::hasGifExtension(view);
-  }
-
-  void consume(const char c) {
-    if (collecting) {
-      if (c == '"') {
-        if (isSupportedImageRef(candidate)) {
-          imageRef = candidate;
-        }
-        candidate.clear();
-        collecting = false;
-        xlinkMatched = 0;
-        srcMatched = 0;
-        return;
-      }
-      if (candidate.size() < kMaxImageRefLen) {
-        candidate.push_back(c);
-      } else {
-        candidate.clear();
-        collecting = false;
-      }
-      return;
-    }
-
-    const auto advance = [c](const char* pattern, size_t matched) {
-      if (c == pattern[matched]) {
-        return matched + 1;
-      }
-      return c == pattern[0] ? size_t{1} : size_t{0};
-    };
-
-    xlinkMatched = advance(kXlinkPattern, xlinkMatched);
-    srcMatched = advance(kSrcPattern, srcMatched);
-
-    if (kXlinkPattern[xlinkMatched] == '\0' || kSrcPattern[srcMatched] == '\0') {
-      collecting = true;
-      candidate.clear();
-    }
   }
 };
 
@@ -622,17 +569,8 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   // try extracting the image reference from the guide's cover page XHTML
   if (bookMetadata.coverItemHref.empty() && !opfParser.guideCoverPageHref.empty()) {
     LOG_DBG("EBP", "No cover from metadata, trying guide cover page: %s", opfParser.guideCoverPageHref.c_str());
-    CoverImageRefScanner scanner;
-    if (readItemContentsToStream(opfParser.guideCoverPageHref, scanner, 512) && !scanner.imageRef.empty()) {
-      std::string coverPageBase;
-      const auto lastSlash = opfParser.guideCoverPageHref.rfind('/');
-      if (lastSlash != std::string::npos) {
-        coverPageBase = opfParser.guideCoverPageHref.substr(0, lastSlash + 1);
-      }
-      bookMetadata.coverItemHref =
-          FsHelpers::normalisePath(FsHelpers::decodeUriEscapes(coverPageBase + scanner.imageRef));
-      LOG_DBG("EBP", "Found cover image from guide: %s", bookMetadata.coverItemHref.c_str());
-    }
+    bookMetadata.coverItemHref = findCoverImageIn(opfParser.guideCoverPageHref);
+    LOG_DBG("EBP", "Found cover image from guide: %s", bookMetadata.coverItemHref.c_str());
   }
 
   bookMetadata.textReferenceHref = opfParser.textReferenceHref;
@@ -654,6 +592,24 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   }
 
   return true;
+}
+
+std::string Epub::findCoverImageIn(const std::string& documentHref) const {
+  CoverImageRefScanner scanner;
+  if (!readItemContentsToStream(documentHref, scanner, 512) || scanner.image.found().empty()) return {};
+  return CoverImageRef::resolve(documentHref, scanner.image.found());
+}
+
+std::string Epub::coverPictureHref(const std::string& coverHref) const {
+  if (!FsHelpers::checkFileExtension(coverHref, ".svg")) return coverHref;
+  // A wrapper is small; a big SVG is a drawing, or carries its picture inside, and is not worth the reading.
+  constexpr size_t MAX_WRAPPER_BYTES = 64 * 1024;
+  size_t size = 0;
+  if (!getItemSize(coverHref, &size) || size > MAX_WRAPPER_BYTES) return coverHref;
+  std::string picture = findCoverImageIn(coverHref);
+  if (picture.empty() || !getItemSize(picture, &size)) return coverHref;
+  LOG_DBG("EBP", "Cover picture inside %s: %s", coverHref.c_str(), picture.c_str());
+  return picture;
 }
 
 bool Epub::parseTocNcxFile() const {
@@ -1391,7 +1347,7 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
     return false;
   }
 
-  const auto coverImageHref = bookMetadataCache->coreMetadata.coverItemHref;
+  const auto coverImageHref = coverPictureHref(bookMetadataCache->coreMetadata.coverItemHref);
   if (coverImageHref.empty()) {
     LOG_ERR("EBP", "No known cover image");
     return false;
@@ -1481,7 +1437,7 @@ bool Epub::generateThumbBmp(int width, int height, const GfxRenderer* renderer, 
 bool Epub::tryGenerateJpegThumbPair(int width, int height, int secondWidth, int secondHeight,
                                     const GfxRenderer& renderer, int readerFontId) const {
   if (!bookMetadataCache || !bookMetadataCache->isLoaded()) return false;
-  const auto& href = bookMetadataCache->coreMetadata.coverItemHref;
+  const auto href = coverPictureHref(bookMetadataCache->coreMetadata.coverItemHref);
   if (!FsHelpers::hasJpgExtension(href)) return false;
 
   std::string sourcePath;
@@ -1796,6 +1752,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   // xteink-pokemon: some books name the cover with Windows separators ("image\\cover.jpg"); ZIP names use '/'.
   std::string coverImageHref = coverHrefOverride ? *coverHrefOverride : bookMetadataCache->coreMetadata.coverItemHref;
   std::replace(coverImageHref.begin(), coverImageHref.end(), '\\', '/');
+  coverImageHref = coverPictureHref(coverImageHref);
   lastThumbTimings = ThumbTimings{};
   const uint32_t sourceStart = millis();
   // xteink-pokemon: a cover stored uncompressed in the book (most big ones) is decoded where it lies, instead of
