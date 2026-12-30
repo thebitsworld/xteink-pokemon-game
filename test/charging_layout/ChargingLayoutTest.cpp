@@ -117,6 +117,21 @@ TEST(ChargeBoot, WaitsForAChargerAgainOnlyWithWorkLeft) {
   for (const End end : {End::Done, End::TimedOut, End::Woken, End::Stuck, End::StuckWoken}) EXPECT_FALSE(watchAgain(end));
 }
 
+TEST(ChargeBoot, AReminderTheStandbyWaitsForComesFirst) {
+  constexpr uint64_t HOUR = 3600 * 1000;
+  constexpr uint32_t OFF_AT_ONCE = 0xFFFFFFFFu;
+  EXPECT_FALSE(standbyRingsFor(0, 600));
+  EXPECT_FALSE(standbyRingsFor(0, 0));
+  // Within a day the standby puts its power-off after the reminder, however short it is set.
+  for (const uint32_t off : {600u, 8u * 3600u, 0u, OFF_AT_ONCE}) {
+    EXPECT_TRUE(standbyRingsFor(1, off));
+    EXPECT_TRUE(standbyRingsFor(24 * HOUR, off));
+  }
+  EXPECT_FALSE(standbyRingsFor(24 * HOUR + 1, 600));  // powered off long before
+  EXPECT_FALSE(standbyRingsFor(24 * HOUR + 1, OFF_AT_ONCE));
+  EXPECT_TRUE(standbyRingsFor(24 * HOUR + 1, 0));
+}
+
 TEST(ChargeBoot, APressSinceTheBootCounts) {
   PowerWatch shortPress(true, 400, true);
   EXPECT_TRUE(shortPress.wake(true, 0));

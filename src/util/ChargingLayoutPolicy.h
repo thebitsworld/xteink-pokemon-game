@@ -74,6 +74,12 @@ struct Tries {
 // top-ups would start the reader over and over.
 constexpr bool watchAgain(const End end) { return end == End::NotRun || end == End::Unplugged; }
 
+// Whether the Plus's standby wakes for a reminder due in `reminderMs` (0: none): within a day it waits for it, later ones
+// only without a power-off (0). It must not end for a charger then.
+constexpr bool standbyRingsFor(const uint64_t reminderMs, const uint32_t powerOffSeconds) {
+  return reminderMs != 0 && (reminderMs <= 24ull * 3600 * 1000 || powerOffSeconds == 0);
+}
+
 // The cable is gone once several reads in a row say so: the X3 and the X4 Pro on a wall charger know it only by the
 // current into the battery, which a busy moment can hide.
 class CableWatch {
