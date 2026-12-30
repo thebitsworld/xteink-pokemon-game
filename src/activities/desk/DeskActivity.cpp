@@ -539,12 +539,10 @@ void DeskActivity::onExit() {
     netJob->wifiWasKept = wifiKeptForUsb;
     deskweather::setCancel(true);
     jobLeftRunning = !netJob->handedOver.exchange(true);
-    if (!jobLeftRunning) {
-      // The job ended in between: its results are written, only its own `done` is still on the way.
-      netJob->done = true;
-      deskweather::setCancel(false);
-    }
+    // The job ended in between: its results are written, only its own `done` is still on the way.
+    if (!jobLeftRunning) netJob->done = true;
   }
+  if (!jobLeftRunning && !netHandover.jobRunning()) deskweather::setCancel(false);  // beforeScreen() may have set it
   netUserAsked = false;  // leaving: no Wi-Fi picker
   if (!jobLeftRunning) applyNetJob();
   netBusy = false;
@@ -578,8 +576,10 @@ bool DeskActivity::lightKeepsAwake() {
 
 desk::NetHandover DeskActivity::netHandover;
 
-void DeskActivity::beforeScreen(const char* name) {
-  if (!deskweather::joining() || !autosync::usesWifi(name)) return;
+void DeskActivity::beforeScreen(const char* name, const bool deskCloses) {
+  if (!autosync::usesWifi(name)) return;
+  if (deskCloses && open && netHandover.jobRunning()) deskweather::setCancel(true);  // onExit() would, too late
+  if (!deskweather::joining()) return;
   const uint32_t t0 = millis();
   while (deskweather::joining() && millis() - t0 < kJoinWaitMs) delay(10);
 }
@@ -589,7 +589,7 @@ void DeskActivity::tickNetHandover() {
   const bool inUse = autosync::running() || activityManager.anyActivityName(&autosync::usesWifi);
   if (!netHandover.turnOffNow(inUse) || WiFi.getMode() == WIFI_MODE_NULL) return;
   deskweather::wifiDown();
-  LOG_INF("DESK", "Wi-Fi off after a job that outlived Desk");
+  if (WiFi.getMode() == WIFI_MODE_NULL) LOG_INF("DESK", "Wi-Fi off after a job that outlived Desk");
 }
 
 void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const bool userAsked, const int photoIndex) {
@@ -767,6 +767,7 @@ bool DeskActivity::applyNetJob() {
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
                          [this](const ActivityResult& result) {
                            if (!result.isCancelled) {
+                             wifiKeptForUsb = true;  // the picker leaves it on: Desk's to turn off
                              weatherFetchPending = true;
                              pcPollPending = true;
                            }
@@ -1400,8 +1401,9 @@ void DeskActivity::loop() {
     switchPage(Page::Main);  // on battery: the clock (and its battery loop) after an hour alone
     return;
   }
-  // Off the PC page on battery: Wi-Fi goes down after each job.
-  if (wifiKeptForUsb && !netBusy && page != Page::Pc && !deskpower::externalPower()) {
+  // Off the PC page on battery: Wi-Fi goes down after each job (not just before one that is due).
+  if (wifiKeptForUsb && !netBusy && !weatherFetchPending && !pcPollPending &&
+      page != Page::Pc && !deskpower::externalPower()) {
     deskweather::wifiDown();
     wifiKeptForUsb = false;
   }

@@ -24,10 +24,11 @@ void forgetStayConnected();
 // The saved network to join: with one saved, that one; with more, a scan (blocking, ~2-3 s) picks the last joined
 // if it is in range, else the strongest saved one in range, else the last joined (a hidden network never shows in a
 // scan). nullopt: no network saved.
-std::optional<WifiCredential> pickSavedNetwork();
+// `cancelled`: asked during the scan; true breaks it off (nullopt).
+std::optional<WifiCredential> pickSavedNetwork(bool (*cancelled)() = nullptr);
 // WiFi.mode(STA) + WiFi.begin(pickSavedNetwork()). Returns what it joins, nullopt when nothing is saved. Call it
 // where WiFi.begin was allowed before (it may write NVS: not on a task with its stack in PSRAM).
-// `cancelled`: asked after the scan; true joins nothing (nullopt).
+// `cancelled`: asked during the scan and before joining; true joins nothing (nullopt).
 std::optional<WifiCredential> beginSavedNetwork(bool (*cancelled)() = nullptr);
 
 }  // namespace wifictl

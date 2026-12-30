@@ -5,6 +5,7 @@
 
 #ifndef SIMULATOR
 #include <WiFi.h>
+#include <esp_wifi.h>
 #endif
 
 #include "BluetoothInput.h"
@@ -24,7 +25,7 @@ namespace wifictl {
 
 bool allowed() { return SETTINGS.wifiRadioEnabled != 0; }
 
-std::optional<WifiCredential> pickSavedNetwork() {
+std::optional<WifiCredential> pickSavedNetwork(bool (*cancelled)()) {
   const size_t count = WIFI_STORE.getCredentialCount();
   if (count == 0) return std::nullopt;
   const std::string last = WIFI_STORE.getLastConnectedSsid();
@@ -35,7 +36,20 @@ std::optional<WifiCredential> pickSavedNetwork() {
 #else
   WiFi.mode(WIFI_STA);
   const uint32_t t0 = millis();
-  const int found = WiFi.scanNetworks(/*async=*/false, /*show_hidden=*/false);
+  int found = WiFi.scanNetworks(/*async=*/cancelled != nullptr, /*show_hidden=*/false);
+  bool stopped = false;
+  while (found == WIFI_SCAN_RUNNING) {  // only with `cancelled`
+    if (!stopped && cancelled()) {
+      esp_wifi_scan_stop();  // the scan then ends within moments, with what it found so far
+      stopped = true;
+    }
+    delay(20);
+    found = WiFi.scanComplete();
+  }
+  if (stopped) {
+    WiFi.scanDelete();
+    return std::nullopt;
+  }
   std::optional<WifiCredential> best;
   int bestRssi = -1000;
   for (int i = 0; i < found; i++) {
@@ -60,7 +74,7 @@ std::optional<WifiCredential> pickSavedNetwork() {
 }
 
 std::optional<WifiCredential> beginSavedNetwork(bool (*cancelled)()) {
-  auto credential = pickSavedNetwork();
+  auto credential = pickSavedNetwork(cancelled);
   if (!credential || (cancelled != nullptr && cancelled())) return std::nullopt;
 #ifndef SIMULATOR  // the simulator uses the host's network
   WiFi.mode(WIFI_STA);

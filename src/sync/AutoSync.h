@@ -4,6 +4,7 @@
 #include <string>
 
 #include "KeptPosition.h"
+#include "WifiScreens.h"
 
 // Syncs the reader starts by itself, both off by default (Settings > KOReader Sync > Automatic sync):
 // - the position of a book as it opens and closes, on a task of its own, on readers with PSRAM (the X3 / X4 cannot
@@ -28,8 +29,6 @@ bool running();
 // Before anything else uses Wi-Fi: gives up and waits until the radio is let go (well under a second,
 // 8 s at most while a connection is being made).
 void stop();
-// The screens that use Wi-Fi, by name.
-bool usesWifi(const char* name);
 // Before a screen opens (ActivityManager): stop() for the ones that use Wi-Fi.
 void beforeScreen(const char* name);
 

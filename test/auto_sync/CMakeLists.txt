@@ -1,4 +1,5 @@
-add_executable(AutoSyncTest AutoSyncTest.cpp)
+add_executable(AutoSyncTest AutoSyncTest.cpp WifiScreensTest.cpp)
 target_include_directories(AutoSyncTest PRIVATE ${REPO_ROOT}/src/sync)
 target_link_libraries(AutoSyncTest PRIVATE crosspoint_test_common GTest::gtest_main)
+target_compile_definitions(AutoSyncTest PRIVATE ACTIVITIES_DIR="${REPO_ROOT}/src/activities")
 gtest_discover_tests(AutoSyncTest)

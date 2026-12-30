@@ -2964,6 +2964,10 @@ void loop() {
     return;
   }
 
+#if CROSSINK_DESK
+  DeskActivity::tickNetHandover();  // under Quick Lock too: it returns early below
+#endif
+
   if (buttonShortcutController.isQuickLocked()) {
 #ifdef SIMULATOR
     // Let this regression inject the slide-switch touch lock while Quick Lock
@@ -3050,7 +3054,6 @@ void loop() {
   library_scan::tick(libraryScanScreen(), false, userInputReceived);
   cover_worker::tick(libraryScanScreen(), false, userInputReceived);
 #if CROSSINK_DESK
-  DeskActivity::tickNetHandover();
   const bool wifiFree = !DeskActivity::netJobRunning();  // a closed Desk's job may still be joining a network
 #else
   constexpr bool wifiFree = true;

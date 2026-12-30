@@ -782,7 +782,8 @@ void ActivityManager::processPendingActivities() {
       cover_worker::beforeScreen(pendingActivity->name.c_str());  // a cover in progress lets go of the card
       autosync::beforeScreen(pendingActivity->name.c_str());      // a sync in the background lets go of Wi-Fi
 #if CROSSINK_DESK
-      DeskActivity::beforeScreen(pendingActivity->name.c_str());  // so does the scan of a closed Desk's job
+      // So does Desk's network job, which outlives its screen.
+      DeskActivity::beforeScreen(pendingActivity->name.c_str(), pendingAction == PendingAction::Replace);
 #endif
       RenderLock lock;
 

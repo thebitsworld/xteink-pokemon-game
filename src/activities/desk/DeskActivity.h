@@ -54,8 +54,9 @@ class DeskActivity final : public Activity {
   // not low: Desk stays awake on battery instead of its battery saver or the reader's sleep.
   static bool lightKeepsAwake();
   // The network job a closed Desk left running (NetHandover.h). Before a screen opens (ActivityManager): one that
-  // uses Wi-Fi waits while that job looks for a network to join (a scan of 2-3 s, only with several networks saved).
-  static void beforeScreen(const char* name);
+  // uses Wi-Fi waits until that job has stopped looking for a network to join. deskCloses: the screen replaces an open
+  // Desk, whose job is told to give up now.
+  static void beforeScreen(const char* name, bool deskCloses);
   // Main loop, every pass: turns off the Wi-Fi such a job left on, once nothing else uses it.
   static void tickNetHandover();
   static bool netJobRunning() { return netHandover.jobRunning(); }

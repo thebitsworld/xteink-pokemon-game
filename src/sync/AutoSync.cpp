@@ -348,19 +348,6 @@ void stop() {
   }
 }
 
-bool usesWifi(const char* name) {
-  if (!name) return false;
-  for (const char* online :
-       {"KOReaderSync", "KOReaderSettings", "KOReaderAuth", "StatsUpload", "WifiSelection", "ClockSync", "OtaUpdate",
-        "FontDownload", "QuoteDownload", "LanguageBundleDownload", "ContentDownload", "AssetDownload",
-        "PluginHubInstall", "PluginCatalog", "HyphenationManager", "ReleaseNotes", "App Store", "CalibreConnect", "NearbyStatsSync",
-        "NearbyBookPositionSync", "OpdsBookBrowser", "CrossPointWebServer", "Desk", "DeskProbe", "AiSettings",
-        "AiAssistant", "AiAnswer", "AiKeyPage", "Welcome"}) {
-    if (strcmp(name, online) == 0) return true;
-  }
-  return false;
-}
-
 void beforeScreen(const char* name) {
   if (!usesWifi(name)) return;
   waiting = Kind::None;
