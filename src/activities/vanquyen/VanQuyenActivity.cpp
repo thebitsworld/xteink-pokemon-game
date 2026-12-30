@@ -1427,16 +1427,33 @@ void VanQuyenActivity::renderText(const bool clearGray) {
   } else if (!message_.empty()) {
     drawLines(UI_12_FONT_ID, x, y, width, message_.c_str(), 4, true);
   } else {
-    y += drawStage(x, y, width, false);
-    char life[128];
-    if (lifeLine(life, sizeof(life))) y += drawLines(SMALL_FONT_ID, x, y, width, life, 2, true) + 3;
-    y += drawRhythm(x, y, width);
-    y += drawCongPhap(x, y, width) + GAP - 3;
-    y += drawRoots(x, y, width) + GAP;
     const int tilesTop = renderer.getScreenHeight() - bottomReserve() - actionReserve() - 4 -
                          (caveTilesShown() ? caveTilesHeight() : 0);
-    const int lines = std::min(3, (tilesTop - 8 - y) / std::max(1, renderer.getLineHeight(UI_12_FONT_ID)));
-    if (lines > 0) drawGoal(x, y, width, lines, UI_12_FONT_ID);
+    // A short page has no room for all of it: the first part that would run under the tiles is taken off again,
+    // and what follows it is left out (Tu luyện shows both).
+    bool full = false;
+    const auto part = [&](const int height, const int gap) {
+      if (y + height > tilesTop) {
+        renderer.fillRect(0, y, renderer.getScreenWidth(), renderer.getScreenHeight() - y, false);
+        full = true;
+        return;
+      }
+      y += height + gap;
+    };
+    // A new game: how to start comes first, or a full page would leave it out.
+    if (fresh_) part(drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_NO_SAVE), 3), GAP);
+    part(drawStage(x, y, width, false), 0);
+    if (full) {
+      full = false;
+      part(drawStage(x, y, width, true), 0);
+    }
+    char life[128];
+    if (!full && lifeLine(life, sizeof(life))) part(drawLines(SMALL_FONT_ID, x, y, width, life, 2, true), 3);
+    if (!full) part(drawRhythm(x, y, width), 0);
+    if (!full) part(drawCongPhap(x, y, width), GAP - 3);
+    if (!full) part(drawRoots(x, y, width), GAP);
+    const int lines = full ? 0 : std::min(3, (tilesTop - 8 - y) / std::max(1, renderer.getLineHeight(UI_12_FONT_ID)));
+    if (lines > 0 && !fresh_) drawGoal(x, y, width, lines, UI_12_FONT_ID);
     if (caveTilesShown()) drawCaveTiles(x, tilesTop, width);
   }
   drawHints();
@@ -1445,7 +1462,7 @@ void VanQuyenActivity::renderText(const bool clearGray) {
 }
 
 // Tu luyện: the reading rhythm, linh căn and công pháp, beside the cave page.
-void VanQuyenActivity::renderDetails() {
+void VanQuyenActivity::renderDetails(const bool art) {
   renderer.clearScreen();
   drawHeader(tr(STR_VQ_PAGE_DETAILS));
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -1454,6 +1471,15 @@ void VanQuyenActivity::renderDetails() {
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput);
   const int strip = drawPageStrip(y);
   y += strip > 0 ? strip + 10 : UITheme::getInstance().getMetrics().verticalSpacing + 8;
+  if (error_ || fresh_) {
+    // No figures to show: zeros would look like lost progress.
+    drawLines(UI_12_FONT_ID, x, y, width, error_ ? tr(STR_VQ_SAVE_ERROR) : tr(STR_VQ_NO_SAVE), 4);
+    drawHints();
+    renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+    grayShown_ = false;
+    artShown_ = art;
+    return;
+  }
   // Landscape: the reading on the left, linh căn and công pháp on the right.
   const bool land = landscape();
   const int top = y;
@@ -1512,7 +1538,7 @@ void VanQuyenActivity::renderDetails() {
     drawHints();
     renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
     grayShown_ = false;
-    artShown_ = true;
+    artShown_ = art;
     return;
   }
   drawCard(renderer, x, y, width, cardH);
@@ -1530,7 +1556,7 @@ void VanQuyenActivity::renderDetails() {
   drawHints();
   renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   grayShown_ = false;
-  artShown_ = true;  // still the art's pages: onExit clears with a half refresh
+  artShown_ = art;  // still the art's pages: onExit clears with a half refresh
 }
 
 // Động phủ: the cave in 4-level gray, the main figures in a panel under it.
@@ -1709,8 +1735,8 @@ void VanQuyenActivity::render(RenderLock&&) {
     char hatch[64];
     if (beastArtPath(renderer, state_.beasts[hatchBeast_], "", hatch, sizeof(hatch)) && renderHatch(hatch)) return;
   }
-  if (art && page_ == Page::Details) {
-    renderDetails();
+  if (page_ == Page::Details) {
+    renderDetails(art);
     return;
   }
   // While the thiên kiếp trial runs (or is passed), the cave gives way to the storm.
@@ -1726,10 +1752,9 @@ void VanQuyenActivity::render(RenderLock&&) {
 // --- Pages ---
 
 int VanQuyenActivity::pageOrder(Page (&pages)[PAGE_MAX]) const {
-  char path[48];
   int count = 0;
   pages[count++] = Page::Cave;
-  if (caveArtPath(renderer, path, sizeof(path))) pages[count++] = Page::Details;
+  pages[count++] = Page::Details;  // without art too: the cave page leaves out what has no room
   pages[count++] = Page::Beasts;
   pages[count++] = Page::Items;
   if (!fresh_ && !error_ && vanquyen::biCanhOpen(state_)) pages[count++] = Page::BiCanh;

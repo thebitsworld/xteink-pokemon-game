@@ -64,11 +64,11 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   }
 
   const auto res = updater.checkForUpdate();
-  if (res != OtaUpdater::OK) {
+  // NO_UPDATE: the release has no image for this reader. Not a failure.
+  if (res != OtaUpdater::OK && res != OtaUpdater::NO_UPDATE) {
     LOG_DBG("OTA", "Update check failed: %d", res);
     {
       RenderLock lock(*this);
-      failureMessage = failureMessageFor(res);
       state = FAILED;
     }
     requestUpdate(true);
@@ -126,9 +126,10 @@ void OtaUpdateActivity::render(RenderLock&&) {
   // The Inkdex look of the other Settings pages: their header, then the state as a card title at the margin, the
   // versions as list rows, an ink progress bar, and the key hints (xteink-pokemon; was centred generic text).
   const auto& t = inkTheme(renderer);
-  const int pageWidth = renderer.getScreenWidth();
-  const int x = t.margin;
-  const int w = pageWidth - 2 * t.margin;
+  // The header's edges: the margin inside the safe area.
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int x = safe.x + t.margin;
+  const int w = safe.width - 2 * t.margin;
 
   float updaterProgress = 0;
   if (state == UPDATE_IN_PROGRESS) {

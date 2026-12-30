@@ -39,7 +39,7 @@ constexpr BuiltIn BUILT_IN_VI[] = {
     {"Sự học như con thuyền đi ngược nước, không tiến ắt sẽ lùi.", "Cổ ngữ"},
     {"Không phải đời ta ngắn, mà ta đã phí phạm quá nhiều.", "Seneca"},
     {"Đọc sách đối với trí óc cũng như tập luyện đối với cơ thể.", "Richard Steele"},
-    {"Có sách chỉ để nếm, có sách để nuốt, và vài cuốn phải nhai kỹ mà tiêu hoá.", "Francis Bacon"},
+    {"Có sách chỉ để nếm, có sách để nuốt, và vài cuốn phải nhai kỹ mà tiêu hóa.", "Francis Bacon"},
     {"Tri thức là sức mạnh.", "Francis Bacon"},
     {"Tôi tư duy, vậy tôi tồn tại.", "René Descartes"},
     {"Một đời sống không được suy xét thì không đáng sống.", "Socrates"},

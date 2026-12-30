@@ -137,7 +137,7 @@ Trang **Tu luyện**, cạnh Động phủ, cho thấy thói quen đọc:
 - **Linh căn**: năm linh căn, mỗi hệ một cái.
 - **Công pháp**: các cuốn đang đọc và tầng của chúng.
 
-Không có gói hình thì Động phủ và Tu luyện gộp thành một trang chữ.
+Không có gói hình thì Động phủ là một trang chữ. Phần nào không đủ chỗ thì xem ở trang Tu luyện.
 
 ## Linh thú
 
@@ -360,7 +360,7 @@ hình ngủ luôn dọc. Không có gói hình, hoặc khi trò chơi đang tắ
 
 ## Điều khiển
 
-Trò chơi có năm trang: Động phủ, Tu luyện (khi có gói hình), Linh thú, Bảo khố và Bí cảnh
+Trò chơi có năm trang: Động phủ, Tu luyện, Linh thú, Bảo khố và Bí cảnh
 (từ Trúc Cơ).
 
 **Máy có phím (X3, X4, X4 Classic):**

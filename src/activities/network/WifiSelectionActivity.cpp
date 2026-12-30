@@ -1306,7 +1306,7 @@ void WifiSelectionActivity::render(RenderLock&&) {
     // The station MAC under the header, as a quiet caption line.
     const auto& t = inkTheme(renderer);
     const int bandTop = TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y);
-    ink::textFit(renderer, t.caption, std::max(screen.x, t.margin),
+    ink::textFit(renderer, t.caption, screen.x + t.margin,
                  ink::textTopForCentre(renderer, t.caption, bandTop + metrics.tabBarHeight / 2),
                  cachedMacAddress.c_str(), screen.width - 2 * t.margin);
   }
@@ -1378,7 +1378,11 @@ void WifiSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.selectedIndex = static_cast<int16_t>(selectedNetworkIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
-  props.valueInset = 8;  // air between the signal bars and the row edge
+  // Names, rules and signal values end where the header and the MAC line do, as in a Settings list; the black cursor
+  // row reaches past them (PLAN 134).
+  const auto& t = inkTheme(renderer);
+  props.sidePadding = static_cast<int16_t>(t.pad);
+  props.rowInset = static_cast<int16_t>(t.margin - t.pad);
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;
   topIndex = scrollListBy(topIndex, 0, visibleRows, static_cast<int>(networks.size()));  // clamp to range
