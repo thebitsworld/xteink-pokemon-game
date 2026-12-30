@@ -1260,7 +1260,8 @@ void ActivityManager::goToLibrary() {
 }
 
 void ActivityManager::returnToLibrary() {
-  if (APP_STATE.pendingOverlayResume.returnsToLibrarySearch()) {
+  // Only touch readers open the search screen; without the check it would be linked into the others (50 KB).
+  if (mappedInput.hasTouch() && APP_STATE.pendingOverlayResume.returnsToLibrarySearch()) {
     if (auto search = makeUniqueNoThrow<LibraryActivity>(renderer, mappedInput)) {
       replaceActivity(std::move(search));
       return;
