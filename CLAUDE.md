@@ -17,7 +17,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   card holds a test image of the same code (6d74eb971). Settings rows are a table in `src/SettingsList.cpp` (no capacity to raise). `[smaller_code]` in platformio.ini holds
   `-fno-ipa-sra` (`PLATFORMIO_BUILD_FLAGS=-fipa-sra` compares without it). A user of `ScalableFontAccess` must not release a borrowed
   RenderLock inside its scope. Bisecting: 831e4fc8f alone fails `SectionPersistenceTest`, 1932e749c to d91d8756f `ReaderCopyRegression`.
-- **HANDOFF, 2026-12-30 (dev machine VuTQ): batch 9 (PLAN 243-250, and 253) is merged in local main (owner's yes), not pushed, not released.**
+- **HANDOFF, 2026-12-30 (dev machine VuTQ): batch 9 (PLAN 243-250, and 253) is merged in main and pushed (owner's yes), not released.**
   - GitHub still has the old backup of `fix/card-and-network`, `fix/book-content` and `feat/reader-display` (their history was rewritten).
     Section cache 165 / 0xB5. Checked at
     36f87eca4: 3333 host tests without a failure, 17 smoke routes, four firmwares in
@@ -26,8 +26,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     256. 251 and 252 stay only if comparison pictures / measurements show a gain. Upstream sources: PR numbers in PLAN P4.
   - 250: republishing the card fonts needs the owner's yes.
   - `src/simulator/FileMoveSmokeTest.cpp` (route `--file-moves`): fails on main's handlers, passes with 244.
-  - The owner's board for this repo: `node scripts/dev/board/server.mjs`, http://127.0.0.1:8790, reads PLAN.md and git (`PLAN n` in commit
-    subjects sets an item's state).
+  - A read-only view of PLAN.md and git for the PC: `node scripts/dev/board/server.mjs`, http://127.0.0.1:8790 (`PLAN n` in commit subjects
+    sets an item's state). It is not the owner's progress page: see "Standing conventions".
   - Build machine: WSL distro `xteink-build` (never touch `ithub-test`), tools and how to use them in `scripts/dev/wsl/` (`run.sh`). The older
     `scripts/dev/wsl_*.sh` expect a distro that is gone.
   - Readers: the X3's card holds the 6d74eb971 test image, not known to be installed; X4 Pro 6ff900f55 and Plus 395d68706, both with
@@ -196,6 +196,16 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
 
 ## Standing conventions
 
+- **The owner's progress page** (they read it on the phone; "site quản lý", "tiến độ"): the private artifact "Xteink Pokémon: tiến độ",
+  https://claude.ai/artifact/HhF5vxsCKxSpvgEZEMocRh, slug `8730a649-2746-49a2-8f07-388603d1b094`. The only one (owner, 2026-12-30): never
+  build another.
+  - Update it with the claude-artifacts tools (`read_artifact`, then `edit_version`) when work on a batch starts, when a step changes (the page's
+    `STEPS`), when it ends, is merged, released or paused: the `DATA` block only, with `updated` in Vietnam's time. PLAN.md is changed first;
+    the page shows the current batches only, in short plain Vietnamese, and only what is true. No paths, keys, e-mail or book titles.
+  - Questions for the owner go in `need` (`{id,q,why,opts}`, the recommended option first; never reuse an `id`). At the start of a session and
+    before each new item read the collections `answers` and `messages` (`db_list`); after dealing with one, add `reply` to it (`db_write`,
+    merge) and take the question out of `need`. Never change what the owner wrote.
+  - A yes on the page is not enough to push, release, publish, flash or delete: ask for that in the chat.
 - **PLAN.md is the one list** of open work, on-unit checks, ideas, owner decisions and what was dropped (owner,
   2026-12-05: "every time I ask I must have the list rebuilt"). Items keep their numbers (the owner picks by number);
   update it in the same session whenever something is done, tried on a unit, decided, dropped or newly proposed, and
