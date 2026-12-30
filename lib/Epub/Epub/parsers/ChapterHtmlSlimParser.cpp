@@ -422,6 +422,25 @@ bool isHeaderOrBlock(const char* name) {
          strcmp(name, "caption") == 0;
 }
 
+// Nothing to see on the line: no words, or only spaces and zero-width characters.
+bool isBlankLine(const TextBlock& line) {
+  if (line.hasRuby()) return false;
+  for (uint16_t i = 0; i < line.wordCount(); ++i) {
+    // An underlined, struck-out or shaded space is a line somebody meant to be seen.
+    if ((line.wordStyle(i) & (EpdFontFamily::UNDERLINE | EpdFontFamily::STRIKETHROUGH)) ||
+        line.wordBackgroundSpace(i) || (line.wordFlags(i) & TextBlock::WORD_FLAG_BACKGROUND_BLACK)) {
+      return false;
+    }
+    const auto* text = reinterpret_cast<const unsigned char*>(line.wordText(i));
+    while (const uint32_t cp = utf8NextCodepoint(&text)) {
+      const bool blank = cp == ' ' || cp == '\t' || cp == 0xA0 || cp == 0xAD || (cp >= 0x2000 && cp <= 0x200F) ||
+                         cp == 0x202F || cp == 0x205F || cp == 0x2060 || cp == 0x3000 || cp == 0xFEFF;
+      if (!blank) return false;
+    }
+  }
+  return true;
+}
+
 PreviewBlockLocator::Kind previewKindOfTag(const char* name) {
   return isHeaderOrBlock(name) ? PreviewBlockLocator::Kind::Block : PreviewBlockLocator::kindOfNoteTag(name);
 }
@@ -680,6 +699,7 @@ bool ChapterHtmlSlimParser::startNewPage(const char* reason) {
   currentPageParagraphIndex = 0;
   currentPageListItemIndex = 0;
   currentPageVisibleOffsetSet = false;
+  blankPageTop = false;
   return true;
 }
 
@@ -5240,7 +5260,7 @@ void ChapterHtmlSlimParser::addLineToPage(std::shared_ptr<TextBlock> line, const
 
   // CrossPoint #3875 (Phạm Bình An): charge initial CSS spacing only
   // when the first actual line is emitted, including incremental flushes.
-  if (wordsExtractedInBlock == 0) {
+  if (wordsExtractedInBlock == 0 && !(blankPageTop && currentPage->elements.empty())) {
     const auto& style = currentTextBlock->getBlockStyle();
     if (style.marginTop > 0) currentPageNextY += style.marginTop;
     if (style.paddingTop > 0) currentPageNextY += style.paddingTop;
@@ -5288,6 +5308,16 @@ void ChapterHtmlSlimParser::addLineToPage(std::shared_ptr<TextBlock> line, const
   }
   pendingFootnotes.erase(pendingFootnotes.begin(), footnoteIt);
   attachPendingPublisherPageMarkers(currentPageNextY, /*line=*/true);
+
+  // CrossPoint #5000: books that part paragraphs with <p>&nbsp;</p> had pages that began with an empty line. After a
+  // page break it takes no room, as a paragraph's top margin does. The page still starts at its text, for links and
+  // saved places. The first page of a chapter keeps its layout, and so does a box that is drawn around the line.
+  if (completedPageCount > 0 && currentPage->elements.empty() && lineImages.empty() && boxScopeCount == 0 &&
+      isBlankLine(*line)) {
+    blankPageTop = true;
+    currentPageNextY = 0;
+    return;
+  }
 
   // Apply horizontal left inset (margin + padding) as x position offset
   const int16_t xOffset = line->getBlockStyle().leftInset();
@@ -5408,6 +5438,7 @@ void ChapterHtmlSlimParser::makePages(const bool completeBlock) {
   if (extraParagraphSpacing) {
     currentPageNextY += lineHeight / 2;
   }
+  if (blankPageTop && currentPage->elements.empty()) currentPageNextY = 0;
 
   if (blockStyle.pageBreakAfter && currentPage && !currentPage->elements.empty()) {
     completeCurrentPage();

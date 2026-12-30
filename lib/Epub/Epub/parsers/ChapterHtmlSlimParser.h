@@ -93,6 +93,7 @@ class ChapterHtmlSlimParser {
   uint32_t currentPageVisibleOffset = 0;
   uint32_t currentPageReferenceOffset = 0;
   bool currentPageVisibleOffsetSet = false;
+  bool blankPageTop = false;  // only blank lines so far on this page, which take no room
   int fontId;
   uint16_t rootFontScale = 256;
   std::array<int, MAX_BLOCK_STYLE_DEPTH> blockStyleDepths_{};

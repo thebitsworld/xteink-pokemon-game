@@ -3524,6 +3524,77 @@ TEST_F(UnindexedAnchorTest, NotesAndPageNumbersStayOnTheirPageAfterDividedWords)
   }
 }
 
+// CrossPoint #5000: blank paragraphs that ended up at the top of a page pushed its text down.
+TEST_F(UnindexedAnchorTest, BlankLinesTakeNoRoomAtThePageTop) {
+  const char* const blanks[] = {"<p>&nbsp;</p>",       "<p>&#160;&#160;</p>", "<p>&#8203;</p>", "<p>&#12288;</p>",
+                                "<div>&nbsp;</div>",   "<br/>&nbsp;<br/>",    "<br/><br/>",
+                                "<p style=\"margin:9px 0\">&nbsp;</p>"};
+  parser.embeddedStyle = true;
+  for (const bool spaced : {false, true}) {
+    for (const char* blank : blanks) {
+      SCOPED_TRACE(blank);
+      for (int run = 1; run < 7; ++run) {
+        renewParser();
+        parser.extraParagraphSpacing = spaced;
+        pages.clear();
+        std::string body = "<p>Line</p>";
+        for (int i = 0; i < 24; ++i) {
+          for (int n = 0; n < run; ++n) body += blank;
+          body += "<p id=\"at" + std::to_string(i) + "\">Line" + std::to_string(i) + "</p>";
+        }
+        body += blank;
+        std::vector<std::string> lines;
+        size_t count = 0;
+        layOut(body, [&](const Page& page) {
+          ASSERT_FALSE(page.elements.empty());
+          if (count++ > 0) {
+            EXPECT_EQ(page.elements.front()->yPos, 0) << "page " << count;
+            EXPECT_NE(pageText(page).find("Line"), std::string::npos) << "a page without text";
+          }
+          const std::string text = pageText(page);
+          for (size_t at = text.find("Line"); at != std::string::npos; at = text.find("Line", at + 1)) {
+            lines.push_back(text.substr(at, text.find(' ', at) - at));
+          }
+        });
+        ASSERT_GE(pages.size(), 3u);
+        ASSERT_EQ(lines.size(), 25u);
+        for (int i = 0; i < 24; ++i) EXPECT_EQ(lines[i + 1], "Line" + std::to_string(i));
+      }
+    }
+  }
+}
+
+// Books by Calibre put the target of a link on such an empty paragraph.
+TEST_F(UnindexedAnchorTest, AnchorOnABlankLineNamesThePageOfTheTextAfterIt) {
+  std::string body;
+  for (int i = 0; i < 40; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p id=\"a" + n + "\">&nbsp;</p><p>Text" + n + "</p>";
+  }
+  std::vector<std::string> texts;
+  layOut(body, [&](const Page& page) { texts.push_back(pageText(page)); });
+  ASSERT_GT(texts.size(), 3u);
+  int moved = 0;
+  for (const auto& [id, page] : parser.getAnchors()) {
+    ASSERT_LT(page, texts.size()) << id;
+    const std::string word = "Text" + id.substr(1) + " ";
+    // Where the blank line itself was still at the foot of a page, its text may be on the next.
+    if (texts[page].find(word) != std::string::npos) continue;
+    ASSERT_LT(page + 1u, texts.size()) << id;
+    EXPECT_NE(texts[page + 1].find(word), std::string::npos) << id;
+    ++moved;
+  }
+  EXPECT_LT(moved, 40);
+}
+
+TEST_F(UnindexedAnchorTest, UnderlinedSpacesAreALineToSee) {
+  std::string body;
+  for (int i = 0; i < 60; ++i) body += "<p><u>&nbsp;</u></p>";
+  size_t count = 0;
+  layOut(body, [&](const Page& page) { count += page.elements.size(); });
+  EXPECT_EQ(count, 60u);
+}
+
 // CrossInk #1041: books converted from older HTML name their targets with <a name>.
 TEST_F(UnindexedAnchorTest, LegacyNamesAreLinkTargets) {
   std::string body;
