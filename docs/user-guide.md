@@ -1123,6 +1123,16 @@ In EPUB books, open the Reader Menu's **Go to** tab and select **Select Chapter*
 2. Press **Confirm** to jump to that chapter.
 3. _Alternatively, press **Back** to cancel and return to your current page._
 
+When the book's table of contents has several levels, entries with others under them have an arrow at the end of the row
+(down: unfolded, right: folded):
+
+- **Touch readers:** tap the arrow to fold or unfold. Tapping the title opens the chapter as before.
+- **Buttons:** hold **Confirm** (Select) on the entry. Held on an entry with nothing under it, it folds the part that entry
+  is in, or does nothing if the entry is in none. A short press opens the chapter.
+
+Everything is unfolded until you fold it, and each book remembers what you folded until its reading cache is cleared.
+The chapter you are reading is always shown when the list opens, even inside a part you folded.
+
 ---
 
 ### 5.2 Bookmarks

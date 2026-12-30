@@ -3,6 +3,8 @@
 ### Added
 
 - **Chapter marks on the reading progress bar** (off by default): where each chapter of the book begins.
+- **Foldable table of contents** in EPUB books with several levels: in Select Chapter, tap the arrow at the end of a row, or
+  hold Select, to fold a part and what is under it. All is unfolded at first; each book keeps what you folded.
 
 ### Changed
 
