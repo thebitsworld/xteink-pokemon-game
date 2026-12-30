@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-29, v2.21.0 released)
+## Where things stand (2026-12-30, v2.21.0 released, batches 9-10 paused)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -17,10 +17,27 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   card holds a test image of the same code (6d74eb971). Settings rows are a table in `src/SettingsList.cpp` (no capacity to raise). `[smaller_code]` in platformio.ini holds
   `-fno-ipa-sra` (`PLATFORMIO_BUILD_FLAGS=-fipa-sra` compares without it). A user of `ScalableFontAccess` must not release a borrowed
   RenderLock inside its scope. Bisecting: 831e4fc8f alone fails `SectionPersistenceTest`, 1932e749c to d91d8756f `ReaderCopyRegression`.
-- **Batches 9-10 (PLAN 243-257), paused on 2026-12-30:** three local branches, not pushed, not reviewed, not in main: `fix/card-and-network`
-  (worktree sync), `fix/book-content` (reader), `feat/reader-display` (library), each ending in a "WIP" commit that was never built. What is
-  done, half done and not begun: PLAN "Việc đã chọn". PLAN 243 changes how the card's FAT is written: check its power-cut test before merging.
-  To go on: finish each branch, review, trial merge in `.worktrees/system`, `linux_check_all.sh`, four firmwares, then ask the owner.
+- **HANDOFF, 2026-12-30: batches 9-10 (PLAN 243-257), paused by the owner at 09:25.** The owner chose all 15 items; go on when they say so
+  ("làm tiếp đợt 9"). main holds docs only for them; v2.21.0 is the last release. Three branches, pushed to GitHub as a backup, not reviewed,
+  no full test run, never to be flashed as they are. Each branch's last commit is a "WIP" one that was never built: finish it, then split it
+  into one commit per item.
+  - `fix/card-and-network` (worktree sync, 1de9a84c4). 243 done: SdFat patches 0003-0006, find free space from the FSINFO hint (read only) and
+    write FAT and directory entry in a safe order; its commit reports 3695 simulated power cuts without a damaged card (stock order: 177).
+    Review this one hardest: it changes how every reader writes the card. 244 written, but its new smoke route `--file-moves` was not yet
+    seen to fail before and pass after. WIP: 249 (`HotspotPassword.*`), 257 (`HttpPartial.h`, `HttpDownloader`). Not begun: 256.
+  - `fix/book-content` (worktree reader, 15b2ae2f9). Done: 245, and links to `<a name>` targets (CrossInk #1041). WIP: 246 only
+    (`ParsedText::addedWords*`, divided words no longer counted twice). 247 has no code yet. 246 and 247 share ONE section cache bump, not done:
+    still 164 / 0xB4 (Section.cpp and docs/file-formats.md). Not begun: 248, 254, 251.
+  - `feat/reader-display` (worktree library, 7c2078bfb). Done: 250, 253. 250's converter test needs fontTools, which this laptop lacks, so check
+    whether it ran at all; republishing the card fonts needs the owner's yes. WIP: 255 (`WordHoldActions.h`). Not begun: 252.
+  - Rules agreed: 251 and 252 stay only if comparison pictures / measurements show a gain; 249 keeps the QR code so joining stays one scan.
+  - Upstream sources: PR numbers are in PLAN P4 (`gh pr diff <n> -R crosspoint-reader/crosspoint-reader`; reports: `gh issue view <n> -R
+    uxjulia/CrossInk`). They are unreviewed: reproduce the fault here first. The clones and notes in the scratch folder are gone.
+  - Then: review, trial merge of the three in `.worktrees/system` (`EpubReaderActivity.cpp`, the yaml files, `SettingsList.*` and
+    `CrossPointWebServer.cpp` are touched by more than one), `linux_check_all.sh`, `linux_build_units.sh plus x3 x4pro x4classic`, docs, ask the owner.
+  - Closing the Claude app or the laptop's lid stops subagents (it happened twice): have teams commit often.
+  - Readers: the X3's card holds the 6d74eb971 test image, not known to be installed; X4 Pro 6ff900f55 and Plus 395d68706, both with
+    `CROSSINK_SERIAL_INPUT`. No reader has been seen running batches 6-8. The on-unit list is in PLAN "Thử trên máy một thể".
 - **v2.19.2 (2026-12-28):** 2.19.1 plus the Settings memory fix only (PLAN 221), tagged on `hotfix/2.19.2`, not on main;
   the branch is merged in main. On no unit yet. 2.19.1 or older in the sync notes means 2.19.2 too.
 - **On main since v2.19.1 (2026-12-28, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
