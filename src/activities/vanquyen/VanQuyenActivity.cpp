@@ -1724,7 +1724,7 @@ void VanQuyenActivity::render(RenderLock&&) {
     char hatch[64];
     if (beastArtPath(renderer, state_.beasts[hatchBeast_], "", hatch, sizeof(hatch)) && renderHatch(hatch)) return;
   }
-  if (art && page_ == Page::Details) {
+  if ((art || landscape()) && page_ == Page::Details) {
     renderDetails();
     return;
   }
@@ -1744,7 +1744,8 @@ int VanQuyenActivity::pageOrder(Page (&pages)[PAGE_MAX]) const {
   char path[48];
   int count = 0;
   pages[count++] = Page::Cave;
-  if (caveArtPath(renderer, path, sizeof(path))) pages[count++] = Page::Details;
+  // Without art the cave page tells all of it in portrait; in landscape it is too short for that.
+  if (landscape() || caveArtPath(renderer, path, sizeof(path))) pages[count++] = Page::Details;
   pages[count++] = Page::Beasts;
   pages[count++] = Page::Items;
   if (!fresh_ && !error_ && vanquyen::biCanhOpen(state_)) pages[count++] = Page::BiCanh;
