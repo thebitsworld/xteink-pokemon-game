@@ -31,6 +31,7 @@
 #include "fontIds.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryActivityUtils.h"
+#include "util/WordHoldActions.h"
 
 namespace {
 
@@ -1038,16 +1039,22 @@ TextSelectionOverlay::Layout DictionaryWordSelectActivity::touchSelectionLayout(
     layout.end = TextSelectionOverlay::handle(safe, lastRect, endWord->isRtl, false);
   }
   if (!touchDragLookup_) {
-#if CROSSINK_ASK_AI || CROSSINK_AI_VOICE
-    constexpr bool aiBuilt = true;
-#else
-    constexpr bool aiBuilt = false;
-#endif
-    // Look up is offered without a dictionary too; choosing it explains where to get one.
-    TextSelectionOverlay::placeActions(renderer, layout, firstRect, lastRect, /*lookupEnabled=*/true,
-                                       aiBuilt && hasPendingClippingRequest_);
+    TextSelectionOverlay::placeActions(renderer, layout, firstRect, lastRect, offeredTouchActions());
   }
   return layout;
+}
+
+uint8_t DictionaryWordSelectActivity::offeredTouchActions() const {
+#if CROSSINK_ASK_AI || CROSSINK_AI_VOICE
+  constexpr bool aiBuilt = true;
+#else
+  constexpr bool aiBuilt = false;
+#endif
+  // Look up is offered without a dictionary too; choosing it explains where to get one.
+  const uint8_t usable = word_hold::mask(true, true, aiBuilt && hasPendingClippingRequest_);
+  if (!openedByHold_) return usable;
+  return word_hold::offered(
+      word_hold::mask(SETTINGS.wordHoldLookup, SETTINGS.wordHoldHighlight, SETTINGS.wordHoldAskAi), usable);
 }
 
 void DictionaryWordSelectActivity::drawTouchSelection() const {
@@ -1059,6 +1066,11 @@ void DictionaryWordSelectActivity::performTouchSelectionAction(const int action)
   if (action == TextSelectionOverlay::lookupAction && !touchLookupEnabled_) {
     // Keep the selection (Clip and Ask AI still work) and say why nothing is looked up.
     DictionaryNotice::show(renderer);
+    if (offeredTouchActions() == word_hold::LOOKUP) {
+      lock.unlock();
+      DictUtils::cancelAndFinish(*this);  // nothing else to choose
+      return;
+    }
     forceFullRepaintOnNextRender();
     requestUpdate();
     return;
@@ -1155,12 +1167,15 @@ void DictionaryWordSelectActivity::updateTouchDrag() {
   hasPendingClippingRequest_ = false;
   captureClippingRequest();
   touchLookupEnabled_ = Dictionary::exists(cachePath.c_str());
-  if (applyAction && (wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP ||
-                      (wordHoldAction_ == CrossPointSettings::WORD_HOLD_CLIP && hasPendingClippingRequest_))) {
+  const uint8_t chosen = wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP ? word_hold::LOOKUP
+                         : wordHoldAction_ == CrossPointSettings::WORD_HOLD_CLIP ? word_hold::HIGHLIGHT
+                                                                                 : 0;
+  const uint8_t action = word_hold::atRelease(offeredTouchActions(), chosen, applyAction);
+  if (action == word_hold::LOOKUP || (action != 0 && hasPendingClippingRequest_)) {
     lock.unlock();
-    performTouchSelectionAction(wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP
-                                    ? TextSelectionOverlay::lookupAction
-                                    : TextSelectionOverlay::clipAction);
+    performTouchSelectionAction(action == word_hold::LOOKUP      ? TextSelectionOverlay::lookupAction
+                                : action == word_hold::HIGHLIGHT ? TextSelectionOverlay::clipAction
+                                                                 : TextSelectionOverlay::aiAction);
     return;
   }
   forceFullRepaintOnNextRender();
@@ -1221,8 +1236,11 @@ bool DictionaryWordSelectActivity::handleTouchSelection() {
   }
   if (confirm) {
     touchPressPending_ = false;
+    const uint8_t actions = offeredTouchActions();
     lock.unlock();
-    performTouchSelectionAction(TextSelectionOverlay::clipAction);
+    performTouchSelectionAction(actions & word_hold::HIGHLIGHT ? TextSelectionOverlay::clipAction
+                                : actions & word_hold::LOOKUP  ? TextSelectionOverlay::lookupAction
+                                                               : TextSelectionOverlay::aiAction);
     return true;
   }
 

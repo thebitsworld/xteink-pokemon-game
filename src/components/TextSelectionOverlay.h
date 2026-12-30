@@ -10,6 +10,7 @@ class GfxRenderer;
 namespace TextSelectionOverlay {
 using Rect = freeink::ui::Rect;
 constexpr int actionCount = 3;
+// The actions are also bits of a word_hold mask (util/WordHoldActions.h).
 constexpr int lookupAction = 0;
 constexpr int clipAction = 1;
 constexpr int aiAction = 2;  // xteink-pokemon: Ask AI / the voice assistant about the selection
@@ -45,8 +46,8 @@ const Handle* handleAt(const Layout& layout, int x, int y);
 //   2. otherwise below the selection, pointing up at the last word;
 //   3. otherwise at the screen edge that covers the least of the selection,
 //      shifted sideways if needed so it never hides a drag handle.
-void placeActions(const GfxRenderer& renderer, Layout& layout, Rect firstWord, Rect lastWord, bool lookupAvailable,
-                  bool aiAvailable = false);
+void placeActions(const GfxRenderer& renderer, Layout& layout, Rect firstWord, Rect lastWord,
+                  uint8_t offered);
 int actionAt(const Layout& layout, int x, int y);
 void draw(const GfxRenderer& renderer, const Layout& layout, bool showActions);
 }  // namespace TextSelectionOverlay

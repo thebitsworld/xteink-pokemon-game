@@ -341,6 +341,13 @@ constexpr SettingDef BASE_SETTINGS[] = {
     {.name = StrId::STR_WORD_HOLD_ACTION, .type = SettingType::ENUM, .category = StrId::STR_CAT_CONTROLS,
      .field = &CrossPointSettings::wordHoldAction,
      .labels = {StrId::STR_LOOKUP_SHORT, StrId::STR_CLIP, StrId::STR_ASK}, .key = "wordHoldAction"},
+    toggle(StrId::STR_WORD_HOLD_LOOKUP, &CrossPointSettings::wordHoldLookup, "wordHoldLookup",
+           StrId::STR_CAT_CONTROLS),
+    toggle(StrId::STR_WORD_HOLD_HIGHLIGHT, &CrossPointSettings::wordHoldHighlight, "wordHoldHighlight",
+           StrId::STR_CAT_CONTROLS),
+#if CROSSINK_ASK_AI || CROSSINK_AI_VOICE
+    toggle(StrId::STR_WORD_HOLD_ASK_AI, &CrossPointSettings::wordHoldAskAi, "wordHoldAskAi", StrId::STR_CAT_CONTROLS),
+#endif
 #endif
     toggle(StrId::STR_PINCH_FONT_RESIZE, &CrossPointSettings::pinchFontResizeEnabled, "pinchFontResizeEnabled",
            StrId::STR_CAT_CONTROLS),
@@ -859,7 +866,8 @@ bool isEdgeSwipeRow(const StrId name) {
 }
 
 bool isTouchRow(const StrId name) {
-  return name == StrId::STR_WORD_HOLD_ACTION || name == StrId::STR_DISABLE_TOUCHSCREEN ||
+  return name == StrId::STR_WORD_HOLD_ACTION || name == StrId::STR_WORD_HOLD_LOOKUP ||
+         name == StrId::STR_WORD_HOLD_HIGHLIGHT || name == StrId::STR_WORD_HOLD_ASK_AI || name == StrId::STR_DISABLE_TOUCHSCREEN ||
          name == StrId::STR_NEXT_PAGE || name == StrId::STR_PREV_PAGE || name == StrId::STR_TAP_ZONES ||
          name == StrId::STR_TAP_HIDE_STATUS_BAR ||         isTwoFingerRow(name) || isEdgeSwipeRow(name);
 }

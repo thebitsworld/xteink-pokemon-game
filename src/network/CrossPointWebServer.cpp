@@ -188,7 +188,9 @@ bool isWebSettingAvailable(const SettingInfo& setting) {
   }
 
   const bool isTouchSetting =
-      setting.nameId == StrId::STR_WORD_HOLD_ACTION || setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
+      setting.nameId == StrId::STR_WORD_HOLD_ACTION || setting.nameId == StrId::STR_WORD_HOLD_LOOKUP ||
+      setting.nameId == StrId::STR_WORD_HOLD_HIGHLIGHT || setting.nameId == StrId::STR_WORD_HOLD_ASK_AI ||
+      setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
       setting.nameId == StrId::STR_NEXT_PAGE || setting.nameId == StrId::STR_PREV_PAGE ||
       setting.nameId == StrId::STR_TAP_ZONES || setting.nameId == StrId::STR_TAP_HIDE_STATUS_BAR ||
       setting.nameId == StrId::STR_PINCH_FONT_RESIZE ||
