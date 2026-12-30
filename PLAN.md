@@ -14,9 +14,9 @@ Chủ chọn làm hết các mục dưới đây (2026-12-29), giao theo team; m
 mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đợt 1-5 và mục 212 đã vào main (xem "Đã xong"), chỉ còn thử trên máy.
 
 - Đợt 6-8 (229-242) đã phát hành ở v2.21.0, chỉ còn thử trên máy.
-- **Đợt 9 (sửa lỗi, 243-250, nhóm P4):** xong code 2026-12-30, chờ chủ duyệt gộp vào main: `fix/card-and-network` (243, 244, 249),
+- **Đợt 9 (sửa lỗi, 243-250, nhóm P4):** đã gộp vào main 2026-12-30 (chủ duyệt), chưa phát hành, chưa đẩy lên GitHub: `fix/card-and-network` (243, 244, 249),
   `fix/book-content` (245-248), `feat/reader-display` (250, 253 của đợt 10), `fix/host-tests-new-gcc` (test build được với GCC 14).
-  Bản gộp thử: `trial/batch-9`. Kiểm ở 36f87eca4: 3.333 test không lỗi, 17 đường giả lập (thêm `--file-moves`), 3.695 lần mất điện giả lập
+  Kiểm ở 36f87eca4: 3.333 test không lỗi, 17 đường giả lập (thêm `--file-moves`), 3.695 lần mất điện giả lập
   không hỏng thẻ (trước: 177), bốn firmware build được (flash X3 97,1%, X4 Pro 97,7%, X4 Classic 94,6%, Plus 91,2%). Chưa thử trên máy thật.
   Còn của 250: tạo và đăng lại các font .cpfont (cần chủ đồng ý).
 - **Đợt 10 (251-257):** 253 xong cùng đợt 9. Dở dang, commit "WIP" chưa build, mỗi mục một nhánh: 255 (`feat/word-hold-actions`), 257
@@ -825,6 +825,7 @@ Lỗi có trong code của fork:
 249. [nhỏ] **Điểm phát sóng của máy không có mật khẩu** (#4690): ai ở gần cũng vào được trang chuyển tệp. Mật khẩu ngẫu nhiên, có trong mã QR
      nên quét là vào. Đổi thói quen dùng: cần chủ quyết.
 250. [nhỏ] **Kerning font thẻ SD cộng chồng hai bảng GPOS** (#4903), chữ sát quá ở vài cặp. Sửa bộ chuyển font; phải tạo và đăng lại các font .cpfont.
+     Còn chưa: tạo và đăng lại font (chờ chủ đồng ý); code đã gộp 2026-12-30.
 
 Tính năng, tốc độ:
 
@@ -952,6 +953,14 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- 2026-12-30, đợt 9 (chưa phát hành; chờ thử trên máy, xem "Thử trên máy một thể"):
+  - **243** SdFat vá 0003-0006: tìm cụm trống từ gợi ý FSINFO, ghi FAT và mục thư mục theo thứ tự chịu được mất điện. **244** Chuyển sách
+    qua web / WebDAV đi qua `BookMoveUtils`; kiểm bằng `--file-moves`.
+  - **245** Khung chú thích nhận thêm thẻ, liên kết tới `<a name>`. **246** **247** Chú thích sau từ ngắt dòng, dòng trống đầu trang; cache
+    chương 165 / 0xB5. **248** Bìa SVG lấy ảnh bên trong (`CoverImageRef.h`).
+  - **249** Mật khẩu điểm phát sóng (`HotspotPassword.*`), có trong mã QR; Cài đặt > Kết nối > Mật khẩu mới. **250** Kerning GPOS (code;
+    font .cpfont chưa đăng lại). **253** Vạch chương trên thanh tiến độ, tắt sẵn.
+  - Site quản lý riêng của repo: `scripts/dev/board` (http://127.0.0.1:8790). Công cụ build trong WSL: `scripts/dev/wsl`.
 - 2026-12-29, đợt 6-8 (v2.21.0; chờ thử trên máy, xem "Thử trên máy một thể"):
   - **229** Khóa tác giả là dấu vân tay của cả tên, so lại tên đầy đủ trước khi gộp; tên chỉ khác dấu (Nguyễn Du / Nguyễn Dữ) cũng tách.
     `CLIX_FOLD_VERSION` 4. **230** `MYNEWT_VAL_BLE_STORE_MAX_CSFCS=4`.
