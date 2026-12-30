@@ -14,6 +14,9 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "platform/PlusAudio.h"
+#if CROSSINK_VOICE_RECORDER
+#include "activities/recorder/RecorderPower.h"
+#endif
 #include "platform/PlusHaptics.h"
 
 namespace {
@@ -58,7 +61,12 @@ void ReminderAlertActivity::startRinging() {
   lightWasOn = Frontlight.present() && Frontlight.isOn();
   lightBlinking = Frontlight.present();
   // Not while something else holds the speaker (read aloud, the assistant, an audiobook): vibration and light only.
-  if (plusaudio::available() && !plusaudio::isOpen() && plusaudio::open()) speaker = true;
+#if CROSSINK_VOICE_RECORDER
+  const bool recorderHasIt = voicerec::keepsAwake();  // also while it is still opening it
+#else
+  constexpr bool recorderHasIt = false;
+#endif
+  if (!recorderHasIt && plusaudio::available() && !plusaudio::isOpen() && plusaudio::open()) speaker = true;
   toneAt = 0;
 }
 
@@ -173,6 +181,17 @@ void ReminderAlertActivity::render(RenderLock&&) {
     }
     y += metrics.verticalSpacing;
   }
+
+#if CROSSINK_VOICE_RECORDER
+  // The alert covers the recorder's screen: a running recording must still show (it rings without the speaker then).
+  if (voicerec::recording()) {
+    for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, tr(STR_REC_UNDER_ALERT), width, 2)) {
+      renderer.drawCenteredText(UI_10_FONT_ID, y, line.c_str());
+      y += lh10;
+    }
+    y += metrics.verticalSpacing;
+  }
+#endif
 
   // The labels (up to three reminders due at once), the time before each when they differ.
   const int buttonH = std::max(lh12 * 2, 70);

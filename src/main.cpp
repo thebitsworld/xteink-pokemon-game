@@ -146,6 +146,9 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookPower.h"
 #endif
+#if CROSSINK_VOICE_RECORDER
+#include "activities/recorder/RecorderPower.h"
+#endif
 #if CROSSINK_TTS
 #include "activities/reader/ReadAloudPower.h"
 #include "audio/ReadAloudService.h"
@@ -1462,6 +1465,9 @@ void enterDeepSleep(bool fromTimeout) {
 #endif
 #if CROSSINK_AUDIOBOOK
   audiobook::stopForSleep();  // saves the place, closes the speaker
+#endif
+#if CROSSINK_VOICE_RECORDER
+  voicerec::stopForSleep();  // a running recording is saved
 #endif
   // USB-C earbuds: host down, the cable back to the serial port, the charger's boost off (the standby must not see
   // our own 5 V as a cable).
@@ -3097,6 +3103,14 @@ void loop() {
     powerManager.setPowerSaving(false);
   }
 #endif
+#if CROSSINK_VOICE_RECORDER
+  // A running recording is never cut by the idle timer, also under a reminder's alert.
+  voicerec::tick();
+  if (voicerec::keepsAwake()) {
+    lastActivityTime = millis();
+    powerManager.setPowerSaving(false);
+  }
+#endif
   if (userInputReceived) {
     activityManager.notifyUserInput();
   }
@@ -3114,7 +3128,12 @@ void loop() {
 #else
   constexpr bool readAloudScreenOff = false;
 #endif
-  const bool modalOwnsInput = activityManager.blocksGlobalInput() || readAloudScreenOff;
+#if CROSSINK_VOICE_RECORDER
+  const bool recordingSound = voicerec::recording();  // also under a reminder's alert: the AI key must not take the mic
+#else
+  constexpr bool recordingSound = false;
+#endif
+  const bool modalOwnsInput = activityManager.blocksGlobalInput() || readAloudScreenOff || recordingSound;
 
 #if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
   // The AI key (BOOT, GPIO61, read as Confirm) opens the voice assistant from any screen (owner, 2026-12-06); a reader
@@ -3124,6 +3143,17 @@ void loop() {
     mappedInputManager.suppressNextConfirmRelease();
     lastActivityTime = millis();
     return;
+  }
+#endif
+
+#if CROSSINK_VOICE_RECORDER
+  // While it records, any Power press stops and saves, whatever the key is set to; that press does nothing else.
+  static bool recorderTookPower = false;
+  if (gpio.wasPressed(HalGPIO::BTN_POWER) && voicerec::stopByPower()) recorderTookPower = true;
+  if (recorderTookPower) {
+    lastActivityTime = millis();
+    if (gpio.isPressed(HalGPIO::BTN_POWER) || gpio.wasReleased(HalGPIO::BTN_POWER)) return;
+    recorderTookPower = false;
   }
 #endif
 

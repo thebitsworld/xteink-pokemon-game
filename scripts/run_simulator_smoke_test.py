@@ -755,6 +755,10 @@ def run_smoke(args: argparse.Namespace) -> int:
             write_nested_contents_book(temp_root / "fs_" / simulator_book_path.lstrip("/"))
         if args.bluetooth_typing:
             env["CROSSINK_SIMULATOR_SMOKE_BLUETOOTH_TYPING"] = "1"
+        if args.voice_recorder:
+            env["CROSSINK_SIMULATOR_SMOKE_VOICE_RECORDER"] = "1"
+            env["CROSSINK_SIM_REC_STALL_MS"] = "2000"
+            env["CROSSINK_SIM_AUDIO_OPEN_MS"] = "1500"
         if args.file_moves:
             env["CROSSINK_SIMULATOR_SMOKE_FILE_MOVES"] = "1"
             with socket.socket() as probe:
@@ -849,6 +853,10 @@ def run_smoke(args: argparse.Namespace) -> int:
 
     if args.bluetooth_typing and "Simulator smoke test passed: bluetooth typing" not in proc.stdout:
         print("Simulator did not complete the Bluetooth typing checks", file=sys.stderr)
+        return 2
+
+    if args.voice_recorder and "Simulator smoke test passed: voice recorder" not in proc.stdout:
+        print("Simulator did not complete the voice recorder checks", file=sys.stderr)
         return 2
 
     if args.file_moves and "Simulator smoke test passed: file moves" not in proc.stdout:
@@ -1009,6 +1017,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--charging-layout", action="store_true", help="Check books laid out while asleep on a charger: stops, finishes, keeps settings, and the reader takes the chapters; the same for a charger plugged in while asleep")
     parser.add_argument("--toc-folding", action="store_true", help="Check folding a table of contents of two levels with the keys: what a hold does, the chapter opened, and what is kept")
     parser.add_argument("--bluetooth-typing", action="store_true", help="Check that a Bluetooth keyboard types in the text entry screen and nowhere else")
+    parser.add_argument("--voice-recorder", action="store_true", help="Check the voice recorder on a card that stalls: repair, a whole recording, playback, delete, leaving the screen (Metalio Plus)")
     parser.add_argument("--file-moves", action="store_true", help="Check that reading data follows a book moved from the web page or over WebDAV")
     parser.add_argument("--page-ahead", action="store_true", help="Check turns to a page drawn ahead: the same planes and pages, dropped by changes, stopped by keys, idle afterwards (readers with PSRAM)")
     parser.add_argument("--bookmarks", action="store_true", help="Check long bookmark lists from Home and the reader, scrolling, deletion and jumps; captures via --about-captures")
@@ -1033,6 +1042,8 @@ def parse_args() -> argparse.Namespace:
         parser.error("--lua-apps and --pokemon are separate routes; run them one at a time")
     if args.lua_apps and args.env not in ("pokemon-simulator-X3", "pokemon-x4-pro-simulator"):
         parser.error("--lua-apps requires --env pokemon-simulator-X3 or pokemon-x4-pro-simulator")
+    if args.voice_recorder and args.env != "pokemon-metalio-plus-simulator":
+        parser.error("--voice-recorder requires --env pokemon-metalio-plus-simulator")
     if args.home_navigation and args.env != "pokemon-simulator-X3":
         parser.error("--home-navigation requires --env pokemon-simulator-X3")
     if args.touch_availability and args.env != "pokemon-x4-pro-simulator":

@@ -6,6 +6,7 @@
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 
 #include <MetalioPlusBoard.h>
+#include <PcmQueue.h>
 #include <esp_rom_sys.h>
 
 #include "CrossPointSettings.h"
@@ -237,49 +238,17 @@ constexpr int kHeadsetRetryMs = 1800;      // PlusHeadset's AT+PP=1 and the chip
 // scale is far louder in the ear than the board's speaker.
 constexpr int32_t kUsbGainDivisor = 5;
 
-// Single producer, single consumer queue of samples; counters only grow.
-class Queue {
+// A PcmQueue (lib/VoiceRecorder) with its samples in PSRAM.
+class Queue : public PcmQueue {
 public:
     bool Alloc(size_t n) {
-        buf_ = static_cast<int16_t*>(heap_caps_malloc(n * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-        size_ = buf_ ? n : 0;
-        head_.store(0);
-        tail_.store(0);
+        attach(static_cast<int16_t*>(heap_caps_malloc(n * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)), n);
         return buf_ != nullptr;
     }
     void Release() {
         heap_caps_free(buf_);
-        buf_ = nullptr;
-        size_ = 0;
+        attach(nullptr, 0);
     }
-    size_t Used() const { return head_.load(std::memory_order_acquire) - tail_.load(std::memory_order_acquire); }
-    size_t Room() const { return size_ - Used(); }
-    // Producer.
-    size_t Push(const int16_t* src, size_t n) {
-        const size_t h = head_.load(std::memory_order_relaxed);
-        n = std::min(n, size_ - (h - tail_.load(std::memory_order_acquire)));
-        const size_t at = h % size_, first = std::min(n, size_ - at);
-        memcpy(buf_ + at, src, first * sizeof(int16_t));
-        memcpy(buf_, src + first, (n - first) * sizeof(int16_t));
-        head_.store(h + n, std::memory_order_release);
-        return n;
-    }
-    // Consumer.
-    size_t Pop(int16_t* dst, size_t n) {
-        const size_t t = tail_.load(std::memory_order_relaxed);
-        n = std::min(n, head_.load(std::memory_order_acquire) - t);
-        const size_t at = t % size_, first = std::min(n, size_ - at);
-        memcpy(dst, buf_ + at, first * sizeof(int16_t));
-        memcpy(dst + first, buf_, (n - first) * sizeof(int16_t));
-        tail_.store(t + n, std::memory_order_release);
-        return n;
-    }
-    void Drop() { tail_.store(head_.load(std::memory_order_acquire), std::memory_order_release); } // consumer
-
-private:
-    int16_t* buf_ = nullptr;
-    size_t size_ = 0;
-    std::atomic<size_t> head_{0}, tail_{0};
 };
 
 std::mutex s_api; // open / close
@@ -300,7 +269,6 @@ std::atomic<bool> s_tx_paced{false};        // this open runs in mode 2: TX only
 int s_dma_blocks = kDmaBlocks;              // this open's DMA blocks a direction
 std::atomic<uint32_t> s_tx_underruns{0};    // TX DMA ran out of data since open (on_send_q_ovf)
 std::atomic<uint32_t> s_cancelOpen{0};      // cancelOpen() bumps it: an open() waiting for headphones gives up
-std::atomic<size_t> s_dropped{0};
 std::atomic<int> s_peak_play{0}, s_peak_cap{0}; // since the last level()
 std::atomic<int> s_peak_left{0}, s_peak_right{0}; // of this capture, for the log
 std::atomic<int64_t> s_played_until{0};      // when the last queued sample leaves the DMA
@@ -329,14 +297,13 @@ void TakeCapture(int frames) {
     Max(s_peak_cap, peak);
     Max(s_peak_left, peak);
     Max(s_peak_right, peak_r);
-    const size_t pushed = s_capture.Push(s_mono, frames);
-    if (pushed < static_cast<size_t>(frames)) s_dropped.fetch_add(frames - pushed, std::memory_order_relaxed);
+    s_capture.pushOrDrop(s_mono, frames);
 }
 
 // The next `frames` of the play queue into s_tx_buf (silence where it runs short); returns the samples taken.
 size_t FillTx(int frames) {
-    if (s_flush.exchange(false)) s_play.Drop();
-    const size_t n = s_play.Pop(s_mono, frames);
+    if (s_flush.exchange(false)) s_play.drop();
+    const size_t n = s_play.pop(s_mono, frames);
     const int32_t gain = static_cast<int32_t>(std::lround(std::pow(s_volume.load() / 100.0, 2) * 65536.0));
     // xteink-pokemon: with USB-C earbuds in use the speaker gets silence and the samples go to USB, the I2S clock
     // still pacing this loop (and the microphone).
@@ -648,8 +615,8 @@ bool isOpen() {
 bool captureStart() {
     if (!s_open.load()) return false;
     s_capturing.store(false);
-    s_capture.Drop();
-    s_dropped.store(0);
+    s_capture.drop();
+    s_capture.clearDropped();
     s_peak_left.store(0);
     s_peak_right.store(0);
     s_capturing.store(true);
@@ -661,7 +628,7 @@ void captureStop() {
     // Which slot carries the microphone is the vendor's word; the log lets a
     // device test confirm it (speak: the left peak should be far higher).
     ESP_LOGI(TAG, "capture stopped: peak left %d right %d, dropped %u", s_peak_left.load(), s_peak_right.load(),
-             static_cast<unsigned>(s_dropped.load()));
+             static_cast<unsigned>(s_capture.dropped()));
 }
 
 bool capturing() {
@@ -671,15 +638,15 @@ bool capturing() {
 size_t read(int16_t* dst, size_t samples, uint32_t timeout_ms) {
     if (!s_open.load() || !dst || samples == 0) return 0;
     const int64_t deadline = esp_timer_get_time() + int64_t(timeout_ms) * 1000;
-    while (s_capture.Used() == 0) {
+    while (s_capture.used() == 0) {
         if (!s_capturing.load() || esp_timer_get_time() >= deadline) return 0;
         vTaskDelay(pdMS_TO_TICKS(5));
     }
-    return s_capture.Pop(dst, samples);
+    return s_capture.pop(dst, samples);
 }
 
 size_t captureDropped() {
-    return s_dropped.load();
+    return s_capture.dropped();
 }
 
 size_t write(const int16_t* src, size_t samples, uint32_t timeout_ms) {
@@ -689,7 +656,7 @@ size_t write(const int16_t* src, size_t samples, uint32_t timeout_ms) {
     const int64_t deadline = esp_timer_get_time() + int64_t(timeout_ms) * 1000;
     size_t done = 0;
     while (done < samples) {
-        done += s_play.Push(src + done, samples - done);
+        done += s_play.push(src + done, samples - done);
         if (done == samples || esp_timer_get_time() >= deadline) break;
         vTaskDelay(pdMS_TO_TICKS(5));
     }
@@ -697,7 +664,7 @@ size_t write(const int16_t* src, size_t samples, uint32_t timeout_ms) {
 }
 
 size_t playPending() {
-    return s_open.load() ? s_play.Used() : 0;
+    return s_open.load() ? s_play.used() : 0;
 }
 
 void playFlush() {
@@ -708,7 +675,7 @@ bool playFinish(uint32_t timeout_ms) {
     const int64_t deadline = esp_timer_get_time() + int64_t(timeout_ms) * 1000;
     bool drained = !s_open.load();
     while (!drained && esp_timer_get_time() < deadline) {
-        drained = s_play.Used() == 0 && !s_flush.load() && esp_timer_get_time() >= s_played_until.load() &&
+        drained = s_play.used() == 0 && !s_flush.load() && esp_timer_get_time() >= s_played_until.load() &&
                   plus_usb_audio::bufferedMs() <= 20; // xteink-pokemon: USB-C earbuds' queue played out too
         if (!drained) vTaskDelay(pdMS_TO_TICKS(10));
     }
@@ -857,7 +824,7 @@ bool resetChipPower() {
 
 } // namespace plusaudio
 
-#else  // not the Plus
+#elif !(defined(SIMULATOR) && CROSSINK_VOICE_RECORDER)  // not the Plus (that simulator: src/simulator/SimPlusAudio.cpp)
 
 namespace plusaudio {
 bool available() { return false; }
@@ -868,6 +835,7 @@ bool isOpen() { return false; }
 bool captureStart() { return false; }
 void captureStop() {}
 size_t read(int16_t*, size_t, uint32_t) { return 0; }
+size_t captureDropped() { return 0; }
 size_t write(const int16_t*, size_t, uint32_t) { return 0; }
 size_t playPending() { return 0; }
 void playFlush() {}

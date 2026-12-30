@@ -28,6 +28,22 @@ void iconButton(const GfxRenderer& r, const ink::Theme& t, int x, int y, int siz
   ink::icon(r, icon, x + size / 2, y + size / 2, size * 2 / 3, t.border);
 }
 
+#if CROSSINK_VOICE_RECORDER
+void drawMicrophone(const GfxRenderer& r, const int cx, const int cy, const int size) {
+  const int stroke = std::max(2, size / 14);
+  const int headW = size * 3 / 8, headH = size * 5 / 8;
+  const int cupW = size * 5 / 8, cupH = size * 5 / 8;
+  const int top = cy - size / 2;
+  // The holder: a round frame, its upper part cleared, then the head over it.
+  r.drawRoundedRect(cx - cupW / 2, top + size / 5, cupW, cupH, stroke, cupW / 2, true);
+  r.fillRect(cx - cupW / 2, top + size / 5, cupW, cupH / 2 - stroke, false);
+  r.drawRoundedRect(cx - headW / 2, top, headW, headH, stroke, headW / 2, true);
+  const int stem = top + size / 5 + cupH;
+  r.fillRect(cx - stroke / 2, stem, stroke, top + size - stem, true);
+  r.fillRect(cx - size / 5, top + size - stroke, size * 2 / 5, stroke, true);
+}
+#endif
+
 }  // namespace
 
 std::vector<int> ApplicationsActivity::inkGridApps() const {
@@ -40,7 +56,7 @@ std::vector<int> ApplicationsActivity::inkGridApps() const {
     const auto& app = visibleApps[i];
     if (app.gameBoy) continue;  // the card
     const bool tile = app.pokemon || app.vanQuyen || app.slideshow || app.pulseTest || app.desk || app.deskProbe ||
-                      app.assistant || app.audiobooks || app.plugins || storeTiles;
+                      app.assistant || app.audiobooks || app.recorder || app.plugins || storeTiles;
     if (app.builtIn && !tile) continue;
     apps.push_back(i);
   }
@@ -106,6 +122,12 @@ void ApplicationsActivity::drawAppIcon(const AppEntry& app, const int cx, const 
     }
     return;
   }
+#if CROSSINK_VOICE_RECORDER
+  if (app.recorder) {
+    drawMicrophone(renderer, cx, cy, size);
+    return;
+  }
+#endif
   const freeink::Icon& icon = app.pokemon                                   ? icon_pokeball_32
                               : app.vanQuyen                                ? icon_landmark_32
                               : app.gameBoy                                 ? icon_gamepad_32

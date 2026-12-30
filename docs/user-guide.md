@@ -200,7 +200,9 @@ Controls > Key style > Front keys move** swaps that for 2.10.0's keys (see
 - **Pokémon**: your leader, party, the road and every part of the
   [Pokémon game](./pokemon-game.md).
 - **Apps**: a grid of tiles for the Lua games and tools, Desk, Plugins, and
-  on the Metalio E-INK4 Plus **Audiobooks** and the
+  on the Metalio E-INK4 Plus **Audiobooks**, the
+  **[Voice recorder](./applications.md#voice-recorder-metalio-plus)** (records with
+  the microphone, saves to the SD card, plays back; not tried on a reader yet) and the
   **AI assistant**. Touch readers have **Store** and App Settings
   buttons at the top; button readers have **Store** and **App Settings** as the
   last tiles. Hold an app to read its How to play guide. See
