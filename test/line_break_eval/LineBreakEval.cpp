@@ -28,9 +28,12 @@
 #include <vector>
 
 namespace {
-size_t heapNow = 0, heapPeak = 0;
+size_t heapNow = 0, heapPeak = 0, arenaPeak = 0;
 size_t arenaBytes() { return 1024 * 1024 - fakeheap::internal.free; }
-void notePeak() { heapPeak = std::max(heapPeak, heapNow + arenaBytes()); }
+void notePeak() {
+  heapPeak = std::max(heapPeak, heapNow + arenaBytes());
+  arenaPeak = std::max(arenaPeak, arenaBytes());
+}
 }  // namespace
 
 void* operator new(size_t n) {
@@ -97,6 +100,7 @@ struct Totals {
   double sum = 0, squares = 0, worst = 0, seconds = 0, neighbours = 0;
   size_t peak = 0;
   double asked = 0, measured = 0, spaces = 0;  // per 100 words
+  double askedPerLine = 0;
 };
 
 std::vector<Line> layOut(const GfxRenderer& r, int font, int width, const Paragraph& words, bool justify, size_t limit) {
@@ -194,6 +198,30 @@ bool germanPatterns(const char* tag, ExternalHyphenationPatterns& out) {
   return true;
 }
 
+// What the layout arena takes at most and still holds while the lines are built, for a paragraph in one part.
+void printArena(const GfxRenderer& r, const std::vector<Paragraph>& text, size_t count) {
+  Paragraph words;
+  while (words.size() < count)
+    for (const auto& paragraph : text) words.insert(words.end(), paragraph.begin(), paragraph.end());
+  words.resize(count);
+  for (const int width : {340, 508}) {
+    for (int how = 0; how < 2; ++how) {
+      BlockStyle style;
+      style.alignment = CssTextAlign::Justify;
+      ParsedText paragraph(false, false, true, false, false, 0, style);
+      for (const auto& word : words) paragraph.addWord(word, EpdFontFamily::REGULAR);
+      const size_t before = arenaBytes();
+      size_t held = 0;
+      arenaPeak = 0;
+      paragraph.layoutAndExtractLines(
+          r, F14, width, [&](std::shared_ptr<TextBlock>, uint32_t, uint32_t) { held = std::max(held, arenaBytes()); },
+          true, how ? SIZE_MAX : LINE_BY_LINE);
+      printf("arena, %zu words at %d px, %s: peak %zu B, held while the lines are built %zu B\n", count, width,
+             how ? "new" : "old", arenaPeak - before, held - before);
+    }
+  }
+}
+
 std::vector<Paragraph> readText(const std::string& path) {
   std::vector<Paragraph> text;
   std::ifstream in(path);
@@ -214,6 +242,7 @@ std::vector<Paragraph> readText(const std::string& path) {
 
 int main(int argc, char** argv) {
   if (argc < 2) return 2;
+  fakeheap::reset(/*psram=*/false);  // as on the X3: the layout arena counts too
   FontDecompressor decompressor;
   if (!decompressor.init()) return 1;
   // Two X3 pages (528x792) side by side.
@@ -232,7 +261,7 @@ int main(int argc, char** argv) {
   heapPeak = 0;
 
   printf("%-3s %-4s %-5s %-4s | lines  gap  sd    step  >2    >3    max  | hyph/100 pairs | over 1-word | us/word "
-         "peak KB | per 100 words: asked measured spaces\n",
+         "peak KB | per 100 words: asked measured spaces | asked per line\n",
          "", "font", "width", "how");
   for (const std::string language : {"en", "de", "vi"}) {
     Hyphenator::setPreferredLanguage(language);
@@ -266,7 +295,8 @@ int main(int argc, char** argv) {
           Paragraph longest;
           for (const auto& words : text) longest.insert(longest.end(), words.begin(), words.end());
           asked = measured = spaces = 0;
-          layOut(r, font, width, longest, true, limit);
+          const size_t lines = layOut(r, font, width, longest, true, limit).size();
+          t.askedPerLine = double(asked) / lines;
           t.peak = heapPeak - base;
           t.asked = 100.0 * asked / count, t.measured = 100.0 * measured / count, t.spaces = 100.0 * spaces / count;
         }
@@ -274,18 +304,19 @@ int main(int argc, char** argv) {
           const auto& t = both[how];
           const double mean = t.sum / t.judged;
           printf("%-3s %-4d %-5d %-4s | %5zu %5.2f %5.2f %5.2f %4.1f%% %4.1f%% %5.1f | %5.1f %6zu | %4zu %6zu | "
-                 "%6.3f %6.1f | %4.0f %4.0f %4.0f\n",
+                 "%6.3f %6.1f | %4.0f %4.0f %4.0f | %4.2f\n",
                  language.c_str(), font, width, how ? "new" : "old", t.lines, mean,
                  std::sqrt(std::max(0.0, t.squares / t.judged - mean * mean)), t.neighbours / t.judged,
                  100.0 * t.loose / t.judged, 100.0 * t.veryLoose / t.judged, t.worst, 100.0 * t.hyphens / t.lines,
                  t.hyphenPairs, t.overfull, t.alone, t.seconds * 1e6, t.peak / 1024.0, t.asked,
-                 t.measured, t.spaces);
+                 t.measured, t.spaces, t.askedPerLine);
           auto& s = sums[how];
           s.lines += t.lines, s.judged += t.judged, s.loose += t.loose, s.veryLoose += t.veryLoose;
           s.hyphens += t.hyphens, s.hyphenPairs += t.hyphenPairs, s.overfull += t.overfull;
           s.alone += t.alone, s.sum += t.sum;
           s.squares += t.squares, s.worst = std::max(s.worst, t.worst), s.seconds += t.seconds;
           s.asked += t.asked, s.measured += t.measured, s.spaces += t.spaces;
+          s.askedPerLine += t.askedPerLine;
           s.neighbours += t.neighbours, s.peak = std::max(s.peak, t.peak);
         }
         if (argc < 3 || (width != 508 && width != 340)) continue;
@@ -309,12 +340,13 @@ int main(int argc, char** argv) {
       const auto& s = sums[how];
       const double mean = s.sum / s.judged;
       printf("%-3s ALL        %-4s | %5zu %5.2f %5.2f %5.2f %4.1f%% %4.1f%% %5.1f | %5.1f %6zu | %4zu %6zu | "
-             "%6.3f %6.1f | %4.0f %4.0f %4.0f\n",
+             "%6.3f %6.1f | %4.0f %4.0f %4.0f | %4.2f\n",
              language.c_str(), how ? "new" : "old", s.lines, mean, std::sqrt(s.squares / s.judged - mean * mean),
              s.neighbours / s.judged, 100.0 * s.loose / s.judged, 100.0 * s.veryLoose / s.judged, s.worst,
              100.0 * s.hyphens / s.lines, s.hyphenPairs, s.overfull, s.alone, s.seconds / 12 * 1e6, s.peak / 1024.0,
-             s.asked / 12, s.measured / 12, s.spaces / 12);
+             s.asked / 12, s.measured / 12, s.spaces / 12, s.askedPerLine / 12);
     }
+    printArena(r, text, 350);
   }
   r.setFontCacheManager(nullptr);
   return 0;

@@ -42,6 +42,8 @@ constexpr size_t INITIAL_TOKEN_VECTOR_RESERVE = 16;
 // space; the penalties are on the same scale.
 constexpr size_t BALANCED_MAX_WORDS = 512;
 constexpr size_t BALANCED_MAX_SPLITS = 512;
+constexpr size_t BALANCED_SPLIT_BLOCK = 32;
+constexpr size_t BALANCED_ARENA_SLAB_BYTES = 1024;
 constexpr size_t MAX_BREAKS_PER_WORD = 16;
 constexpr size_t HYPHENS_TRIED = 2;  // of a word at one line end, the longest first
 constexpr uint32_t MAX_LINE_STRETCH = 2000;
@@ -1537,7 +1539,7 @@ bool ParsedText::computeLineBreaks(Arena& scratchArena, const GfxRenderer& rende
 // path from line start to line start, in text order. Only the word that would overflow a loose line is asked for its
 // hyphenation points, and once; those words come in text order too, so the points of one word are held at a time.
 // False with nothing changed: the caller fills the lines one by one instead.
-bool ParsedText::computeBalancedHyphenatedBreaks(Arena& scratchArena, const GfxRenderer& renderer, const int fontId,
+bool ParsedText::computeBalancedHyphenatedBreaks(Arena& resultArena, const GfxRenderer& renderer, const int fontId,
                                                  const int pageWidth, ArenaVector<uint16_t>& wordWidths,
                                                  ArenaVector<int16_t>& naturalGaps, ArenaVector<uint8_t>& gapSlots,
                                                  ArenaVector<size_t>& lineBreakIndices) {
@@ -1562,9 +1564,18 @@ bool ParsedText::computeBalancedHyphenatedBreaks(Arena& scratchArena, const GfxR
     bool insertedHyphen;
   };
   constexpr uint32_t UNREACHED = std::numeric_limits<uint32_t>::max();
+  // An arena of its own, gone before a word is divided or a line built. The splits come in blocks: no old copies, no
+  // large block.
+  Arena scratchArena(psramHeapAvailable() ? ArenaBacking::PsramPreferred : ArenaBacking::Default);
+  if (!scratchArena.init(BALANCED_ARENA_SLAB_BYTES)) return false;
   ArenaVector<uint32_t> costs(scratchArena);
   ArenaVector<uint16_t> previous(scratchArena);
-  ArenaVector<Split> splits(scratchArena);
+  Split* splitBlocks[BALANCED_MAX_SPLITS / BALANCED_SPLIT_BLOCK];
+  size_t splitCount = 0;
+  bool outOfMemory = false;
+  const auto splitAt = [&](const size_t i) -> Split& {
+    return splitBlocks[i / BALANCED_SPLIT_BLOCK][i % BALANCED_SPLIT_BLOCK];
+  };
   if (!costs.resize(count + 1) || !previous.resize(count + 1)) return false;
   std::fill(costs.begin(), costs.end(), UNREACHED);
   costs[0] = 0;
@@ -1646,7 +1657,7 @@ bool ParsedText::computeBalancedHyphenatedBreaks(Arena& scratchArena, const GfxR
     if (next != brokenWord) {
       brokenWord = next;
       wordBreakCount = 0;
-      brokenWordSplits = splits.size();
+      brokenWordSplits = splitCount;
       uint16_t imageId, imageWidth, imageHeight;
       if (!parseInlineImageToken(words[next].c_str(), imageId, imageWidth, imageHeight)) {
         for (const auto& info : Hyphenator::breakOffsets(words[next], false)) {
@@ -1671,17 +1682,24 @@ bool ParsedText::computeBalancedHyphenatedBreaks(Arena& scratchArena, const GfxR
       const uint32_t cost =
           startCost + LINE_PENALTY + stretch * stretch + HYPHEN_PENALTY + (afterHyphen ? HYPHEN_AGAIN_PENALTY : 0);
       size_t at = brokenWordSplits;
-      while (at < splits.size() && splits[at].offset != point.offset) ++at;
-      if (at == splits.size()) {
+      while (at < splitCount && splitAt(at).offset != point.offset) ++at;
+      if (at == splitCount) {
         if (at == BALANCED_MAX_SPLITS) return;
         if (wordWidths[next] > pageWidth && restWidthOf(next, point.offset) > pageWidth) return;
-        if (!splits.push_back(
-                {UNREACHED, 0, static_cast<uint16_t>(next), point.offset, point.width, point.insertedHyphen}))
-          return;
+        if (at % BALANCED_SPLIT_BLOCK == 0) {
+          auto* const block = arenaNewArray<Split>(scratchArena, BALANCED_SPLIT_BLOCK);
+          if (!block) {
+            outOfMemory = true;
+            return;
+          }
+          splitBlocks[at / BALANCED_SPLIT_BLOCK] = block;
+        }
+        ++splitCount;
+        splitAt(at) = {UNREACHED, 0, static_cast<uint16_t>(next), point.offset, point.width, point.insertedHyphen};
       }
-      if (cost < splits[at].cost) {
-        splits[at].cost = cost;
-        splits[at].previous = id;
+      if (cost < splitAt(at).cost) {
+        splitAt(at).cost = cost;
+        splitAt(at).previous = id;
       }
       if (++tried == HYPHENS_TRIED) return;
     }
@@ -1694,43 +1712,64 @@ bool ParsedText::computeBalancedHyphenatedBreaks(Arena& scratchArena, const GfxR
     for (size_t i = word; i <= furthest; ++i) {
       if (costs[i] != UNREACHED && costs[i] + HOPELESS_MARGIN < cost) return false;
     }
-    for (size_t i = nextSplit; i < splits.size(); ++i) {
-      if (splits[i].cost + HOPELESS_MARGIN < cost) return false;
+    for (size_t i = nextSplit; i < splitCount; ++i) {
+      if (splitAt(i).cost + HOPELESS_MARGIN < cost) return false;
     }
     return true;
   };
   for (size_t word = 0; word < count; ++word) {
     if (worthwhile(word, costs[word])) tryLinesFrom(static_cast<uint16_t>(word), word, costs[word], wordWidths[word]);
-    for (; nextSplit < splits.size() && splits[nextSplit].word == word; ++nextSplit) {
-      const Split split = splits[nextSplit];
+    for (; nextSplit < splitCount && splitAt(nextSplit).word == word; ++nextSplit) {
+      const Split split = splitAt(nextSplit);
       if (!worthwhile(word + 1, split.cost)) continue;
       tryLinesFrom(static_cast<uint16_t>(count + 1 + nextSplit), word, split.cost, restWidthOf(word, split.offset));
     }
+    if (outOfMemory) return false;  // a hyphen fewer would break the chapter elsewhere than with memory to spare
   }
   // Something wider than the page without a hyphenation point that helps.
   if (costs[count] == UNREACHED) return false;
 
   // The chosen line ends, last first. All room is taken before the first word is divided.
-  ArenaVector<uint16_t> ends(scratchArena);
+  const auto startBefore = [&](const uint16_t id) {
+    return id > count ? splitAt(id - count - 1).previous : previous[id];
+  };
+  size_t lines = 0;
   size_t divided = 0;
-  for (uint16_t id = static_cast<uint16_t>(count); id != 0;) {
+  for (uint16_t id = static_cast<uint16_t>(count); id != 0; id = startBefore(id)) {
     // A word wider than the page was left whole at the line before: it wants three lines, which are not looked for here.
-    if (!ends.push_back(id) || (id < count && wordWidths[id] > pageWidth)) return false;
+    if (id < count && wordWidths[id] > pageWidth) return false;
     divided += id > count;
-    id = id > count ? splits[id - count - 1].previous : previous[id];
+    ++lines;
   }
+  struct LineEnd {
+    uint16_t word;
+    uint16_t offset;  // 0 = before the word, else inside it
+    uint16_t prefixWidth;
+    bool insertedHyphen;
+  };
+  ArenaVector<LineEnd> ends(resultArena);
+  if (!ends.reserve(lines)) return false;
+  for (uint16_t id = static_cast<uint16_t>(count); id != 0; id = startBefore(id)) {
+    if (id <= count) {
+      ends.push_back({id, 0, 0, false});
+    } else {
+      const Split& split = splitAt(id - count - 1);
+      ends.push_back({split.word, split.offset, split.prefixWidth, split.insertedHyphen});
+    }
+  }
+  scratchArena.release();
   if (!lineBreakIndices.reserve(ends.size()) || !wordWidths.reserve(count + divided) ||
       !naturalGaps.reserve(count + divided) || !gapSlots.reserve(count + divided))
     return false;
   size_t added = 0;
   for (size_t i = ends.size(); i-- > 0;) {
-    if (ends[i] <= count) {
-      lineBreakIndices.push_back(ends[i] + added);
+    const LineEnd& end = ends[i];
+    const size_t at = end.word + added;
+    if (end.offset == 0) {
+      lineBreakIndices.push_back(at);
       continue;
     }
-    const Split& split = splits[ends[i] - count - 1];
-    const size_t at = split.word + added;
-    splitWordAt(at, split.offset, split.insertedHyphen, split.prefixWidth, renderer, wordFontId(renderer, fontId, at),
+    splitWordAt(at, end.offset, end.insertedHyphen, end.prefixWidth, renderer, wordFontId(renderer, fontId, at),
                 wordWidths);
     // The gap before the rest is a line end.
     naturalGaps.insert(at + 1, 0);
