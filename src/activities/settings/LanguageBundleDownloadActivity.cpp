@@ -126,6 +126,7 @@ void LanguageBundleDownloadActivity::download() {
 
   HttpDownloader::DownloadOptions options;
   options.stageAsPart = true;  // a failed download never reaches the path the boot looks at
+  options.keepPartial = true;
   options.validateWithContext = &validateBundle;
   options.validationContext = &expected;
   options.checkFreeSpace = true;

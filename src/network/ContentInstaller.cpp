@@ -10,6 +10,7 @@
 #include <algorithm>
 
 #include "HttpDownloader.h"
+#include "HttpPartial.h"
 #include "LanguageBundle.h"
 #include "util/DictionaryRegistry.h"
 
@@ -98,6 +99,7 @@ Result downloadFile(const Pack& pack, const File& file, const uint64_t before, c
   HttpDownloader::DownloadOptions options;
   options.preservePartial = true;
   options.resumePartial = true;
+  options.keepPartial = true;  // a cancelled one too
   options.expectedBytes = file.bytes;
   options.maxBytes = file.bytes;
   options.maxAttempts = 5;
@@ -280,6 +282,7 @@ Result install(const Kind kind, const Pack& pack, const Callbacks& callbacks) {
       !Storage.ensureDirectoryExists(staging.c_str())) {
     return Result::Card;
   }
+  HttpPartial::removeOtherFolders(STAGING, pack.id, "old-");  // what an interrupted download of another one left
   // A voice's word list may already be there from another voice.
   std::vector<const File*> wanted;
   uint64_t needed = 0;
@@ -302,7 +305,6 @@ Result install(const Kind kind, const Pack& pack, const Callbacks& callbacks) {
     const Result result = downloadFile(pack, *file, done, callbacks);
     if (result != Result::Ok) {
       LOG_ERR(TAG, "%s: %s not installed (%d)", pack.id.c_str(), file->name.c_str(), static_cast<int>(result));
-      if (result == Result::Cancelled) Storage.removeDir(staging.c_str());
       return result;
     }
     done += file->bytes;

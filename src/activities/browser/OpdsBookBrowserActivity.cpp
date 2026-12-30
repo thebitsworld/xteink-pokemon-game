@@ -1074,6 +1074,7 @@ void OpdsBookBrowserActivity::downloadBook(DownloadRequest request, const std::s
   downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
   downloadOptions.authorizationOrigin = authorizationOrigin;
   downloadOptions.stageAsPart = true;
+  downloadOptions.keepPartial = true;
   std::string resolvedPath;
   downloadOptions.useServerFilename = server.useServerFilename;
   downloadOptions.overwriteApprovedPath = approvedPath;

@@ -68,9 +68,17 @@ struct FsFile {
   size_t fileSize() const { return files[path].size(); }
   uint64_t fileSize64() const { return files[path].size(); }
   size_t position() const { return files[path].size(); }
+  size_t at = std::string::npos;  // the end unless seek() was called
+  bool seek(size_t offset) {
+    at = offset;
+    return offset <= files[path].size();
+  }
   size_t write(const uint8_t* data, size_t n) {
     if (failWrite) return 0;
-    files[path].append((const char*)data, n);
+    std::string& content = files[path];
+    const size_t start = std::min(at, content.size());
+    content.replace(start, std::min(n, content.size() - start), (const char*)data, n);
+    if (at != std::string::npos) at = start + n;
     return n;
   }
   size_t getName(char* name, size_t capacity) {
@@ -114,6 +122,12 @@ struct StorageFake {
   uint64_t usedBytes() { return cardUsedBytes; }
   bool exists(const char* p) { return files.count(p); }
   bool remove(const char* p) { return !failRemovePaths.count(p) && files.erase(p) > 0; }
+  bool removeDir(const char* p) {
+    const std::string prefix = std::string(p) + "/";
+    for (auto it = files.begin(); it != files.end();)
+      it = it->first.compare(0, prefix.size(), prefix) == 0 ? files.erase(it) : std::next(it);
+    return true;
+  }
   bool rename(const char* a, const char* b) {
     if (failRenameSources.count(a) || !exists(a) || exists(b)) return false;
     files[b] = std::move(files[a]);
