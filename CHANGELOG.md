@@ -3,6 +3,9 @@
 ### Added
 
 - **Chapter marks on the reading progress bar** (off by default): where each chapter of the book begins.
+- **Type with a Bluetooth keyboard** wherever the on-screen keyboard opens: Wi-Fi passwords, search, names. On the X4 Pro,
+  X4 Classic and Metalio E-INK4 Plus everywhere; on the X3 and X4 only in a book, as Bluetooth runs only there. Everywhere
+  else the keyboard turns pages and moves through menus as before.
 
 ### Changed
 
@@ -11,6 +14,8 @@
 
 ### Fixed
 
+- **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
+  passwords, user names, network names and addresses.
 - **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
   the card.
 - **A flat battery or a pulled card while saving** no longer leaves files that share space with others.
