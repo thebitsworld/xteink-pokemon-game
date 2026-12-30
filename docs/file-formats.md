@@ -1455,11 +1455,12 @@ one rebuild automatically.
 
 ## Inline EPUB image pixel cache (`.pxc`)
 
-Inline images use separate target-sized Gray (`_gray_v4.pxc`) and monochrome
-(`_mono_v1.pxc`) cache identities. Both use the existing 2-bit packed rows;
+Inline images use separate target-sized Gray (`_gray_v5.pxc`) and monochrome
+(`_mono_v2.pxc`) cache identities. Both use the existing 2-bit packed rows;
 monochrome stores only black (0) and white (3), including in Night Mode. Older
 pixel-cache names are ignored and can be regenerated without invalidating
-chapter layout or reading progress. Optimizer sidecars are only usable for Gray
+chapter layout or reading progress. (Gray 5 / monochrome 2: JPEG pictures are averaged and
+error-diffused; the bytes mean the same.) Optimizer sidecars are only usable for Gray
 and at their exact dimensions; mismatches fall back to the source EPUB image.
 
 The picture zoom keeps the same format in `zoom1` ... `zoom4` (the whole picture at that
