@@ -582,7 +582,8 @@ void CrossPointWebServerActivity::renderServerRunning() const {
   const int textWidth = pageWidth - 2 * pad;
 
   renderHeader();
-  const int subHeaderTop = CompactHeader::contentTop(renderer);
+  // Below the header renderHeader() draws: on touch readers it is taller, for the Back button, than CompactHeader's.
+  const int subHeaderTop = TouchHeaderBackButton::contentTop(renderer, mappedInput) + inkUiTheme().gap / 2;
   // The network name stops short of the Wi-Fi indicator drawn at its right end.
   const int indicatorRoom = isApMode ? 0 : WIFI_INDICATOR_WIDTH + pad;
   GUI.drawSubHeader(renderer, Rect{safe.x, subHeaderTop, pageWidth - indicatorRoom, metrics.tabBarHeight},

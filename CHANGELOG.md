@@ -26,6 +26,7 @@
   passwords, user names, network names and addresses.
 - **Leaving Desk while it is still downloading** no longer switches Wi-Fi off under the next screen, such as Sync, a
   download or the web page.
+- **File Transfer and Hotspot on touch readers**: the network name no longer touches the line under the title.
 - **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
   the card.
 - **The Library scan no longer gives up over one failed card read** of its own index (seen on the X3). On readers with the card
