@@ -17,8 +17,8 @@ Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục
 | Đang làm (đợt 11) | 217, 219, 228, 258 |
 | Chờ chủ chọn, mọi máy | 134 dọn giao diện (nhỏ); 250 tạo và đăng lại font thẻ (nhỏ); 260 cắm sạc lúc ngủ thì dàn trang (vừa); 261 ảnh JPEG mịn hơn (nhỏ); 262 bớt tra bảng chữ (nhỏ, chưa đo); 264 cân dòng khi bật ngắt từ (vừa) |
 | Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 128 ghi âm; 190 nghe nhạc; 263 app Lua đầy màn hình |
-| Chờ người khác báo thêm | 194 nhật ký pin X4 Classic; 204 thử trên X4 Classic; 224 ảnh lỗi gói ngôn ngữ |
-| Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); 196 (đã phát hành v2.17.0, xem trên Plus); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
+| Chờ người khác báo thêm | 224 ảnh lỗi gói ngôn ngữ |
+| Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
 | Phát hành | Đợt 9, 10, 11, sau khi thử máy và chủ bảo |
 
 ## Việc đã chọn (chủ quyết 2026-12-25, thêm 2026-12-29)
@@ -62,8 +62,7 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   3. **254**: sách có phần và chương: gập một phần (chạm mũi tên hoặc giữ Chọn), mở một chương nằm dưới phần đã gập, mở lại vẫn còn gập. X3 với
      truyện vài nghìn chương: mở Chọn chương hai lần, lần hai không chậm hơn trước.
   4. **255**, X4 Pro hoặc Plus: chỉ để Tra từ, giữ một từ: hiện nghĩa ngay. Tắt nốt công tắc cuối: máy báo và giữ lại. Plus: chỉ để Hỏi AI.
-- Mục cũ. Plus: 12, 110, 113, 116, 117, 118, 196, 197. Hai máy: 201. X4 Pro / Plus: 200. X3 / X4 Pro: 150, 153, 155.
-  Cần người có X4 Classic: 194, 204.
+- Mục cũ. Plus: 12, 110, 113, 116, 117, 118, 197. Hai máy: 201. X4 Pro / Plus: 200. X3 / X4 Pro: 150, 153, 155.
 - Chủ quyết 2026-12-25 (202): đồng bộ hai máy **không gộp giờ đọc, số trang, số lần đọc của từng sách** (máy chủ thống kê
   đếm đúng; máy nhận không hiện giờ đọc cuốn đó của máy kia). Ngày, đã đọc xong và tốc độ đọc vẫn gộp.
 - **Chuẩn bị khi máy còn v2.19.1, trước mọi lần cập nhật** (cho đợt 2; mất dịp này thì không thử lại được): trên X3, mở
@@ -275,43 +274,8 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17; 149, 186 sửa
 2026-12-18: xem "Đã xong". 156, 192 bỏ 2026-12-18: xem "Đã bỏ".)
 
-204. **(máy)** [vừa] **X4 Classic: bấm lật trang nhanh bị hụt, bóng chữ khi bật khử răng cưa** (chủ báo 2026-12-22 kèm
-     ảnh; v2.19.1, chủ bảo phát hành khi chưa thử trên máy). Chủ không có X4C: cần một người có máy thử.
-     - Nút: phím trước lật trang lúc nhấn rồi bị "bỏ qua lần nhả" tới khi có một khung không bấm gì; bấm nhanh lúc máy
-       đang vẽ thì nhả và nhấn đến liền nhau, cả lần nhấn sau bị nuốt (X4 Pro không có phím trước). Nay lần nhấn kế
-       tiếp kết thúc việc bỏ qua: `src/util/HeldReleaseSuppression.h`, test `test/held_release_suppression`.
-       Sách XTC cũng gộp mọi lần bấm lúc đang vẽ thành một lần lật (có sẵn từ trước, mọi máy): nay đếm từng lần, tối đa
-       5 (`WaitingPageTurns.h`).
-     - Còn lại, hiếm gặp, chưa sửa: phím bên có thể hụt khi máy đang tắt một thông báo nhỏ trên trang.
-     - Màn UC8279 mã 0x68 không vẽ thêm nền trắng mỗi 4 trang (theo bản gốc): hỏi người thử máy họ dùng màn nào.
-     - Bóng chữ: SDK đang dùng = CrossInk 2.0.0 (issue 950 của họ báo y hệt; một người dùng X4C báo hết ở 2.1.0 RC). Lấy
-       phần trang chữ của freeink-sdk f588436 (theo firmware hãng 26120701), chỉ cho X4 Classic với màn UC8179 và UC8279.
-       Màn SSD1677 và X4 Pro giữ nguyên. Chưa lấy: chờ sóng sau, đo VCOM (dùng 0x14 cố định).
-     - Thử: đọc 30 trang trở lên có khử răng cưa; bấm lật nhanh bằng phím trước và phím bên; mở menu, ảnh, ngủ rồi mở lại.
 
-196. **Vạn Quyển: thanh máu lấp ló sau menu** (chủ báo 2026-12-18 trên Plus): sau khi bị thương, ở màn chính của game
-     thấy một thanh (có vẻ thanh máu nhân vật) lộ ra sau menu, như bị vẽ đè. Chưa tái hiện trên giả lập X3 / X4 Pro /
-     Plus (lưu VQ_WOUND=40, hang, các trang, bản đồ bí cảnh, một trận đánh rồi về hang: sạch). Có thể là bóng mực
-     e-ink của thanh máu trận đánh sau lần làm mới nhanh. Chờ chủ: đổi tab rồi quay lại xem còn không, chụp ảnh, hoặc để
-     nguyên màn hình và cắm USB để chụp qua serial. Ảnh của chủ (v2.16.0, 2026-12-18, Luyện Khí tầng 9, Động phủ): đó là
-     thanh ngày thiên kiếp (1/2 ngày) vẽ dưới dòng "Thiên kiếp Trúc Cơ..." tràn xuống hàng ô Linh điền / Trận pháp /
-     Luyện đan khi dòng Công pháp chiếm mất chỗ (`drawGoal` vẽ thanh ngoài số dòng được cho). Sửa trên nhánh
-     `fix/vanquyen-trial-bar`: thanh chỉ vẽ khi còn chỗ (chữ đã ghi số ngày); giả lập Plus không có dòng Công pháp
-     nên vẫn thấy thanh như cũ. Chủ duyệt, merge vào main, phát hành (v2.17.0). Chờ chủ xem trên máy.
 
-194. **X4 Classic: Desk khi chạy pin** (báo 2026-12-18, chủ không có máy). (a) Đồng hồ nháy cả màn mỗi phút: driver
-     UC8179 (lô X4 / X4 Pro / X4C mới) không nạp lại ảnh cũ sau giấc ngủ sâu, mỗi tick là một lần refresh đầy đủ. Đã sửa
-     (1b4121e12: `seedPreviousFrame` / `baselineRestored` cho UC8179), phát hành trong v2.15.0, chờ người có máy thử.
-     Nếu máy dùng SSD1677 thì nguyên nhân khác. Log desk-battery.csv của máy chạy v2.15 (18/12, 03:24-10:39): mỗi tick
-     vẽ ~2000 ms, lâu hơn lần Half (~1880 ms), nên có thể vẫn làm mới cả màn; không biết loại màn. Một lần treo sau khi
-     lấy thời tiết (04:27, tự khởi động lại 04:30, resets=1). Pin 92 -> 89% trong ~7 giờ. Nhánh `fix/desk-log-panel`:
-     dòng `drawn` thêm `-p<chip màn>` (0 SSD1677, 7 UC8179) và `-m<F/H/f>` (làm mới mà driver thật sự chạy;
-     `PanelDriver::lastRefreshMode`), chờ chủ duyệt; người báo cập nhật rồi gửi lại file.
-     (b) Thoát Desk xong phải giữ nút nguồn mới mở lại: chưa rõ; có thể đúng thiết kế (giữ nút trong Desk = tắt máy).
-     Bản X4 Classic ghi `/.crosspoint/power-log.txt` (`src/util/PowerWakeLog.*`, 2026-12-18): mỗi lần khởi động (lý do
-     reset, lý do thức, Desk đang chạy, "nhấn ngắn để mở", nút nguồn đang giữ), lần nhấn thức bị coi là quá ngắn và
-     ngủ lại, và lần thoát Desk (giữ bao lâu, tắt máy hay mở Desk). Chờ người báo gửi file này và
-     `/.crosspoint/desk-battery.csv`.
 
 
 ## B. Phát hành
@@ -857,6 +821,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-30: thôi theo dõi, code đã phát hành giữ nguyên: **194** X4 Classic, Desk chạy pin (đồng hồ nháy mỗi phút sửa ở v2.15.0, người báo có thể vẫn
+  còn; thoát Desk phải giữ nút nguồn: chưa rõ lý do); **196** Vạn Quyển, thanh thiên kiếp tràn sau menu (sửa ở v2.17.0); **204** X4 Classic, lật nhanh bị
+  hụt và bóng chữ (sửa ở v2.19.1). Có người báo lại thì mở lại; chi tiết: git, PLAN.md trước ngày này.
 - 2026-12-30: **259** kiểm chứng chỉ HTTPS khi đồng bộ và tải tệp (chủ: không làm). Đồng bộ, OPDS, font, gói ngôn ngữ, từ điển, giọng đọc vẫn mã hoá
   mà không kiểm máy chủ (`setInsecure()`); hỏi bản firmware mới thì có kiểm. Nếu làm lại: bộ chứng chỉ gốc đã nằm sẵn trong firmware (`x509_crt_bundle`).
 - 2026-12-30, thử rồi bỏ theo điều kiện đã đặt: **251** lưới nhiễu xanh 8x8 cho ảnh trong sách: ở 4 mức xám không đẹp hơn, mảng xám truyện tranh xấu

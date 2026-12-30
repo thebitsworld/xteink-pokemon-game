@@ -128,7 +128,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   bands: `EpdStagger::shear`); Vạn Quyển trial days bar drawn only when it fits (PLAN 196). Neither seen on a unit yet.
 - **v2.16.0 (2026-12-18, after 2.15.0):** Bluetooth remotes and gamepads work on the Plus (PLAN 8: NimBLEIdf
   `beginOp` handed out "finished" tickets after the connect, so every GATT step timed out; owner tried a ShanWan Q36);
-  X4 Classic writes `/.crosspoint/power-log.txt` (PLAN 194 b, `src/util/PowerWakeLog.*`; waiting for a reporter's
+  X4 Classic writes `/.crosspoint/power-log.txt` (PLAN 194 b, `src/util/PowerWakeLog.*`; not followed up any more, owner 2026-12-30: a reporter's
   file); Desk's `drawn` line in desk-battery.csv gains `-p<controller> -m<F/H/f>` (PLAN 194 a,
   `PanelDriver::lastRefreshMode`); Plus screen sweep, off by default (PLAN 197, `plusScreenAnimation`, not yet seen on a unit).
   `flash_plus.py log` no longer resets the Plus (pyserial's default DTR/RTS reset it). The Plus runs a Bluetooth
