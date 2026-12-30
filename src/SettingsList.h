@@ -1077,6 +1077,7 @@ inline std::vector<SettingInfo> buildConnectionsSettingsList(const std::vector<S
   addSettingByName(settings, allSettings, StrId::STR_WIFI_RADIO);
   settings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
   addSettingByKey(settings, allSettings, "wifiTransmitPower");
+  settings.push_back(SettingInfo::Action(StrId::STR_NEW_HOTSPOT_PASSWORD, SettingAction::NewHotspotPassword));
 #if CROSSINK_BLUETOOTH
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_BLUETOOTH));
   settings.push_back(SettingInfo::Action(StrId::STR_BT_REMOTES, SettingAction::Bluetooth));

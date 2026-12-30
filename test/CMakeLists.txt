@@ -216,6 +216,10 @@ add_test(NAME EpubSizeBatches
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_size_batches.py)
 add_test(NAME PngdecRomCrcPatch
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_patch_pngdec.py)
+# Needs the SdFat sources a firmware build downloads; skipped without them.
+add_test(NAME SdFatPatches
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_sdfat_patches.py)
+set_tests_properties(SdFatPatches PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 add_subdirectory(frontlight_settings_boot)
 add_test(NAME TransferReliabilityRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_transfer_reliability.py)

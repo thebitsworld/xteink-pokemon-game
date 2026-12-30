@@ -88,6 +88,7 @@ enum class SettingAction : uint8_t {
   // PLAN 124: ContentDownloadActivity
   DownloadDictionaries,
   DownloadVoices,
+  NewHotspotPassword,  // Connections > New hotspot password (PLAN 249)
 };
 
 struct SettingInfo {

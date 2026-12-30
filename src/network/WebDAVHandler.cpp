@@ -20,6 +20,7 @@
 #include "ProtectedPaths.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "util/BookCacheUtils.h"
+#include "util/BookMoveUtils.h"
 
 namespace {
 constexpr const auto& PUT_STAGE = FilePublication::DAV_STAGE;
@@ -675,6 +676,32 @@ void WebDAVHandler::handleMove(WebServer& s) {
   sdFontSystem.markRegistryDirtyForPath(dstPath.c_str());
   if (dstExists && (bookkey::hasSidecar(srcPath.c_str()) || bookkey::hasSidecar(dstPath.c_str()))) {
     s.send(409, "text/plain", "Move a protected book to an unused filename");
+    return;
+  }
+  if (!dstExists && !sourceIsDirectory) {
+    // A book's reading position, bookmarks, clippings and statistics move with it.
+    const auto migration = BookMoveUtils::moveFilePreservingBookState(srcPath.c_str(), dstPath.c_str());
+    if (migration == BookMoveUtils::RenameMigrationResult::InvalidBookType) {
+      s.send(409, "text/plain", "Renaming a book cannot change its file type");
+      return;
+    }
+    if (migration == BookMoveUtils::RenameMigrationResult::DestinationStateExists) {
+      s.send(409, "text/plain", "Target filename has saved reading data. Choose another filename.");
+      return;
+    }
+    if (migration == BookMoveUtils::RenameMigrationResult::RolledBack) {
+      s.send(500, "text/plain", "Could not move file while preserving saved reading data");
+      return;
+    }
+    ImageFolderIndex::invalidateForPath(srcPath.c_str());
+    sdFontSystem.markRegistryDirtyForPath(srcPath.c_str());
+    ImageFolderIndex::invalidateForPath(dstPath.c_str());
+    if (migration == BookMoveUtils::RenameMigrationResult::KeepRenamed) {
+      LOG_ERR("DAV", "File moved, but some saved references were not: %s", dstPath.c_str());
+      s.send(500, "text/plain", "File moved, but some saved references could not be updated");
+      return;
+    }
+    s.send(201);
     return;
   }
   const bool success = dstExists ? FilePublication::publish(srcPath.c_str(), dstPath.c_str(), true, false)

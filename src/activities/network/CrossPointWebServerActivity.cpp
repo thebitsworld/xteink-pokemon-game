@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <vector>
 
 #include "CrossPointState.h"
 #include "FilenameFontSystem.h"
@@ -27,13 +28,13 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/HotspotPassword.h"
 #include "util/PluginEvents.h"
 #include "util/QrUtils.h"
 
 namespace {
 // AP Mode configuration
 constexpr const char* AP_SSID = "Inkdex";
-constexpr const char* AP_PASSWORD = nullptr;  // Open network for ease of use
 constexpr const char* AP_HOSTNAME = "inkdex";  // http://inkdex.local/
 constexpr uint8_t AP_CHANNEL = 1;
 constexpr uint8_t AP_MAX_CONNECTIONS = 4;
@@ -90,6 +91,7 @@ void CrossPointWebServerActivity::onEnter() {
   isApMode = false;
   connectedIP.clear();
   connectedSSID.clear();
+  apPassword.clear();
   lastHandleClientTime = 0;
   requestUpdate();
 
@@ -341,14 +343,9 @@ void CrossPointWebServerActivity::startAccessPoint() {
   WiFi.mode(WIFI_AP);
   delay(100);
 
-  // Start soft AP
-  bool apStarted;
-  if (AP_PASSWORD && strlen(AP_PASSWORD) >= 8) {
-    apStarted = WiFi.softAP(AP_SSID, AP_PASSWORD, AP_CHANNEL, false, AP_MAX_CONNECTIONS);
-  } else {
-    // Open network (no password)
-    apStarted = WiFi.softAP(AP_SSID, nullptr, AP_CHANNEL, false, AP_MAX_CONNECTIONS);
-  }
+  apPassword = hotspotpassword::get();
+  const bool apStarted =
+      !apPassword.empty() && WiFi.softAP(AP_SSID, apPassword.c_str(), AP_CHANNEL, false, AP_MAX_CONNECTIONS);
 
   if (!apStarted) {
     LOG_ERR("WEBACT", "ERROR: Failed to start Access Point!");
@@ -601,7 +598,6 @@ void CrossPointWebServerActivity::renderServerRunning() const {
   const int top = subHeaderTop + metrics.tabBarHeight + metrics.verticalSpacing * 2;
   const int bottom = safe.y + safe.height - metrics.verticalSpacing;
   const int height10 = renderer.getLineHeight(UI_10_FONT_ID);
-  const int heightSmall = renderer.getLineHeight(SMALL_FONT_ID);
   const int qrMax = inkUiTheme().ppi >= 280 ? QR_CODE_SIZE * 135 / 100 : QR_CODE_SIZE;
 
   auto hintLines = [&](const char* hint, int width) {
@@ -615,41 +611,48 @@ void CrossPointWebServerActivity::renderServerRunning() const {
     }
     return y;
   };
-  // The address line and the optional small line under it, centred on `centre`, at most `width` wide.
-  auto drawLines = [&](int centre, int width, int y, const std::string& line, const std::string& small) {
-    const std::string shown = renderer.truncatedText(UI_10_FONT_ID, line.c_str(), width);
-    renderer.drawText(UI_10_FONT_ID, centre - renderer.getTextWidth(UI_10_FONT_ID, shown.c_str()) / 2, y,
-                      shown.c_str());
-    y += height10;
-    if (!small.empty()) {
-      const std::string s = renderer.truncatedText(SMALL_FONT_ID, small.c_str(), width);
-      renderer.drawText(SMALL_FONT_ID, centre - renderer.getTextWidth(SMALL_FONT_ID, s.c_str()) / 2, y, s.c_str());
-      y += heightSmall;
+  // The lines beside or under a QR code, centred on `centre`, at most `width` wide.
+  struct Line {
+    std::string text;
+    int font;
+    EpdFontFamily::Style style = EpdFontFamily::REGULAR;
+  };
+  using Lines = std::vector<Line>;
+  auto linesHeight = [&](const Lines& lines) {
+    int height = 0;
+    for (const auto& line : lines) height += renderer.getLineHeight(line.font);
+    return height;
+  };
+  auto drawLines = [&](int centre, int width, int y, const Lines& lines) {
+    for (const auto& line : lines) {
+      const std::string shown = renderer.truncatedText(line.font, line.text.c_str(), width, line.style);
+      renderer.drawText(line.font, centre - renderer.getTextWidth(line.font, shown.c_str(), line.style) / 2, y,
+                        shown.c_str(), true, line.style);
+      y += renderer.getLineHeight(line.font);
     }
     return y;
   };
   // A block: a bold hint (up to 2 lines; `hintHeight` keeps side-by-side columns level), a QR code and the lines
   // under it, centred in a column.
-  auto blockTextHeight = [&](int hintHeight, bool hasSmall) {
-    return hintHeight + metrics.verticalSpacing * 3 + height10 + (hasSmall ? heightSmall : 0);
+  auto blockTextHeight = [&](int hintHeight, const Lines& lines) {
+    return hintHeight + metrics.verticalSpacing * 3 + linesHeight(lines);
   };
   auto drawBlock = [&](int x, int width, int y, int hintHeight, const char* hint, const std::string& qrPayload,
-                       const std::string& line, const std::string& small, int qr) {
+                       const Lines& lines, int qr) {
     drawHint(x, width, y, hint);
     y += hintHeight + metrics.verticalSpacing;
     QrUtils::drawQrCode(renderer, Rect(x + (width - qr) / 2, y, qr, qr), qrPayload);
     y += qr + metrics.verticalSpacing * 2;
-    return drawLines(x + width / 2, width, y, line, small);
+    return drawLines(x + width / 2, width, y, lines);
   };
   // A row: the hint, then the QR code with the lines beside it (a bigger code on a narrow page short of height).
-  auto drawRow = [&](int x, int width, int y, const char* hint, const std::string& qrPayload, const std::string& line,
-                     const std::string& small, int qr) {
+  auto drawRow = [&](int x, int width, int y, const char* hint, const std::string& qrPayload, const Lines& lines,
+                     int qr) {
     y = drawHint(x, width, y, hint) + metrics.verticalSpacing;
     QrUtils::drawQrCode(renderer, Rect(x, y, qr, qr), qrPayload);
-    const int linesHeight = height10 + (small.empty() ? 0 : heightSmall);
     const int textX = x + qr + pad;
     const int textW = x + width - textX;
-    drawLines(textX + textW / 2, textW, y + (qr - linesHeight) / 2, line, small);
+    drawLines(textX + textW / 2, textW, y + (qr - linesHeight(lines)) / 2, lines);
     return y + qr;
   };
   // QrUtils draws whole pixels per module: compare sizes by what gets drawn (these payloads fit version 4, 33).
@@ -661,51 +664,65 @@ void CrossPointWebServerActivity::renderServerRunning() const {
     // Step 1 joins the reader's network (QR format:
     // https://github.com/zxing/zxing/wiki/Barcode-Contents#wi-fi-network-config-android-ios-11), step 2 opens the
     // page. Side by side when the screen is wider than tall.
-    const std::string wifiConfig = std::string("WIFI:T:nopass;S:") + connectedSSID + ";;";
-    const std::string ipUrl = std::string(tr(STR_OR_HTTP_PREFIX)) + connectedIP + "/";
+    const std::string wifiConfig = hotspotpassword::wifiQr(connectedSSID, apPassword);
+    const Lines page{{hostnameUrl, UI_10_FONT_ID},
+                     {std::string(tr(STR_OR_HTTP_PREFIX)) + connectedIP + "/", SMALL_FONT_ID}};
+    // The label goes above the password where the two do not fit on one line.
+    auto networkLines = [&](int width) {
+      Lines lines{{connectedSSID, UI_10_FONT_ID}};
+      std::string joined = std::string(tr(STR_PASSWORD)) + ": " + apPassword;
+      if (renderer.getTextWidth(UI_10_FONT_ID, joined.c_str(), EpdFontFamily::BOLD) <= width) {
+        lines.push_back({std::move(joined), UI_10_FONT_ID, EpdFontFamily::BOLD});
+      } else {
+        lines.push_back({tr(STR_PASSWORD), SMALL_FONT_ID});
+        lines.push_back({apPassword, UI_10_FONT_ID, EpdFontFamily::BOLD});
+      }
+      return lines;
+    };
     const bool twoColumns = pageWidth > (bottom - top) * 6 / 5;
     if (twoColumns) {
       const int colWidth = (textWidth - pad) / 2;
       const int hintHeight = static_cast<int>(std::max(hintLines(tr(STR_CONNECT_WIFI_HINT), colWidth).size(),
                                                        hintLines(tr(STR_OPEN_URL_HINT), colWidth).size())) *
                              height10;
-      const int text = blockTextHeight(hintHeight, true);
+      const Lines network = networkLines(colWidth);
+      const int text = std::max(blockTextHeight(hintHeight, network), blockTextHeight(hintHeight, page));
       const int qr = std::max(64, std::min({qrMax, colWidth, bottom - top - text}));
-      drawBlock(safe.x + pad, colWidth, top, hintHeight, tr(STR_CONNECT_WIFI_HINT), wifiConfig, connectedSSID, "",
+      drawBlock(safe.x + pad, colWidth, top, hintHeight, tr(STR_CONNECT_WIFI_HINT), wifiConfig, network, qr);
+      drawBlock(safe.x + pad + colWidth + pad, colWidth, top, hintHeight, tr(STR_OPEN_URL_HINT), hostnameUrl, page,
                 qr);
-      drawBlock(safe.x + pad + colWidth + pad, colWidth, top, hintHeight, tr(STR_OPEN_URL_HINT), hostnameUrl,
-                hostnameUrl, ipUrl, qr);
     } else {
       const int hint1 = static_cast<int>(hintLines(tr(STR_CONNECT_WIFI_HINT), textWidth).size()) * height10;
       const int hint2 = static_cast<int>(hintLines(tr(STR_OPEN_URL_HINT), textWidth).size()) * height10;
       const int gap = metrics.verticalSpacing * 3;
-      const int stackedText = blockTextHeight(hint1, false) + blockTextHeight(hint2, true) + gap;
+      const Lines network = networkLines(textWidth);
+      const int stackedText = blockTextHeight(hint1, network) + blockTextHeight(hint2, page) + gap;
       const int stackedQr = std::max(64, std::min({qrMax, textWidth, (bottom - top - stackedText) / 2}));
       // Beside the code the lines keep at least 2/5 of the width.
       const int rowText = hint1 + hint2 + metrics.verticalSpacing * 2 + gap;
       const int rowQr = std::max(64, std::min({qrMax, textWidth * 3 / 5 - pad, (bottom - top - rowText) / 2}));
       if (drawnQr(rowQr) > drawnQr(stackedQr)) {
-        const int y = drawRow(safe.x + pad, textWidth, top, tr(STR_CONNECT_WIFI_HINT), wifiConfig, connectedSSID, "",
-                              rowQr);
-        drawRow(safe.x + pad, textWidth, y + gap, tr(STR_OPEN_URL_HINT), hostnameUrl, hostnameUrl, ipUrl, rowQr);
+        const int y = drawRow(safe.x + pad, textWidth, top, tr(STR_CONNECT_WIFI_HINT), wifiConfig,
+                              networkLines(textWidth - rowQr - pad), rowQr);
+        drawRow(safe.x + pad, textWidth, y + gap, tr(STR_OPEN_URL_HINT), hostnameUrl, page, rowQr);
       } else {
-        int y = drawBlock(safe.x + pad, textWidth, top, hint1, tr(STR_CONNECT_WIFI_HINT), wifiConfig, connectedSSID,
-                          "", stackedQr);
+        int y = drawBlock(safe.x + pad, textWidth, top, hint1, tr(STR_CONNECT_WIFI_HINT), wifiConfig, network,
+                          stackedQr);
         y += gap;
-        drawBlock(safe.x + pad, textWidth, y, hint2, tr(STR_OPEN_URL_HINT), hostnameUrl, hostnameUrl, ipUrl,
-                  stackedQr);
+        drawBlock(safe.x + pad, textWidth, y, hint2, tr(STR_OPEN_URL_HINT), hostnameUrl, page, stackedQr);
       }
     }
   } else {
     // Joined a network: one QR code for the numeric address, the name-based one below it.
     const std::string webInfo = "http://" + connectedIP + "/";
-    const std::string hostLine = std::string(tr(STR_OR_HTTP_PREFIX)) + AP_HOSTNAME + ".local/";
+    const Lines page{{webInfo, UI_10_FONT_ID},
+                     {std::string(tr(STR_OR_HTTP_PREFIX)) + AP_HOSTNAME + ".local/", SMALL_FONT_ID}};
     const std::string hint = std::string(tr(STR_OPEN_URL_HINT)) + " " + tr(STR_SCAN_QR_HINT);
     const int y0 = top + metrics.verticalSpacing * 2;
     const int hintHeight = static_cast<int>(hintLines(hint.c_str(), textWidth).size()) * height10;
-    const int text = blockTextHeight(hintHeight, true);
+    const int text = blockTextHeight(hintHeight, page);
     const int qr = std::max(64, std::min({qrMax, textWidth, bottom - y0 - text}));
-    drawBlock(safe.x + pad, textWidth, y0, hintHeight, hint.c_str(), webInfo, webInfo, hostLine, qr);
+    drawBlock(safe.x + pad, textWidth, y0, hintHeight, hint.c_str(), webInfo, page, qr);
   }
 
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_EXIT)), "", "", "");

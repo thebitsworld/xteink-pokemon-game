@@ -1,0 +1,36 @@
+Subject: [PATCH 3/6] FatPartition.h: an allocation hint, and the FAT written before the data cache
+
+m_allocHint is used by patch 4.
+
+With USE_SEPARATE_FAT_CACHE, cacheSync() wrote the data cache (the directory
+sector a file sync just updated) before the FAT. A power cut between the two
+left an entry pointing at clusters the FAT still marks free: the next
+allocation took them and two files shared data. Every new file had that window
+at its first sync. The FAT now goes first, which only loses clusters. Freeing
+needs the other order; patches 5 and 6 write the directory entry before they
+free (CrossPoint's version of this change leaves that open).
+
+---
+--- a/src/FatLib/FatPartition.h
++++ b/src/FatLib/FatPartition.h
+@@ -158,7 +158,8 @@
+   uint8_t m_fatType = 0;             // Volume type (12, 16, OR 32).
+   uint8_t m_fatCount;                // FAT count (1 or 2).
+   uint16_t m_rootDirEntryCount;      // Number of entries in FAT16 root dir.
+-  Cluster_t m_allocSearchStart;      // Start cluster for alloc search.
++  Cluster_t m_allocSearchStart;      // No free cluster up to this one.
++  Cluster_t m_allocHint;             // First search starts here, 0 when done.
+   uint32_t m_sectorsPerFat;          // FAT size in sectors
+   Sector_t m_dataStartSector;        // First data sector number.
+   Sector_t m_fatStartSector;         // Start sector for first FAT.
+@@ -203,7 +204,9 @@
+     return m_fatCache.prepare(sector, options);
+   }
+   bool cacheSync() {
+-    return m_cache.sync() && m_fatCache.sync() && syncDevice();
++    // FAT first: a new cluster is marked used before an entry points to it.
++    // Freeing is safe too, FatFile writes the entry before it frees.
++    return m_fatCache.sync() && m_cache.sync() && syncDevice();
+   }
+ #else   // USE_SEPARATE_FAT_CACHE
+   uint8_t* fatCachePrepare(Sector_t sector, uint8_t options) {

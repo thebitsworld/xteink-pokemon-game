@@ -17,6 +17,9 @@ std::string buildReadFolderDestination(const std::string& srcPath);
 // renames must keep the same reader format. Other files also keep pinned image
 // references, with rollback if those references cannot be saved.
 RenameMigrationResult renameFilePreservingBookState(const std::string& oldPath, const std::string& newPath);
+// The same for a move asked for by a computer (web page, WebDAV) to an unused filename. A file without saved reader
+// state, such as an upload under a temporary name, leaves alone what a deleted book of that filename left behind.
+RenameMigrationResult moveFilePreservingBookState(const std::string& oldPath, const std::string& newPath);
 // Prepares reader metadata, renames the physical book, then commits the state
 // migration so one canonical metadata path is always available across resets.
 RenameMigrationResult migrateRenamedBookState(const std::string& oldPath, const std::string& newPath,

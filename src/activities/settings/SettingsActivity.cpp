@@ -86,6 +86,7 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/frontlightHeaderIcons.h"
 #include "fontIds.h"
+#include "network/HotspotPassword.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
 
@@ -1812,6 +1813,17 @@ void SettingsActivity::toggleCurrentSetting() {
             [this](const ActivityResult& result) {
               if (!result.isCancelled && !GlobalReadingStats::resetLocal()) {
                 LOG_ERR("SET", "Failed to reset all-time reading stats");
+              }
+              requestUpdate();
+            });
+        break;
+      case SettingAction::NewHotspotPassword:
+        startActivityForResult(
+            std::make_unique<ConfirmationActivity>(renderer, mappedInput, tr(STR_NEW_HOTSPOT_PASSWORD),
+                                                   tr(STR_NEW_HOTSPOT_PASSWORD_CONFIRM)),
+            [this](const ActivityResult& result) {
+              if (!result.isCancelled && !hotspotpassword::renew()) {
+                LOG_ERR("SET", "Failed to remove the hotspot password");
               }
               requestUpdate();
             });
