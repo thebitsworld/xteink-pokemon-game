@@ -40,6 +40,8 @@ inline int width = 320;
 inline int height = 240;
 // Hands decoded blocks to the draw callback during decode(); none by default.
 inline std::function<void(JPEG_DRAW_CALLBACK*, void* user)> drawBlocks;
+// Runs once the image is open; none by default.
+inline std::function<void()> opened;
 
 inline void reset() {
   openResult = 1;
@@ -48,6 +50,7 @@ inline void reset() {
   width = 320;
   height = 240;
   drawBlocks = nullptr;
+  opened = nullptr;
 }
 }  // namespace jpegdec_test
 
@@ -74,7 +77,9 @@ class JPEGDEC {
   int getWidth() const { return jpegdec_test::width; }
   int getHeight() const { return jpegdec_test::height; }
   int getJPEGType() const { return 0; }
-  void setPixelType(int) {}
+  void setPixelType(int) {
+    if (jpegdec_test::opened) jpegdec_test::opened();
+  }
   void setUserPointer(void* user) { user_ = user; }
   int decode(int, int, int) {
     if (jpegdec_test::drawBlocks) jpegdec_test::drawBlocks(drawCallback_, user_);

@@ -178,12 +178,12 @@ TEST_F(EpubGrayscaleTest, EachTargetRequiresItsOwnCacheAndNightSharesMonochromeP
   EXPECT_TRUE(image.needsDecode(false));
   auto gray = cache(16, 16);
   std::fill(gray.begin() + 4, gray.end(), 0);
-  Storage.put("panel_gray_v4.pxc", gray);
+  Storage.put("panel_gray_v5.pxc", gray);
   EXPECT_FALSE(image.needsDecode(true));
   EXPECT_TRUE(image.needsDecode(false));
   auto mono = cache(16, 16);
   std::fill(mono.begin() + 4, mono.end(), 255);
-  Storage.put("panel_mono_v1.pxc", mono);
+  Storage.put("panel_mono_v2.pxc", mono);
   EXPECT_FALSE(image.needsDecode(false));
   r.clearScreen(255);
   ASSERT_TRUE(image.render(r, 0, 0, true, false));
@@ -300,7 +300,7 @@ TEST_F(EpubGrayscaleTest, ImageBlockPreservesScanAndFailureFallback) {
   block.render(r, 0, 0, true);
   EXPECT_EQ(r.placeholders, 0);
   r.fonts.scanning = false;
-  Storage.put("image_gray_v4.pxc", {0, 0, 0});
+  Storage.put("image_gray_v5.pxc", {0, 0, 0});
   block.render(r, 0, 0, true);
   EXPECT_GT(r.placeholders, 0);
   EXPECT_FALSE(block.needsDecode(true));  // Do not retry a failed target this session.
@@ -322,8 +322,8 @@ TEST_F(EpubGrayscaleTest, PlanePathsProduceIdenticalBytesAndRestoreBw) {
         if (path == 1) fakeheap::external.failOnAttempt = 1;
         if (path == 2) fakeheap::external.failOnAttempt = 2;
         int w = r.getScreenWidth() - 7, h = r.getScreenHeight() - 11;
-        Storage.put("one_gray_v4.pxc", cache(w, h));
-        Storage.put("two_gray_v4.pxc", cache(21, 23));
+        Storage.put("one_gray_v5.pxc", cache(w, h));
+        Storage.put("two_gray_v5.pxc", cache(21, 23));
         ImageBlock one("one.jpg", "", w, h), two("two.jpg", "", 21, 23);
         Page page;
         page.images = {{&one, -3, 2}, {&two, 9, 83}};
@@ -461,7 +461,7 @@ TEST_F(EpubGrayscaleTest, AbsoluteImagesReplaceAllFourLevelsAndPreserveTheRestOf
     r.orientation = GfxRenderer::Orientation(orientation);
     r.absolute = true;
     const auto base = r.bw;  // Represents text, bars and feedback outside the image.
-    Storage.put("absolute_gray_v4.pxc", cache(21, 23));
+    Storage.put("absolute_gray_v5.pxc", cache(21, 23));
     ImageBlock image("absolute.jpg", "", 21, 23);
     Page page;
     page.images = {{&image, 9, 13}};
@@ -527,7 +527,7 @@ TEST_F(EpubGrayscaleTest, AbsoluteFeedbackIsDrawnAfterImagesInBothPlanes) {
   r.orientation = GfxRenderer::LandscapeCounterClockwise;
   r.absolute = true;
   const auto base = r.bw;
-  Storage.put("feedback_gray_v4.pxc", cache(21, 23));
+  Storage.put("feedback_gray_v5.pxc", cache(21, 23));
   ImageBlock image("feedback.jpg", "", 21, 23);
   Page page;
   page.images = {{&image, 0, 0}};
@@ -558,17 +558,17 @@ TEST_F(EpubGrayscaleTest, CacheReadFailureAfterBwCannotRegenerateDifferentGrayPi
   GfxRenderer r(32, 32);
   r.orientation = GfxRenderer::LandscapeCounterClockwise;
   const auto pixels = cache(16, 16);
-  Storage.put("mapped_gray_v4.pxc", pixels);
+  Storage.put("mapped_gray_v5.pxc", pixels);
   Storage.put("mapped.png", {1, 2, 3});
   ImageBlock image("mapped.png", "", 16, 16);
   ASSERT_TRUE(image.render(r, 0, 0, true));
   const auto base = r.bw;
-  Storage.data("mapped_gray_v4.pxc").readFailAt = 4;
+  Storage.data("mapped_gray_v5.pxc").readFailAt = 4;
   const int requestsBefore = decoderRequests;
   for (auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
     r.mode = mode;
     EXPECT_FALSE(image.render(r, 0, 0, true));
-    EXPECT_EQ(Storage.data("mapped_gray_v4.pxc").bytes, pixels);
+    EXPECT_EQ(Storage.data("mapped_gray_v5.pxc").bytes, pixels);
     EXPECT_EQ(decoderRequests, requestsBefore);
     EXPECT_EQ(r.bw, base);
   }
