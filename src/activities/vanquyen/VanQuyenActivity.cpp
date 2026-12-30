@@ -1429,7 +1429,7 @@ void VanQuyenActivity::renderText(const bool clearGray) {
   } else {
     const int tilesTop = renderer.getScreenHeight() - bottomReserve() - actionReserve() - 4 -
                          (caveTilesShown() ? caveTilesHeight() : 0);
-    // A landscape page is too short for all of it: the first part that would run under the tiles is taken off again,
+    // A short page has no room for all of it: the first part that would run under the tiles is taken off again,
     // and what follows it is left out (Tu luyện shows both).
     bool full = false;
     const auto part = [&](const int height, const int gap) {
@@ -1460,7 +1460,7 @@ void VanQuyenActivity::renderText(const bool clearGray) {
 }
 
 // Tu luyện: the reading rhythm, linh căn and công pháp, beside the cave page.
-void VanQuyenActivity::renderDetails() {
+void VanQuyenActivity::renderDetails(const bool art) {
   renderer.clearScreen();
   drawHeader(tr(STR_VQ_PAGE_DETAILS));
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -1527,7 +1527,7 @@ void VanQuyenActivity::renderDetails() {
     drawHints();
     renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
     grayShown_ = false;
-    artShown_ = true;
+    artShown_ = art;
     return;
   }
   drawCard(renderer, x, y, width, cardH);
@@ -1545,7 +1545,7 @@ void VanQuyenActivity::renderDetails() {
   drawHints();
   renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   grayShown_ = false;
-  artShown_ = true;  // still the art's pages: onExit clears with a half refresh
+  artShown_ = art;  // still the art's pages: onExit clears with a half refresh
 }
 
 // Động phủ: the cave in 4-level gray, the main figures in a panel under it.
@@ -1724,8 +1724,8 @@ void VanQuyenActivity::render(RenderLock&&) {
     char hatch[64];
     if (beastArtPath(renderer, state_.beasts[hatchBeast_], "", hatch, sizeof(hatch)) && renderHatch(hatch)) return;
   }
-  if ((art || landscape()) && page_ == Page::Details) {
-    renderDetails();
+  if (page_ == Page::Details) {
+    renderDetails(art);
     return;
   }
   // While the thiên kiếp trial runs (or is passed), the cave gives way to the storm.
@@ -1741,11 +1741,9 @@ void VanQuyenActivity::render(RenderLock&&) {
 // --- Pages ---
 
 int VanQuyenActivity::pageOrder(Page (&pages)[PAGE_MAX]) const {
-  char path[48];
   int count = 0;
   pages[count++] = Page::Cave;
-  // Without art the cave page tells all of it in portrait; in landscape it is too short for that.
-  if (landscape() || caveArtPath(renderer, path, sizeof(path))) pages[count++] = Page::Details;
+  pages[count++] = Page::Details;  // without art too: the cave page leaves out what has no room
   pages[count++] = Page::Beasts;
   pages[count++] = Page::Items;
   if (!fresh_ && !error_ && vanquyen::biCanhOpen(state_)) pages[count++] = Page::BiCanh;
