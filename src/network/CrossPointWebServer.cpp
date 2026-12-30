@@ -1966,6 +1966,7 @@ void CrossPointWebServer::handleGetStatusBars() const {
   labels["percentageFormat"] = tr(STR_PERCENTAGE_FORMAT);
   labels["progressBar"] = tr(STR_PROGRESS_BAR);
   labels["thickness"] = tr(STR_PROGRESS_BAR_THICKNESS);
+  labels["chapterMarks"] = tr(STR_CHAPTER_MARKS);
   labels["hidden"] = tr(STR_HIDE);
   labels["centered"] = tr(STR_CENTER_STATUS_BAR);
   labels["separator"] = tr(STR_SEPARATOR);
@@ -2054,6 +2055,7 @@ void CrossPointWebServer::handlePostStatusBars() {
     if (previousTop.slots != bars.top.slots || previousTop.percentageFormat != bars.top.percentageFormat ||
         previousTop.progressBar != bars.top.progressBar ||
         previousTop.progressBarThickness != bars.top.progressBarThickness ||
+        (!doc["top"]["chapterMarks"].isUnbound() && previousTop.chapterMarks != bars.top.chapterMarks) ||
         (!doc["top"]["centered"].isUnbound() && previousTop.centered != bars.top.centered) ||
         (!doc["top"]["separator"].isUnbound() && previousTop.separator != bars.top.separator) ||
         (!doc["top"]["battery"].isUnbound() && previousTop.batteryStyle != bars.top.batteryStyle) ||
@@ -2063,6 +2065,10 @@ void CrossPointWebServer::handlePostStatusBars() {
     // Older clients have no Hide field; editing slots must retain visibility.
     if (doc["top"]["hidden"].isUnbound()) bars.top.hidden = previousTop.hidden;
     if (doc["bottom"]["hidden"].isUnbound()) bars.bottom.hidden = SETTINGS.bottomReaderStatusBar.hidden;
+    if (doc["top"]["chapterMarks"].isUnbound()) bars.top.chapterMarks = previousTop.chapterMarks;
+    if (doc["bottom"]["chapterMarks"].isUnbound()) {
+      bars.bottom.chapterMarks = SETTINGS.bottomReaderStatusBar.chapterMarks;
+    }
     if (doc["top"]["centered"].isUnbound()) bars.top.centered = previousTop.centered;
     if (doc["bottom"]["centered"].isUnbound()) bars.bottom.centered = SETTINGS.bottomReaderStatusBar.centered;
     if (doc["top"]["separator"].isUnbound()) bars.top.separator = previousTop.separator;

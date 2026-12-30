@@ -402,6 +402,19 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
     renderer.fillRect(marginLeft + bookmarkOffset, barY + (progressHeight - track) / 2, barWidth, track,
                       foregroundBlack);
     renderer.fillRect(marginLeft + bookmarkOffset, barY, filled, progressHeight, foregroundBlack);
+    if (config.chapterMarks && config.progressBar == CrossPointSettings::BOOK_PROGRESS && content.chapterMarks) {
+      // Gaps in the read part, ticks past it. A Thin bar is as low as its track: its ticks reach over it.
+      const int markWidth = progressHeight >= 6 ? std::max(2, track) : track;
+      const int tickHeight = std::max(progressHeight, track + 3);
+      const int tickY = top ? barY : barY + progressHeight - tickHeight;
+      for (int i = 0; i < content.chapterMarks->count; ++i) {
+        const int x = barWidth * content.chapterMarks->at[i] / ChapterMarks::WHOLE_BOOK;
+        if (x + markWidth > barWidth) break;
+        const bool read = x < filled;
+        renderer.fillRect(marginLeft + bookmarkOffset + x, read ? barY : tickY, markWidth,
+                          read ? progressHeight : tickHeight, read != foregroundBlack);
+      }
+    }
   }
   int bookmarkReserve = 0;
   if (!top && content.bookmarked) {

@@ -1144,10 +1144,10 @@ struct StatusBarFeatureSmokeTest {
     }
     return true;
   }
-  // Rows after the seven slots and five option rows: Center Status Bar, then Separator.
+  // Rows after the seven slots and six option rows: Center Status Bar, then Separator.
   static bool centeredBar(RenderLock& lock, const Capture& capture) {
-    constexpr int centerRow = 12;
-    constexpr int separatorRow = 13;
+    constexpr int centerRow = 13;
+    constexpr int separatorRow = 14;
     const auto original = SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom);
     auto config = ReaderStatusBarConfig{};
     config.slots = {ReaderStatusBarItem::TimeLeftChapter,
@@ -1205,13 +1205,13 @@ struct StatusBarFeatureSmokeTest {
         editor.render(std::move(lock));
         // Reach the final Hide row through actual button navigation, including
         // the variable-height list's scrolling and section boundaries.
-        for (int i = 0; i < 11; ++i) {
+        for (int i = 0; i < 12; ++i) {
           mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
           editor.loop();
           mappedInputManager.simulatorClearInputFrame();
           editor.render(std::move(lock));
         }
-        if (editor.selectedIndex != 11 || !editor.simulatorSelectedRowVisible) return false;
+        if (editor.selectedIndex != 12 || !editor.simulatorSelectedRowVisible) return false;
         for (int repeat = 0; repeat < 4; ++repeat) {
           const auto position = bar ? ReaderStatusBarPosition::Bottom : ReaderStatusBarPosition::Top;
           const bool before = SETTINGS.readerStatusBar(position).hidden;
@@ -5503,6 +5503,46 @@ class SimulatorSmokeTest {
       }
       if (hashes[0] == hashes[1] || hashes[1] == hashes[2] || hashes[0] == hashes[2])
         fail("Centered status bar separators did not change the rendered bar");
+      // Chapter marks: on both parts of a book bar in light and dark, never on a chapter bar.
+      ChapterMarks marks;
+      for (const float start : {0.1f, 0.3f, 0.9f}) marks.add(start);
+      ReaderStatusBarContent marked;
+      marked.bookProgress = 60.0f;
+      marked.chapterProgress = 60.0f;
+      marked.chapterMarks = &marks;
+      const auto barPixels = [&](const ReaderStatusBarConfig& bar, const ReaderStatusBarPosition position) {
+        renderer.clearScreen(marked.darkMode ? 0x00 : 0xFF);
+        GUI.drawReaderStatusBar(renderer, position, marked, &bar);
+        return hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
+      };
+      for (const bool dark : {false, true}) {
+        marked.darkMode = dark;
+        for (uint8_t thickness = 0; thickness < 3; ++thickness) {
+          for (const auto position : {ReaderStatusBarPosition::Top, ReaderStatusBarPosition::Bottom}) {
+            ReaderStatusBarConfig bar;
+            bar.progressBarThickness = thickness;
+            bar.progressBar = CrossPointSettings::CHAPTER_PROGRESS;
+            const auto plain = barPixels(bar, position);
+            bar.chapterMarks = true;
+            if (barPixels(bar, position) != plain) fail("Chapter marks drawn on a chapter progress bar");
+            bar.progressBar = CrossPointSettings::BOOK_PROGRESS;
+            marked.bookProgress = 100.0f;
+            const auto markedRead = barPixels(bar, position);
+            marked.bookProgress = 0.0f;
+            const auto markedUnread = barPixels(bar, position);
+            bar.chapterMarks = false;
+            const auto unread = barPixels(bar, position);
+            marked.bookProgress = 100.0f;
+            const auto read = barPixels(bar, position);
+            bar.chapterMarks = true;
+            if (markedRead == read || markedUnread == unread) fail("Chapter marks missing on a book progress bar");
+            marked.bookProgress = 60.0f;
+            barPixels(bar, position);
+            capture("chapter-marks-" + std::to_string(thickness) + (dark ? "-dark-" : "-light-") +
+                    (position == ReaderStatusBarPosition::Top ? "top" : "bottom"));
+          }
+        }
+      }
       content.chapterTitle = longTitle;
       content.bookmarked = true;
       centeredBar.separator = ReaderStatusBarSeparator::Bullet;

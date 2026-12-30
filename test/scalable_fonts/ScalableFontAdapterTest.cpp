@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
   }
   assert(doubleRoundedSteps > 0);
   assert(shapedGlyphs > 0);
-  assert(HalScalableFont::renderingRevision() == 10);
+  assert(HalScalableFont::renderingRevision() == 11);
   std::printf("ADVANCE regression cases=%zu shaped glyphs=%zu\n", doubleRoundedSteps, shapedGlyphs);
   uint32_t residentIdentity = 0;
   uint64_t residentPixels = 0;

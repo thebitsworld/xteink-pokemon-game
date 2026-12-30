@@ -23,6 +23,7 @@ inline void writeReaderStatusBarJson(JsonObject target, const ReaderStatusBarCon
   target["percentageFormat"] = config.percentageFormat;
   target["progressBar"] = config.progressBar;
   target["thickness"] = config.progressBarThickness;
+  target["chapterMarks"] = config.chapterMarks;
   target["hidden"] = config.hidden;
   target["battery"] = static_cast<uint8_t>(config.batteryStyle);
   target["centered"] = config.centered;
@@ -70,6 +71,7 @@ inline bool readReaderStatusBarJson(const JsonVariantConst source, ReaderStatusB
       !source["thickness"].is<int>() || !validReaderStatusBarChoice(thickness, thicknessCount)) {
     return false;
   }
+  if (!source["chapterMarks"].isUnbound() && !source["chapterMarks"].is<bool>()) return false;
   if (!source["hidden"].isUnbound() && !source["hidden"].is<bool>()) return false;
   if (!readReaderStatusBarBatteryStyle(source["battery"], parsed.batteryStyle)) return false;
   if (!source["centered"].isUnbound() && !source["centered"].is<bool>()) return false;
@@ -79,6 +81,7 @@ inline bool readReaderStatusBarJson(const JsonVariantConst source, ReaderStatusB
   parsed.percentageFormat = percentageFormat;
   parsed.progressBar = progressMode;
   parsed.progressBarThickness = thickness;
+  parsed.chapterMarks = source["chapterMarks"] | false;
   config = parsed;
   return true;
 }
@@ -128,6 +131,7 @@ inline bool repairReaderStatusBarJson(const JsonVariantConst source, ReaderStatu
   repaired.percentageFormat = choice(source["percentageFormat"], percentageFormatCount, repaired.percentageFormat);
   repaired.progressBar = choice(source["progressBar"], progressModeCount, repaired.progressBar);
   repaired.progressBarThickness = choice(source["thickness"], thicknessCount, repaired.progressBarThickness);
+  repaired.chapterMarks = source["chapterMarks"].is<bool>() && source["chapterMarks"].as<bool>();
   repaired.hidden = source["hidden"].is<bool>() && source["hidden"].as<bool>();
   if (!readReaderStatusBarBatteryStyle(source["battery"], repaired.batteryStyle)) {
     repaired.batteryStyle = ReaderStatusBarBatteryStyle::IconAndPercent;

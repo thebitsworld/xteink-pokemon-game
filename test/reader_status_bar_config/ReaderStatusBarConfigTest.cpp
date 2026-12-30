@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "ChapterMarks.h"
 #include "ReaderStatusBarConfig.h"
 #include "ReaderStatusBarJson.h"
 
@@ -628,4 +629,40 @@ TEST(CenteredReaderStatusBar, WebPayloadRoundTripsCenteredPerBar) {
   EXPECT_EQ(loaded.top.separator, ReaderStatusBarSeparator::Dash);
   EXPECT_FALSE(loaded.bottom.centered);
   EXPECT_EQ(loaded.bottom.separator, ReaderStatusBarSeparator::Bullet);
+}
+
+TEST(ChapterMarks, SavedPerBarAndOffForOlderFiles) {
+  ReaderStatusBarConfig config;
+  EXPECT_FALSE(config.chapterMarks);
+  config.chapterMarks = true;
+  JsonDocument saved;
+  writeReaderStatusBarJson(saved.to<JsonObject>(), config);
+  ReaderStatusBarConfig loaded;
+  EXPECT_FALSE(repairReaderStatusBarJson(saved.as<JsonVariantConst>(), loaded, true, 3, 3, 3));
+  EXPECT_TRUE(loaded.chapterMarks);
+  saved["thickness"] = 99;  // another field damaged
+  EXPECT_TRUE(repairReaderStatusBarJson(saved.as<JsonVariantConst>(), loaded, true, 3, 3, 3));
+  EXPECT_TRUE(loaded.chapterMarks);
+  saved["thickness"] = 1;
+  saved["chapterMarks"] = 1;
+  EXPECT_TRUE(repairReaderStatusBarJson(saved.as<JsonVariantConst>(), loaded, true, 3, 3, 3));
+  EXPECT_FALSE(loaded.chapterMarks);
+  saved.as<JsonObject>().remove("chapterMarks");
+  EXPECT_FALSE(repairReaderStatusBarJson(saved.as<JsonVariantConst>(), loaded, true, 3, 3, 3));
+  EXPECT_FALSE(loaded.chapterMarks);
+}
+
+TEST(ChapterMarks, KeepsTheChaptersThereIsRoomFor) {
+  ChapterMarks few;
+  for (const float start : {0.0f, 0.004f, 0.25f, 0.2501f, 0.5f, 0.4f, 1.0f}) few.add(start);
+  ASSERT_EQ(few.count, 2);
+  EXPECT_EQ(few.at[0], 2500);
+  EXPECT_EQ(few.at[1], 5000);
+
+  ChapterMarks many;
+  for (int i = 1; i < 3000; ++i) many.add(i / 3000.0f);
+  EXPECT_GE(many.count, 70);
+  EXPECT_LE(many.count, ChapterMarks::CAPACITY);
+  for (int i = 1; i < many.count; ++i) EXPECT_GE(many.at[i] - many.at[i - 1], ChapterMarks::MIN_GAP);
+  EXPECT_LT(many.at[many.count - 1], ChapterMarks::WHOLE_BOOK);
 }

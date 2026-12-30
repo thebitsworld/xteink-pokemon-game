@@ -261,6 +261,10 @@ class Epub {
   uint32_t getReferencePageCount() const { return hasStablePageNumbers() ? totalReferencePages : 0; }
   float calculateSizeProgress(int currentSpineIndex, float currentSpineRead) const;
   float calculateProgress(int currentSpineIndex, float currentSpineRead) const;
+  // The part of the book (0.0-1.0) before each chapter after the first, as calculateProgress() counts it. A spine
+  // item without its own TOC entry belongs to the chapter before it.
+  using ChapterStartVisitor = void (*)(void* context, float start);
+  bool visitChapterStarts(ChapterStartVisitor visit, void* context) const;
   // percent is 0.0-100.0; callers may pass fractional values from decimal keypad entry.
   bool resolveLocationPercentToSpineProgress(float percent, int& spineIndex, float& spineProgress) const;
   bool resolveReferencePage(int currentSpineIndex, float currentSpineRead, uint32_t& currentPage,
