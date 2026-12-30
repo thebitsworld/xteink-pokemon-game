@@ -204,6 +204,8 @@ class ActivityManager {
   void goToFileBrowser(std::string path = {});
   void goToSlideshow();
   void goToLibrary();
+  // After Sync Book (APP_STATE.pendingOverlayResume): the Library tab, or its search screen when that asked for it.
+  void returnToLibrary();
   void goToBrowser();
   bool goToPlugins(bool networkBootReady = false);
   bool goToOpdsServer(uint32_t serverIndex, bool networkBootReady = false);

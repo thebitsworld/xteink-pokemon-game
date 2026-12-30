@@ -1252,6 +1252,16 @@ void ActivityManager::goToLibrary() {
   replaceActivity(std::move(library));
 }
 
+void ActivityManager::returnToLibrary() {
+  if (APP_STATE.pendingOverlayResume.returnsToLibrarySearch()) {
+    if (auto search = makeUniqueNoThrow<LibraryActivity>(renderer, mappedInput)) {
+      replaceActivity(std::move(search));
+      return;
+    }
+  }
+  goToLibrary();
+}
+
 bool ActivityManager::goToPlugins(const bool networkBootReady) {
 #ifndef SIMULATOR
   if (!networkBootReady) {
