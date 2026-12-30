@@ -2342,7 +2342,7 @@ void setup() {
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              APP_STATE.pendingOverlayResume.returnsToBookList()) {
     if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library) {
-      activityManager.goToLibrary();
+      activityManager.returnToLibrary();
     } else {
       activityManager.goToFileBrowser(APP_STATE.pendingOverlayResume.fileBrowserPath);
     }
@@ -2964,6 +2964,10 @@ void loop() {
     return;
   }
 
+#if CROSSINK_DESK
+  DeskActivity::tickNetHandover();  // under Quick Lock too: it returns early below
+#endif
+
   if (buttonShortcutController.isQuickLocked()) {
 #ifdef SIMULATOR
     // Let this regression inject the slide-switch touch lock while Quick Lock
@@ -3049,7 +3053,12 @@ void loop() {
   comic_convert::tick(userInputReceived, false);
   library_scan::tick(libraryScanScreen(), false, userInputReceived);
   cover_worker::tick(libraryScanScreen(), false, userInputReceived);
-  autosync::tick((libraryScanScreen() || activityManager.isCurrentActivityNamed("EpubReader")) &&
+#if CROSSINK_DESK
+  const bool wifiFree = !DeskActivity::netJobRunning();  // a closed Desk's job may still be joining a network
+#else
+  constexpr bool wifiFree = true;
+#endif
+  autosync::tick((libraryScanScreen() || activityManager.isCurrentActivityNamed("EpubReader")) && wifiFree &&
                  millis() - lastActivityTime >= 1500);
 #ifdef SIMULATOR
   const bool chargingForConversion = comic_convert::keepsAwake(gpio.isUsbConnected());

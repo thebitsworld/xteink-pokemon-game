@@ -378,6 +378,38 @@ def write_nested_contents_book(target: Path) -> None:
                           f"<body><h1>{title}</h1><p>Text of {title}.</p></body></html>")
 
 
+def write_filename_font(target: Path) -> None:
+    """DejaVu Sans with the ideographs the filename font route draws, as copies of its own letters."""
+    source = (ROOT / "freeink-sdk/libs/book/FreeInkBook/test/fixtures/fonts/DejaVuSans.ttf").read_bytes()
+    count = struct.unpack_from(">H", source, 4)[0]
+    tables = {}
+    for i in range(count):
+        tag, _, offset, length = struct.unpack_from(">4sIII", source, 12 + 16 * i)
+        tables[tag] = source[offset:offset + length]
+    cmap = tables[b"cmap"]
+    groups = []
+    for i in range(struct.unpack_from(">H", cmap, 2)[0]):
+        offset = struct.unpack_from(">I", cmap, 8 + 8 * i)[0]
+        if struct.unpack_from(">H", cmap, offset)[0] == 12:
+            groups = [struct.unpack_from(">III", cmap, offset + 16 + 12 * g)
+                      for g in range(struct.unpack_from(">I", cmap, offset + 12)[0])]
+    if not groups:
+        raise ValueError("DejaVuSans.ttf has no format 12 cmap")
+    letter = next(first + ord("A") - start for start, end, first in groups if start <= ord("A") <= end)
+    groups = sorted(groups + [(ord(c), ord(c), letter + i) for i, c in enumerate("一丁日本語")])
+    tables[b"cmap"] = (struct.pack(">HHHHI", 0, 1, 3, 10, 12)
+                       + struct.pack(">HHIII", 12, 0, 16 + 12 * len(groups), 0, len(groups))
+                       + b"".join(struct.pack(">III", *group) for group in groups))
+    directory, body = source[:12], b""
+    for tag, data in sorted(tables.items()):
+        padded = data + bytes(-len(data) % 4)
+        checksum = sum(struct.unpack(f">{len(padded) // 4}I", padded)) & 0xFFFFFFFF
+        directory += struct.pack(">4sIII", tag, checksum, 12 + 16 * count + len(body), len(data))
+        body += padded
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(directory + body)
+
+
 def run_smoke(args: argparse.Namespace) -> int:
     book = Path(args.book).resolve()
     if not book.exists():
@@ -521,6 +553,9 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.hyphenation_captures).resolve())
         if args.filename_font_dir:
             shutil.copytree(Path(args.filename_font_dir), temp_root / "fs_" / ".crossink" / "languages" / "fonts", dirs_exist_ok=True)
+        elif args.filename_font_family:
+            write_filename_font(temp_root / "fs_" / ".crossink" / "languages" / "fonts" / args.filename_font_family /
+                                f"{args.filename_font_family}-Regular.ttf")
         if args.filename_font_family:
             env["CROSSINK_SIMULATOR_SMOKE_FILENAME_FONT"] = args.filename_font_family
         if args.filename_font_error_family:
@@ -866,7 +901,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--font-size-initial", default="R", help="Expected drop-cap text in --font-size-book (default: R)")
     parser.add_argument("--font-dir", help="Font fixtures copied into isolated /fonts")
     parser.add_argument("--filename-font-dir", help="TTF family fixtures copied into /.crossink/languages/fonts")
-    parser.add_argument("--filename-font-family", help="Check filename font picker, mixed glyphs and storage lifecycle (S3)")
+    parser.add_argument("--filename-font-family", help="Check filename font picker, mixed glyphs and storage lifecycle (S3); without --filename-font-dir the family is made from DejaVu Sans")
     parser.add_argument("--filename-font-error-family", help="Family that must remain visible with a load error and preserve the previous choice")
     parser.add_argument("--filename-font-captures", help="Directory for filename font framebuffer captures (PGM)")
     parser.add_argument("--ruled-lines", action="store_true", help="Check line shades on the same EPUB or TXT page; captures via --about-captures")
@@ -885,8 +920,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--lua-apps", action="store_true",
                         help="Run the Lua Applications route with the test/lua_apps smoke app")
     parser.add_argument("--landscape", action="store_true", help="Run the Pokemon route in landscape orientation")
-    parser.add_argument("--context-menu-sync-return", choices=["file-browser", "library"], help="Check context-menu sync return across network reboots")
-    parser.add_argument("--file-browser-sync-return", action="store_true", help="Check browser sync return across network reboots")
+    parser.add_argument("--context-menu-sync-return", choices=["file-browser", "library", "library-tab"], help="Check context-menu sync return across network reboots (touch profiles): from Folders, the Library's search screen or the Library tab")
+    parser.add_argument("--file-browser-sync-return", action="store_true", help="Check browser sync return across network reboots (touch profiles)")
     parser.add_argument("--reader-top-drawer", action="store_true", help="Check capability-based reader top drawer, details/light controls, dismissal, bottom menu and Home action")
     parser.add_argument("--frontlight-sync", action="store_true", help="Check frontlight sync outside the reader with stats enabled and disabled (X4 Pro)")
     parser.add_argument("--frontlight-layout", action="store_true", help="Check frontlight drawer bounds, handle swipes/taps, reader return and explicit Home across scales, orientations and themes (X4 Pro)")
@@ -897,7 +932,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--toc-folding", action="store_true", help="Check folding a table of contents of two levels with the keys: what a hold does, the chapter opened, and what is kept")
     parser.add_argument("--bluetooth-typing", action="store_true", help="Check that a Bluetooth keyboard types in the text entry screen and nowhere else")
     parser.add_argument("--file-moves", action="store_true", help="Check that reading data follows a book moved from the web page or over WebDAV")
-    parser.add_argument("--page-ahead", action="store_true", help="Check turns to a page drawn ahead: the same planes and pages, dropped by changes, stopped by keys, idle afterwards (X4 Pro)")
+    parser.add_argument("--page-ahead", action="store_true", help="Check turns to a page drawn ahead: the same planes and pages, dropped by changes, stopped by keys, idle afterwards (readers with PSRAM)")
     parser.add_argument("--bookmarks", action="store_true", help="Check long bookmark lists from Home and the reader, scrolling, deletion and jumps; captures via --about-captures")
     parser.add_argument("--clipping-metadata", action="store_true", help="Check finished-book metadata migration, blank saved-book recovery and filename fallback; captures via --about-captures")
     parser.add_argument("--about", action="store_true", help="Check About navigation, paging and read-only snapshots across scales/orientations")
@@ -926,6 +961,16 @@ def parse_args() -> argparse.Namespace:
         parser.error("--touch-availability requires a touch simulator")
     if args.settings_back and args.env != "pokemon-x4-pro-simulator":
         parser.error("--settings-back requires a touch simulator profile")
+    if args.home_swipe and args.env != "pokemon-x4-pro-simulator":
+        parser.error("--home-swipe requires --env pokemon-x4-pro-simulator")
+    if (args.context_menu_sync_return or args.file_browser_sync_return) and args.env != "pokemon-x4-pro-simulator":
+        parser.error("the sync return routes require --env pokemon-x4-pro-simulator")
+    if args.page_ahead and args.env == "pokemon-simulator-X3":
+        parser.error("--page-ahead requires a simulator of a reader with PSRAM (X4 Pro, Metalio Plus)")
+    if args.filename_font_family and args.env != "pokemon-x4-pro-simulator":
+        parser.error("--filename-font-family requires --env pokemon-x4-pro-simulator")
+    if (args.filename_font_dir or args.filename_font_error_family or args.filename_font_captures) and not args.filename_font_family:
+        parser.error("the filename font options require --filename-font-family")
     if args.font_browser_return and (not args.font_dir or not args.font_family):
         parser.error("--font-browser-return requires --font-dir and --font-family")
     if args.reader_font_layout and (args.env != "pokemon-x4-pro-simulator" or not args.font_dir or not args.font_family):

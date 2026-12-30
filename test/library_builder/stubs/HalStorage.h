@@ -22,6 +22,11 @@ struct Node {
 inline std::map<std::string, std::shared_ptr<Node>> files;
 inline int failRead = -1;
 inline int failWrite = -1;
+// Reads of one file: `faultPathSkip` go through, then `faultPathReads` fail (or give wrong bytes with `garblePath`).
+inline std::string faultPath;
+inline int faultPathSkip = 0;
+inline int faultPathReads = 0;
+inline bool garblePath = false;
 inline int failRename = -1;
 inline std::string failRenameToPath;
 inline int failAlloc = -1;
@@ -55,6 +60,10 @@ inline void reset() {
   files.clear();
   failRead = -1;
   failWrite = -1;
+  faultPath.clear();
+  faultPathSkip = 0;
+  faultPathReads = 0;
+  garblePath = false;
   failRename = -1;
   failRenameToPath.clear();
   failAlloc = -1;
@@ -184,6 +193,14 @@ class HalFile {
     fake::reads++;
     if (size == 0) return 0;
     if (!node || fake::fail(fake::failRead)) return -1;
+    if (!fake::faultPath.empty() && path == fake::faultPath && fake::faultPathSkip-- <= 0 && fake::faultPathReads > 0) {
+      fake::faultPathReads--;
+      fake::failureTriggered = true;
+      if (!fake::garblePath) return -1;
+      std::memset(out, 0xEE, size);
+      pos += size;
+      return static_cast<int>(size);
+    }
     size = std::min(size, node->bytes.size() - std::min(pos, node->bytes.size()));
     std::memcpy(out, node->bytes.data() + std::min(pos, node->bytes.size()), size);
     pos += size;

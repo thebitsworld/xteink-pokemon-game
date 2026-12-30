@@ -49,7 +49,8 @@ def build_fat_test(project, dependency, name):
     # millis() only seeds SdFat's short names.
     (project / "stubs/fat.h").write_text(
         "#include <cstring>\nclass __FlashStringHelper;\n"
-        "inline unsigned long millis() { static unsigned long now; return now += 77; }\n")
+        "#if TEST_MILLIS\nunsigned long millis();\n#else\n"
+        "inline unsigned long millis() { static unsigned long now; return now += 77; }\n#endif\n")
     executable = project / name
     subprocess.run(["c++", "-O2", "-std=c++20", "-include", str(project / "stubs/fat.h"), "-DENABLE_ARDUINO_FEATURES=0",
                     "-DENABLE_ARDUINO_SERIAL=0", "-DENABLE_ARDUINO_STRING=0", "-DUSE_BLOCK_DEVICE_INTERFACE=1",
@@ -107,6 +108,28 @@ def test_fat(project, before, after):
         fsck(new, "delete_and_new", project / "images")
 
 
+def spi_reads(project, dependency, name):
+    """What the reads of a card on SPI come to with the copy's SdSpiCard.cpp."""
+    executable = project / name
+    subprocess.run(["c++", "-O2", "-std=c++20", "-include", str(project / "stubs/fat.h"), "-DTEST_MILLIS=1",
+                    "-DENABLE_ARDUINO_FEATURES=0", "-DENABLE_ARDUINO_SERIAL=0", "-DUSE_BLOCK_DEVICE_INTERFACE=1",
+                    "-DSPI_DRIVER_SELECT=3", "-DSD_CHIP_SELECT_MODE=2", "-I" + str(dependency / "src"),
+                    str(ROOT / "test/sdfat_cache/SpiCardReadTest.cpp"),
+                    str(dependency / "src/SdCard/SdSpiCard/SdSpiCard.cpp"), "-o", str(executable)], check=True)
+    done = subprocess.run([str(executable)], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stdout + done.stderr
+    return {key: int(value) for key, value in (item.split("=") for item in done.stdout.split())}
+
+
+def test_spi(project, before, after):
+    was, now = spi_reads(project, before, "spi-before"), spi_reads(project, after, "spi-after")
+    print("card reads on SPI:", was, now, sep="\n  ")
+    # The task lost the core while it waited: the card had answered, the read failed all the same. An immediate
+    # retry of a failed read never worked either.
+    assert was["lost_reads"] > 10 and was["retries_failed"] == 9
+    assert now["lost_reads"] == now["retries_failed"] == 0
+
+
 def run(supplied):
     with tempfile.TemporaryDirectory(prefix="crossink-sdfat-") as tmp:
         project = Path(tmp)
@@ -136,6 +159,7 @@ def run(supplied):
         for _, relative, _, _ in patch.PATCHES[2:]:
             shutil.copyfile(source / relative, before / relative)
         test_fat(project, before, dependency)
+        test_spi(project, before, dependency)
         # Validate every patch before changing any file (even if the first is pristine).
         paths[0].write_bytes((source / patch.PATCHES[0][1]).read_bytes())
         paths[1].write_text("unrecognized source\n")
@@ -157,7 +181,7 @@ def run(supplied):
             def GetLibBuilders(self):
                 raise AssertionError("SDK-only pass must not resolve app dependencies")
         patch.patch_selected_dependency(SdkPass(ARDUINO_LIB_COMPILE_FLAG="Build"))
-    print("PASS: cache read failures at all 513 lengths in both modes, dirty write retry, FAT allocation, power cuts, patch safety")
+    print("PASS: cache read failures at all 513 lengths in both modes, dirty write retry, FAT allocation, power cuts, SPI waits, patch safety")
 
 
 if __name__ == "__main__":

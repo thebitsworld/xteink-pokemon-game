@@ -34,19 +34,22 @@ void require(bool condition, const char* message) {
   std::_Exit(1);
 }
 
-void capture(const char* name) {
+void capture(const char* name, const RenderLock&) {
   const char* directory = std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
   if (!directory) return;
   std::filesystem::create_directories(directory);
   const auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
   FILE* output = std::fopen(path.c_str(), "wb");
   require(output, "Cannot create screenshot");
-  RenderLock lock;
   const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
   std::fprintf(output, "P5\n%d %d\n255\n", width, height);
   for (int y = 0; y < height; ++y)
     for (int x = 0; x < width; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, output);
   std::fclose(output);
+}
+void capture(const char* name) {
+  RenderLock lock;
+  capture(name, lock);
 }
 bool overlaps(const TextSelectionOverlay::Rect a, const TextSelectionOverlay::Rect b) {
   return !a.empty() && !b.empty() && a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom();
@@ -200,35 +203,34 @@ void ClippingSelectionSmokeTest::verifyHighlightAnchoring(EpubReaderActivity& re
         Case{"clip-anchor-restored", signature, currentPage, true},
         Case{"clip-anchor-pagination-growth", signature, currentPage, true, "best in the world", 1},
         Case{"clip-anchor-cache-rebuild", signature, currentPage, true, "best in the world", -1}}) {
+    // A redraw of the real page in between would find the test range misplaced and mark it so.
+    RenderLock lock;
     require(CLIPPINGS.addClipping(reader.currentSpineIndex, test.page, test.page, pageCount, 4, 7, 4, "", UINT16_MAX,
                                   test.text, UINT16_MAX, test.signature) == ClippingStore::AddResult::Added,
             "Could not save anchoring test range");
-    {
-      RenderLock lock;
-      renderer.clearScreen();
-      page.renderText(renderer, fontId, 0, 0, true);
-      const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
-      std::vector<uint8_t> before(static_cast<size_t>(width) * height);
-      for (int y = 0; y < height; ++y)
-        for (int px = 0; px < width; ++px) before[y * width + px] = renderer.isPixelBlack(px, y);
-      // Model appended pages and a shorter readable prefix after cache deletion.
-      reader.section->pageCount = pageCount + test.paginationDelta;
-      reader.drawClippingHighlights(page, fontId, 0, 0);
-      reader.section->pageCount = pageCount;
-      size_t changed = 0;
-      const int selectedY = 40 + lineHeight;
-      const int bandHeight = (renderer.getLineHeight(fontId) * SETTINGS.lineHeightPercent + 50) / 100;
-      for (int y = 0; y < height; ++y) {
-        for (int px = 0; px < width; ++px) {
-          if (before[y * width + px] == renderer.isPixelBlack(px, y)) continue;
-          ++changed;
-          require(test.marked && y >= selectedY && y < selectedY + bandHeight,
-                  "Highlight escaped its exact saved occurrence");
-        }
+    renderer.clearScreen();
+    page.renderText(renderer, fontId, 0, 0, true);
+    const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+    std::vector<uint8_t> before(static_cast<size_t>(width) * height);
+    for (int y = 0; y < height; ++y)
+      for (int px = 0; px < width; ++px) before[y * width + px] = renderer.isPixelBlack(px, y);
+    // Model appended pages and a shorter readable prefix after cache deletion.
+    reader.section->pageCount = pageCount + test.paginationDelta;
+    reader.drawClippingHighlights(page, fontId, 0, 0);
+    reader.section->pageCount = pageCount;
+    size_t changed = 0;
+    const int selectedY = 40 + lineHeight;
+    const int bandHeight = (renderer.getLineHeight(fontId) * SETTINGS.lineHeightPercent + 50) / 100;
+    for (int y = 0; y < height; ++y) {
+      for (int px = 0; px < width; ++px) {
+        if (before[y * width + px] == renderer.isPixelBlack(px, y)) continue;
+        ++changed;
+        require(test.marked && y >= selectedY && y < selectedY + bandHeight,
+                "Highlight escaped its exact saved occurrence");
       }
-      require(test.marked ? changed > 100 : changed == 0, "Unexpected anchored marker pixels");
     }
-    capture(test.name);
+    require(test.marked ? changed > 100 : changed == 0, "Unexpected anchored marker pixels");
+    capture(test.name, lock);
     LOG_INF("SMOKE", "Highlight anchoring passed: %s", test.name);
     require(CLIPPINGS.removeClippingAt(0), "Could not remove anchoring test range");
   }
@@ -236,6 +238,8 @@ void ClippingSelectionSmokeTest::verifyHighlightAnchoring(EpubReaderActivity& re
 }
 
 void ClippingSelectionSmokeTest::verifyStableHighlightAnchoring(EpubReaderActivity& reader) {
+  // The reader's own redraws wait: they would see the test range and the settings of a variant.
+  RenderLock lock;
   require(!CLIPPINGS.hasClippings(), "Stable anchor test requires an empty clipping store");
   require(CLIPPINGS.addClipping(reader.currentSpineIndex, 0, 0, 1, 4, 7, 4, "", UINT16_MAX, "best in the world",
                                 UINT16_MAX, 0, 18, 35) == ClippingStore::AddResult::Added,
@@ -250,7 +254,6 @@ void ClippingSelectionSmokeTest::verifyStableHighlightAnchoring(EpubReaderActivi
   for (int variant = 0; variant < 4; ++variant) {
     size_t markedWords = 0;
     {
-      RenderLock lock;
       SETTINGS.fontFamily = variant % 2 ? CrossPointSettings::BITTER : CrossPointSettings::NOTOSANS;
       SETTINGS.readerFontPointSize = variant < 2 ? 12 : 18;
       renderer.setOrientation(variant < 2 ? GfxRenderer::Portrait : GfxRenderer::LandscapeClockwise);
@@ -319,7 +322,7 @@ void ClippingSelectionSmokeTest::verifyStableHighlightAnchoring(EpubReaderActivi
     }
     char name[40];
     snprintf(name, sizeof(name), "clip-stable-reflow-%d", variant);
-    capture(name);
+    capture(name, lock);
     LOG_INF("SMOKE", "Stable highlight passed: %s", name);
   }
   SETTINGS.fontFamily = oldFamily;
@@ -333,68 +336,67 @@ void ClippingSelectionSmokeTest::verifySavedHighlightSpacing(EpubReaderActivity&
   const auto oldSpacing = SETTINGS.lineHeightPercent;
   const int fontId = SETTINGS.getReaderFontId();
   const int fontHeight = renderer.getLineHeight(fontId);
-  const size_t clippingIndex = CLIPPINGS.clippingCount();
-  require(reader.section && reader.section->pageCount > 0, "Missing highlight test section");
-  const auto currentPage = static_cast<uint16_t>(reader.section->currentPage);
-  require(CLIPPINGS.addClipping(reader.currentSpineIndex, currentPage, currentPage, reader.section->pageCount, 4, 10, 7,
-                                "", UINT16_MAX, "Synthetic spacing regression", UINT16_MAX,
-                                clippingWordLayoutSignature(reader.section->layoutSignature())) ==
-              ClippingStore::AddResult::Added,
-          "Could not save highlight test range");
   for (const uint8_t spacing : {70, 100, 200}) {
     for (const bool explicitHeight : {false, true}) {
       size_t erasedPixels = 0;
-      {
-        RenderLock lock;
-        SETTINGS.lineHeightPercent = spacing;
-        const int lineHeight = std::max(1, (fontHeight * spacing + 50) / 100);
-        Page page;
-        page.elements.reserve(4);
-        BlockStyle style;
-        if (explicitHeight) style.lineHeight = lineHeight;
-        const std::vector<std::string> words{"gyp", "spacing", "Ag", "test"};
-        const std::vector<EpdFontFamily::Style> styles(4, EpdFontFamily::REGULAR);
-        std::vector<int16_t> positions;
-        positions.reserve(words.size());
-        int x = 0;
-        for (const auto& word : words) {
-          positions.push_back(x);
-          x += renderer.getTextAdvanceX(fontId, word.c_str(), EpdFontFamily::REGULAR) + 12;
-        }
-        for (int row = 0; row < 4; ++row) {
-          auto block =
-              std::make_shared<TextBlock>(words, positions, styles, std::vector<uint8_t>{}, std::vector<uint16_t>{},
-                                          std::vector<uint16_t>{}, std::vector<uint8_t>{}, std::vector<bool>{}, style);
-          page.elements.push_back(std::make_unique<PageLine>(std::move(block), 24, 40 + row * lineHeight));
-        }
-        renderer.clearScreen();
-        page.renderText(renderer, fontId, 0, 0, true);
-        const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
-        // Host-only snapshot: prove that neither selected letters nor adjacent
-        // unselected ascenders/descenders are erased by later marker rows.
-        std::vector<uint8_t> ink(static_cast<size_t>(width) * height);
-        for (int y = 0; y < height; ++y)
-          for (int px = 0; px < width; ++px) ink[y * width + px] = renderer.isPixelBlack(px, y);
-        reader.drawClippingHighlights(page, fontId, 0, 0);
-        size_t markerPixels = 0;
-        for (int y = 0; y < height; ++y) {
-          for (int px = 0; px < width; ++px) {
-            const bool black = renderer.isPixelBlack(px, y);
-            if (ink[y * width + px] && !black) ++erasedPixels;
-            if (!ink[y * width + px] && black) ++markerPixels;
-          }
-        }
-        require(markerPixels > 100, "Saved highlight was not drawn");
+      // A redraw of the real page in between would find the test range misplaced and mark it so.
+      RenderLock lock;
+      const size_t clippingIndex = CLIPPINGS.clippingCount();
+      require(reader.section && reader.section->pageCount > 0, "Missing highlight test section");
+      const auto currentPage = static_cast<uint16_t>(reader.section->currentPage);
+      require(CLIPPINGS.addClipping(reader.currentSpineIndex, currentPage, currentPage, reader.section->pageCount, 4,
+                                    10, 7, "", UINT16_MAX, "Synthetic spacing regression", UINT16_MAX,
+                                    clippingWordLayoutSignature(reader.section->layoutSignature())) ==
+                  ClippingStore::AddResult::Added,
+              "Could not save highlight test range");
+      SETTINGS.lineHeightPercent = spacing;
+      const int lineHeight = std::max(1, (fontHeight * spacing + 50) / 100);
+      Page page;
+      page.elements.reserve(4);
+      BlockStyle style;
+      if (explicitHeight) style.lineHeight = lineHeight;
+      const std::vector<std::string> words{"gyp", "spacing", "Ag", "test"};
+      const std::vector<EpdFontFamily::Style> styles(4, EpdFontFamily::REGULAR);
+      std::vector<int16_t> positions;
+      positions.reserve(words.size());
+      int x = 0;
+      for (const auto& word : words) {
+        positions.push_back(x);
+        x += renderer.getTextAdvanceX(fontId, word.c_str(), EpdFontFamily::REGULAR) + 12;
       }
+      for (int row = 0; row < 4; ++row) {
+        auto block =
+            std::make_shared<TextBlock>(words, positions, styles, std::vector<uint8_t>{}, std::vector<uint16_t>{},
+                                        std::vector<uint16_t>{}, std::vector<uint8_t>{}, std::vector<bool>{}, style);
+        page.elements.push_back(std::make_unique<PageLine>(std::move(block), 24, 40 + row * lineHeight));
+      }
+      renderer.clearScreen();
+      page.renderText(renderer, fontId, 0, 0, true);
+      const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+      // Host-only snapshot: prove that neither selected letters nor adjacent
+      // unselected ascenders/descenders are erased by later marker rows.
+      std::vector<uint8_t> ink(static_cast<size_t>(width) * height);
+      for (int y = 0; y < height; ++y)
+        for (int px = 0; px < width; ++px) ink[y * width + px] = renderer.isPixelBlack(px, y);
+      reader.drawClippingHighlights(page, fontId, 0, 0);
+      size_t markerPixels = 0;
+      for (int y = 0; y < height; ++y) {
+        for (int px = 0; px < width; ++px) {
+          const bool black = renderer.isPixelBlack(px, y);
+          if (ink[y * width + px] && !black) ++erasedPixels;
+          if (!ink[y * width + px] && black) ++markerPixels;
+        }
+      }
+      require(markerPixels > 100, "Saved highlight was not drawn");
       char name[64];
       std::snprintf(name, sizeof(name), "clip-spacing-%u-%s", spacing, explicitHeight ? "explicit" : "default");
-      capture(name);
+      capture(name, lock);
       LOG_INF("SMOKE", "%s: erased text pixels=%u", name, static_cast<unsigned>(erasedPixels));
       require(erasedPixels == 0, "Saved highlight erased a text pixel");
+      require(CLIPPINGS.removeClippingAt(clippingIndex), "Could not remove highlight test range");
+      SETTINGS.lineHeightPercent = oldSpacing;
     }
   }
-  require(CLIPPINGS.removeClippingAt(clippingIndex), "Could not remove highlight test range");
-  SETTINGS.lineHeightPercent = oldSpacing;
   reader.requestUpdate();
 }
 

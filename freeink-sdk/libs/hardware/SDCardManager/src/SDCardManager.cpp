@@ -365,6 +365,15 @@ bool SDCardManager::remount() {
   return begin();
 }
 
+// xteink-pokemon: see the header.
+uint16_t SDCardManager::lastCardError() {
+#if FREEINK_SD_SDMMC
+  return 0;
+#else
+  return sd.card() ? static_cast<uint16_t>(sd.sdErrorCode() << 8 | (sd.sdErrorData() & 0xFF)) : 0;
+#endif
+}
+
 bool SDCardManager::syncFilesystem() {
   if (!initialized) return false;
   // FsFile stores the root handle inline. Its sync() reaches the mounted

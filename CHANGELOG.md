@@ -24,8 +24,13 @@
 
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.
+- **Leaving Desk while it is still downloading** no longer switches Wi-Fi off under the next screen, such as Sync, a
+  download or the web page.
+- **File Transfer and Hotspot on touch readers**: the network name no longer touches the line under the title.
 - **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
   the card.
+- **The Library scan no longer gives up over one failed card read** of its own index (seen on the X3). On readers with the card
+  on SPI (X3, X4), a card read no longer fails only because the reader was busy with something else meanwhile.
 - **A flat battery or a pulled card while saving** no longer leaves files that share space with others.
 - **A book moved to another folder from the web page or over WebDAV** keeps its reading position, bookmarks, clippings and
   statistics.
@@ -35,8 +40,13 @@
   chapter is laid out again once after the update.
 - **No page begins with a blank line** in books that separate paragraphs with empty ones.
 - **Books whose cover is an SVG around a picture** have a cover.
+- **After Sync Book from the Library**: the search screen comes back with its words, sorting and selected book. Synced from the
+  Library tab, the reader no longer opens the Library instead of Home after later quick restarts.
+- **Swiping up from the bottom edge in Folders and File Transfer** goes to Home, as everywhere outside a book, not to the Library.
 - **Letters too close together in some pairs** (kerning): fixed for TTF / OTF fonts. Card fonts made before keep it until they
   are made again.
+- **Picking a Bluetooth device just as it reconnects by itself** keeps it connected; it could end up not working until
+  connected again.
 
 ## [2.21.0] - 2026-12-29
 
