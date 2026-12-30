@@ -5602,14 +5602,13 @@ class SimulatorSmokeTest {
           SETTINGS.uiScale = uiScale;
           const auto stem =
               "theme-" + std::to_string(theme) + "-o-" + std::to_string(orientation) + "-ui-" + std::to_string(uiScale);
-          SETTINGS.displayStatusBarTextSize = 0;
-          const int smallLane = UITheme::getDisplayStatusBarTextHeight(renderer);
+          const int statusLane = inkTheme(renderer).statusH - inkTheme(renderer).statusTop;
           for (uint8_t size = 0; size < 3; ++size) {
             SETTINGS.displayStatusBarTextSize = size;
             const auto& metrics = UITheme::getInstance().getMetrics();
             const auto name = stem + "-global-" + std::to_string(size);
-            if (UITheme::getDisplayStatusBarTextHeight(renderer) - smallLane >
-                UITheme::getDisplayStatusBarHeightIncrease())
+            if (UITheme::getDisplayStatusBarTextHeight(renderer) >
+                statusLane + UITheme::getDisplayStatusBarHeightIncrease())
               fail("Global metric enlargement is smaller than the measured font lane");
             const int readerHeight = UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer);
             renderer.clearScreen();
@@ -5689,12 +5688,11 @@ class SimulatorSmokeTest {
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                                      GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise}) {
         renderer.setOrientation(orientation);
-        SETTINGS.displayStatusBarTextSize = 0;
-        const int smallLane = UITheme::getDisplayStatusBarTextHeight(renderer);
+        const int statusLane = inkTheme(renderer).statusH - inkTheme(renderer).statusTop;
         for (const uint8_t size : {0, 2}) {
           SETTINGS.displayStatusBarTextSize = size;
-          if (UITheme::getDisplayStatusBarTextHeight(renderer) - smallLane >
-              UITheme::getDisplayStatusBarHeightIncrease())
+          if (UITheme::getDisplayStatusBarTextHeight(renderer) >
+              statusLane + UITheme::getDisplayStatusBarHeightIncrease())
             fail("Localized status text exceeds the global font lane");
           renderer.clearScreen();
           if (mappedInputManager.hasTouchHardware())
