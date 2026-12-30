@@ -49,11 +49,12 @@ WavInfo parseWav(const uint8_t* head, const size_t headBytes, const uint64_t fil
       const uint64_t there = fileSize > body ? std::min<uint64_t>(fileSize - body, UINT32_MAX - RIFF_EXTRA - 1) : 0;
       info.playable = format;
       info.dataOffset = static_cast<uint32_t>(body);
-      // Only this recorder's layout is repaired: its RIFF size leaves no room for anything after the samples, so
-      // longer or shorter means the header was not put right. Another program's file may hold tags there.
-      const bool ours = format && body == WAV_HEADER_BYTES && get32(head + 4) == size + RIFF_EXTRA;
-      info.dataBytes = static_cast<uint32_t>(ours ? there : std::min<uint64_t>(there, size)) & ~1u;
-      info.needsRepair = ours && info.dataBytes != size;
+      // Only what this recorder leaves behind when it is cut short is repaired: its layout, a header that counts
+      // whole minutes (or nothing yet), and more samples than that. Another program's file is never rewritten.
+      const bool cut = format && body == WAV_HEADER_BYTES && get32(head + 4) == size + RIFF_EXTRA &&
+                       size % HEADER_EVERY_BYTES == 0 && (there & ~uint64_t{1}) > size;
+      info.dataBytes = static_cast<uint32_t>(cut ? there : std::min<uint64_t>(there, size)) & ~1u;
+      info.needsRepair = cut;
       return info;
     }
     at = body + size + (size & 1);
@@ -61,13 +62,13 @@ WavInfo parseWav(const uint8_t* head, const size_t headBytes, const uint64_t fil
   return info;
 }
 
-bool RecordingWriter::putHeader() {
+bool RecordingWriter::putHeader(const uint32_t dataBytes) {
   uint8_t header[WAV_HEADER_BYTES];
-  buildWavHeader(header, dataBytes_);
+  buildWavHeader(header, dataBytes);
   return sink_.seek(0) && sink_.write(header, sizeof(header)) && sink_.seek(WAV_HEADER_BYTES + dataBytes_);
 }
 
-bool RecordingWriter::begin() { return putHeader() && sink_.sync(); }
+bool RecordingWriter::begin() { return putHeader(0) && sink_.sync(); }
 
 RecordingWriter::Status RecordingWriter::append(const int16_t* samples, const size_t count) {
   const uint32_t bytes = static_cast<uint32_t>(std::min<uint64_t>(uint64_t(count) * 2, maxBytes_ - dataBytes_));
@@ -80,13 +81,13 @@ RecordingWriter::Status RecordingWriter::append(const int16_t* samples, const si
     if (!sink_.sync()) return Status::Failed;
     synced_ = dataBytes_;
     if (dataBytes_ - headed_ >= HEADER_EVERY_BYTES) {
-      if (!putHeader()) return Status::Failed;
-      headed_ = dataBytes_;
+      headed_ = dataBytes_ / HEADER_EVERY_BYTES * HEADER_EVERY_BYTES;
+      if (!putHeader(headed_)) return Status::Failed;
     }
   }
   return dataBytes_ >= maxBytes_ ? Status::Limit : Status::Ok;
 }
 
-bool RecordingWriter::finish() { return putHeader() && sink_.sync(); }
+bool RecordingWriter::finish() { return putHeader(dataBytes_) && sink_.sync(); }
 
 }  // namespace voicerec

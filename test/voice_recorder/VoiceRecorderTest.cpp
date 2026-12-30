@@ -143,6 +143,17 @@ TEST(ParseWav, LeavesOtherProgramsFilesAlone) {
   EXPECT_FALSE(info.needsRepair);
   EXPECT_EQ(info.dataBytes, 80u);
 
+  // Bytes after the samples that no size counts, and a file cut short: read, never rewritten.
+  std::vector<uint8_t> loose(WAV_HEADER_BYTES + 100);
+  buildWavHeader(loose.data(), 80);
+  info = parse(loose);
+  EXPECT_FALSE(info.needsRepair);
+  EXPECT_EQ(info.dataBytes, 80u);
+  buildWavHeader(loose.data(), 5000);
+  info = parse(loose);
+  EXPECT_FALSE(info.needsRepair);
+  EXPECT_EQ(info.dataBytes, 100u);
+
   // A chunk before the samples.
   std::vector<uint8_t> tagged(file.begin(), file.begin() + 36);
   const uint8_t list[] = {'L', 'I', 'S', 'T', 3, 0, 0, 0, 'a', 'b', 'c', 0};

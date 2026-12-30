@@ -16,6 +16,7 @@
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
+#include "activities/desk/ReminderAlertActivity.h"
 #include "activities/recorder/RecorderPower.h"
 #include "activities/recorder/VoiceRecorderActivity.h"
 #include "audio/RecorderAudio.h"
@@ -26,7 +27,9 @@ extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 
 // The voice recorder (PLAN 128) on a card that stalls at every flush (CROSSINK_SIM_REC_STALL_MS): a recording cut by a
-// power loss is repaired, a new one has every sample, plays, pauses, is deleted, and leaving the screen saves.
+// power loss is repaired, a new one has every sample, plays, pauses, is deleted, and leaving the screen saves. The
+// sound opens slowly (CROSSINK_SIM_AUDIO_OPEN_MS) and is closed under the player and the recorder once; a reminder's
+// alert that opens meanwhile must leave the microphone alone.
 struct VoiceRecorderSmokeTest {
   static constexpr const char* CUT = "/recordings/2026-01-02 03-04.wav";
   static inline int step = 0;
@@ -116,7 +119,7 @@ struct VoiceRecorderSmokeTest {
       HalFile dir = Storage.open(voicerec::RECORDINGS_DIR);
       int files = 0;
       while (HalFile file = dir.openNextFile()) ++files;
-      require(files == 2, "leaving the screen did not save the recording");
+      require(files == 3, "leaving the screen did not save the recording");
       LOG_INF("SMOKE", "Simulator smoke test passed: voice recorder");
       std::_Exit(0);
     }
@@ -127,6 +130,12 @@ struct VoiceRecorderSmokeTest {
     }
     if (step == 14) {
       if (waited > 200 && press(MappedInputManager::Button::Confirm)) next();
+      return true;
+    }
+    if (step == 18) {  // the reminder rings over the recording
+      if (!activityManager.isCurrentActivityNamed(ReminderAlertActivity::NAME) || waited < 4500) return true;  // 1.5 s to open, 2 s for the card
+      require(recorder.state() == voicerec::RecorderState::Recording, "the alert kept the recording from starting");
+      if (press(MappedInputManager::Button::Back)) next();
       return true;
     }
     if (!activityManager.isCurrentActivityNamed("VoiceRecorder")) return true;
@@ -188,6 +197,35 @@ struct VoiceRecorderSmokeTest {
         if (player.state() != voicerec::PlayState::Stopped) break;  // played to its end
         require(player.positionMs() == 0 && !plusaudio::isOpen(), "the end did not rewind or close the speaker");
         next();
+        step = 30;
+        break;
+      case 30:  // the output is changed while it plays
+        if (tap(screen.controls[Control::PlayPause])) next();
+        break;
+      case 31:
+        if (player.positionMs() < 1500) break;
+        plusaudio::releaseForModeSwitch();
+        heldAt = player.positionMs();
+        next();
+        break;
+      case 32:
+        require(player.state() == voicerec::PlayState::Paused && !voicerec::keepsAwake(),
+                "it did not pause when its output closed");
+        require(player.positionMs() + 200 > heldAt && player.positionMs() < heldAt + 300, "the place was lost");
+        if (tap(screen.controls[Control::PlayPause])) next();
+        break;
+      case 33:
+        if (player.state() != voicerec::PlayState::Playing || player.positionMs() < heldAt + 500) break;
+        if (tap(screen.controls[Control::Forward10])) next();
+        break;
+      case 34:  // play again in the moment it says that it ended
+        if (player.state() != voicerec::PlayState::Stopped) break;
+        player.play();
+        next();
+        break;
+      case 35:
+        if (player.state() != voicerec::PlayState::Playing || player.positionMs() < 500) break;
+        if (tap(screen.controls[Control::Stop])) step = 11, since = millis();
         break;
       case 11:
         if (tap(screen.controls[Control::Delete])) step = 13, since = millis();
@@ -200,7 +238,36 @@ struct VoiceRecorderSmokeTest {
         if (tap(screen.mainButton)) next();
         break;
       case 17:
-        if (recorder.elapsedMs() < 1000) break;
+        if (!pressing) {  // closed under the recorder: what it has is saved
+          if (recorder.elapsedMs() < 1000) break;
+          plusaudio::releaseForModeSwitch();
+          pressing = true;
+          break;
+        }
+        if (recorder.active() || screen.rows.size() != 2 || screen.notice.empty()) break;
+        require(screen.rows[0].ms >= 1000, "a recording whose microphone closed was not saved");
+        pressing = false;
+        next();
+        step = 40;
+        break;
+      case 40:
+        if (waited > 1000 && tap(screen.mainButton)) next();
+        break;
+      case 41: {
+        require(recorder.state() == voicerec::RecorderState::Starting, "the microphone opened too soon for this test");
+        plusaudio::simulatorSetAvailable(true);
+        std::vector<reminders::Due> due(1);
+        due[0].reminder.label = "Test";
+        activityManager.pushActivity(
+            makeUniqueNoThrow<ReminderAlertActivity>(renderer, mappedInputManager, std::move(due)));
+        next();
+        step = 18;
+        break;
+      }
+      case 19:
+        plusaudio::simulatorSetAvailable(false);
+        require(recorder.state() == voicerec::RecorderState::Recording, "the alert closed the microphone");
+        if (waited < 1500) break;
         next();
         step = 20;
         activityManager.goHome();

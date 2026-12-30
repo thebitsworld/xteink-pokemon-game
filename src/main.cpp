@@ -2923,7 +2923,12 @@ void loop() {
 #else
   constexpr bool readAloudScreenOff = false;
 #endif
-  const bool modalOwnsInput = activityManager.blocksGlobalInput() || readAloudScreenOff;
+#if CROSSINK_VOICE_RECORDER
+  const bool recordingSound = voicerec::recording();  // also under a reminder's alert: the AI key must not take the mic
+#else
+  constexpr bool recordingSound = false;
+#endif
+  const bool modalOwnsInput = activityManager.blocksGlobalInput() || readAloudScreenOff || recordingSound;
 
 #if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
   // The AI key (BOOT, GPIO61, read as Confirm) opens the voice assistant from any screen (owner, 2026-12-06); a reader

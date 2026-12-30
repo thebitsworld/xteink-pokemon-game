@@ -88,7 +88,10 @@ void VoiceRecorder::stop(const Ended why) {
 void VoiceRecorder::stopAndWait() {
   stop();
   const unsigned long since = millis();
-  while (active() && millis() - since < STOP_WAIT_MS) delay(10);
+  while (active() && millis() - since < STOP_WAIT_MS) {
+    if (state_.load() == RecorderState::Starting) plusaudio::cancelOpen();  // open() may begin after stop() looked
+    delay(10);
+  }
   if (active()) LOG_ERR("REC", "The recording did not close in time");
 }
 
@@ -181,8 +184,10 @@ void VoiceRecorder::record() {
     lostMs_ = toMs(plusaudio::captureDropped());
     if (n > 0) {
       lastSound = millis();
-    } else if (!draining && millis() - lastSound >= NO_SOUND_MS) {
-      stop(Ended::MicLost);
+    } else if (!draining) {
+      // Closed under us (the audio chip changed its mode) read() returns at once: never spin on it.
+      if (!plusaudio::isOpen() || millis() - lastSound >= NO_SOUND_MS) stop(Ended::MicLost);
+      delay(10);
     }
     const bool last = draining && n == 0;
     if (filled == BLOCK_SAMPLES || (last && filled > 0)) {
@@ -204,6 +209,7 @@ void VoiceRecorder::record() {
     // put right; a card that was pulled does not (the list repairs the file when the card is back).
     const WavInfo left = openRecording(path_);
     outcome_.why = left.playable && !left.needsRepair ? Ended::CardFull : Ended::Card;
+    if (left.playable) outcome_.ms = left.lengthMs();
   }
   outcome_.kept = outcome_.ms > 0;
   if (!outcome_.kept) Storage.remove(path_.c_str());

@@ -2,14 +2,17 @@
 
 // The Plus's microphone and speaker in the simulator, for the voice recorder (PLAN 128): the microphone hears a tone
 // that swells and fades, the speaker takes samples and plays them into nothing, both at the pace of the clock.
-// available() stays false, so everything else that asks for the speaker goes on without it.
+// available() stays false, so everything else that asks for the speaker goes on without it. CROSSINK_SIM_AUDIO_OPEN_MS:
+// how long open() takes; releaseForModeSwitch() closes it under whoever uses it, as choosing another output does.
 
 #if CROSSINK_VOICE_RECORDER && defined(SIMULATOR)
 
 #include <Arduino.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <mutex>
 
 #include "CrossPointSettings.h"
@@ -20,6 +23,8 @@ constexpr size_t CAPTURE_QUEUE = kRate * 6;  // as PlusAudio.cpp
 constexpr size_t PLAY_QUEUE = kRate * 4;
 
 std::mutex mutex;
+std::atomic<bool> speakerThere{false};
+std::atomic<uint32_t> cancels{0};
 bool opened = false;
 bool capturing = false;
 unsigned long capturedFrom = 0;
@@ -47,16 +52,26 @@ size_t pending() {
 }
 }  // namespace
 
-bool available() { return false; }
+bool available() { return speakerThere.load(); }
+void simulatorSetAvailable(const bool on) { speakerThere = on; }
 bool open() {
+  if (isOpen()) return true;
+  static const char* slow = std::getenv("CROSSINK_SIM_AUDIO_OPEN_MS");
+  const uint32_t before = cancels.load();
+  const unsigned long since = millis();
+  while (slow && millis() - since < std::strtoul(slow, nullptr, 10)) {
+    if (cancels.load() != before) return false;
+    delay(5);
+  }
   std::lock_guard<std::mutex> lock(mutex);
+  if (opened) return true;
   opened = true;
   capturing = false;
   queued = 0;
   playedTo = millis();
   return true;
 }
-void cancelOpen() {}
+void cancelOpen() { cancels.fetch_add(1); }
 void close() {
   std::lock_guard<std::mutex> lock(mutex);
   opened = capturing = false;
@@ -139,7 +154,7 @@ int level() {
 void setVolume(int) {}
 int volume() { return SETTINGS.plusSpeakerVolume; }
 int stepVolume(int) { return volume(); }
-void releaseForModeSwitch() {}
+void releaseForModeSwitch() { close(); }
 uint32_t txUnderruns() { return 0; }
 bool clockRunning() { return false; }
 void debugCounts(uint32_t& rxBlocks, uint32_t& txFrames, bool& txPaced) {

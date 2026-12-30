@@ -645,6 +645,7 @@ def run_smoke(args: argparse.Namespace) -> int:
         if args.voice_recorder:
             env["CROSSINK_SIMULATOR_SMOKE_VOICE_RECORDER"] = "1"
             env["CROSSINK_SIM_REC_STALL_MS"] = "2000"
+            env["CROSSINK_SIM_AUDIO_OPEN_MS"] = "1500"
         if args.file_moves:
             env["CROSSINK_SIMULATOR_SMOKE_FILE_MOVES"] = "1"
             with socket.socket() as probe:

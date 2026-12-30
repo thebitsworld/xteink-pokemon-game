@@ -9,7 +9,9 @@
 //   3. a saved Bluetooth headset: connect, up to 10 s; linked -> it plays (PlusAudio's open() wakes its stream);
 //   4. else the speaker.
 // It blocks the caller (an audio task) for up to ~13 s when nothing is there; `cancel` (may be null) ends the wait.
-// Safe on a task whose stack is in PSRAM: it only posts to the USB and headset tasks and reads their state (no NVS).
+// With `bluetooth` it reads the saved headset from NVS, so not on a task whose stack is in PSRAM (flash is read with the
+// cache off): use a short task with an internal stack (AudiobookEngine's and RecorderAudio's openers). Without, it only
+// posts to the USB task and reads its state.
 // Callers: audiobooks, read aloud, the AI's spoken answers (USB-C, then Bluetooth) and the voice assistant (USB-C only).
 // Off the Plus it does nothing.
 

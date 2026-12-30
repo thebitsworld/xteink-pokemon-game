@@ -61,7 +61,12 @@ void ReminderAlertActivity::startRinging() {
   lightWasOn = Frontlight.present() && Frontlight.isOn();
   lightBlinking = Frontlight.present();
   // Not while something else holds the speaker (read aloud, the assistant, an audiobook): vibration and light only.
-  if (plusaudio::available() && !plusaudio::isOpen() && plusaudio::open()) speaker = true;
+#if CROSSINK_VOICE_RECORDER
+  const bool recorderHasIt = voicerec::keepsAwake();  // also while it is still opening it
+#else
+  constexpr bool recorderHasIt = false;
+#endif
+  if (!recorderHasIt && plusaudio::available() && !plusaudio::isOpen() && plusaudio::open()) speaker = true;
   toneAt = 0;
 }
 

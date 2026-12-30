@@ -17,6 +17,9 @@ namespace plusaudio {
 constexpr int kRate = 16000;
 
 bool available();
+#ifdef SIMULATOR
+void simulatorSetAvailable(bool on);  // the voice recorder's smoke test: a speaker for the reminder's alert
+#endif
 /**
  * Mode 1 if not yet confirmed since boot, I2S duplex, queues, the I/O task. Blocks up to ~3 s. Idempotent. In mode 2
  * (Bluetooth headphones, PlusHeadset) TX only, the chip clocking it as in mode 1; without a clock it asks

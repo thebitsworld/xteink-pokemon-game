@@ -43,9 +43,9 @@ namespace {
 constexpr unsigned long REDRAW_FIRST_MS = 5 * 1000;
 constexpr unsigned long REDRAW_LATER_MS = 30 * 1000;
 constexpr unsigned long PLAY_REDRAW_MS = 5 * 1000;
-constexpr unsigned long STOP_GUARD_MS = 800;
+constexpr unsigned long DOUBLE_TAP_MS = 800;
 constexpr uint32_t SKIP_MS = 10 * 1000;
-constexpr size_t MAX_ROWS = 1000;
+constexpr size_t MAX_ROWS = 1000;  // the newest
 constexpr size_t MAX_NAME = 120;
 
 constexpr uint16_t LOW_BATTERY_START = 5;  // percent: no recording starts below it
@@ -140,23 +140,40 @@ int VoiceRecorderActivity::pageCount() const {
   return std::max(1, (static_cast<int>(rows.size()) + perPage() - 1) / perPage());
 }
 
+void VoiceRecorderActivity::setNotice(std::string text) {
+  RenderLock lock(*this);
+  notice = std::move(text);
+}
+
 void VoiceRecorderActivity::reload() {
   std::vector<Row> found;
+  const auto keepNewest = [&found] {
+    std::sort(found.begin(), found.end(),
+              [](const Row& a, const Row& b) { return voicerec::recordingBefore(a.entry, b.entry); });
+    if (found.size() > MAX_ROWS) found.erase(found.begin() + MAX_ROWS, found.end());
+  };
+  uint32_t highest = 0;
   HalFile dir = Storage.open(voicerec::RECORDINGS_DIR);
   if (dir && dir.isDirectory()) {
     char name[256];
-    for (HalFile file = dir.openNextFile(); file && found.size() < MAX_ROWS; file = dir.openNextFile()) {
+    for (HalFile file = dir.openNextFile(); file; file = dir.openNextFile()) {
       if (file.isDirectory()) continue;
       file.getName(name, sizeof(name));
       if (!voicerec::isWavName(name)) continue;
+      uint32_t number = 0;
+      voicerec::displayName(name, number);
+      if (number > highest) {
+        highest = number;
+        highestNumbered = name;
+      }
       Row row;
       row.entry.name = name;
       row.entry.modified = file.modificationTime();
       found.push_back(std::move(row));
+      if (found.size() >= 2 * MAX_ROWS) keepNewest();
     }
   }
-  std::sort(found.begin(), found.end(),
-            [](const Row& a, const Row& b) { return voicerec::recordingBefore(a.entry, b.entry); });
+  keepNewest();
   RenderLock lock(*this);
   rows = std::move(found);
   page = std::min(page, pageCount() - 1);
@@ -188,14 +205,15 @@ void VoiceRecorderActivity::showPage(const int next) {
 
 // ---------------------------------------------------------------------------- recording
 void VoiceRecorderActivity::startRecording() {
-  notice.clear();
+  if (recordingEndedMs != 0 && millis() - recordingEndedMs < DOUBLE_TAP_MS) return;
+  setNotice("");
   if (powerManager.getBatteryPercentage() < LOW_BATTERY_START && !charging()) {
-    notice = tr(STR_REC_ERR_LOW);
+    setNotice(tr(STR_REC_ERR_LOW));
     requestUpdate();
     return;
   }
   if (!voicerec::takeSpeaker()) {
-    notice = tr(STR_REC_ERR_MIC);
+    setNotice(tr(STR_REC_ERR_MIC));
     requestUpdate();
     return;
   }
@@ -207,11 +225,17 @@ void VoiceRecorderActivity::startRecording() {
     clock = true;
   }
   std::vector<std::string> names;
-  names.reserve(rows.size());
+  names.reserve(rows.size() + 1);
   for (const Row& row : rows) names.push_back(row.entry.name);
-  const std::string name = voicerec::newRecordingName(clock ? &now : nullptr, names);
+  names.push_back(highestNumbered);
+  std::string path;
+  for (int tries = 0; tries < 20; ++tries) {  // one that is not listed may have the name
+    names.push_back(voicerec::newRecordingName(clock ? &now : nullptr, names));
+    path = std::string(voicerec::RECORDINGS_DIR) + "/" + names.back();
+    if (!Storage.exists(path.c_str())) break;
+  }
   recordingSinceMs = millis();
-  if (!recorder().start(std::string(voicerec::RECORDINGS_DIR) + "/" + name)) notice = tr(STR_REC_ERR_MEMORY);
+  if (!recorder().start(path)) setNotice(tr(STR_REC_ERR_MEMORY));
   requestUpdate();
 }
 
@@ -219,6 +243,7 @@ void VoiceRecorderActivity::startRecording() {
 void VoiceRecorderActivity::finishRecording() {
   voicerec::Outcome outcome;
   if (!recorder().takeOutcome(outcome)) return;
+  recordingEndedMs = millis();
   std::string text;
   switch (outcome.why) {
     case Ended::User:
@@ -255,10 +280,7 @@ void VoiceRecorderActivity::finishRecording() {
   page = 0;
   reload();
   readPage();
-  {
-    RenderLock lock(*this);
-    notice = text;
-  }
+  setNotice(text);
   requestUpdate();
 }
 
@@ -271,7 +293,7 @@ void VoiceRecorderActivity::loopRecording() {
   int x = 0, y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
     if (contains(mainButton, x, y)) {
-      if (millis() - recordingSinceMs >= STOP_GUARD_MS) recorder().stop();
+      if (millis() - recordingSinceMs >= DOUBLE_TAP_MS) recorder().stop();
     } else if (contains(timeRect, x, y)) {
       requestUpdate();
     }
@@ -340,6 +362,7 @@ void VoiceRecorderActivity::loopList() {
 
 // ---------------------------------------------------------------------------- one recording
 void VoiceRecorderActivity::activate(const int control) {
+  setNotice("");
   switch (control) {
     case Back10:
       player().seekTo(player().positionMs() - std::min(player().positionMs(), SKIP_MS));
@@ -379,6 +402,16 @@ void VoiceRecorderActivity::activate(const int control) {
   requestUpdate();
 }
 
+bool VoiceRecorderActivity::renameFile(const std::string& from, const std::string& to) {
+  if (!Storage.exists(to.c_str())) return Storage.rename(from.c_str(), to.c_str());
+  // The card tells no small letters from capitals: `to` may be this very file. Moved aside, only another one is left.
+  const std::string aside = to + ".tmp.wav";
+  if (Storage.exists(aside.c_str()) || !Storage.rename(from.c_str(), aside.c_str())) return false;
+  if (!Storage.exists(to.c_str()) && Storage.rename(aside.c_str(), to.c_str())) return true;
+  Storage.rename(aside.c_str(), from.c_str());
+  return false;
+}
+
 void VoiceRecorderActivity::renameOpen() {
   player().stop();
   auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(
@@ -393,7 +426,7 @@ void VoiceRecorderActivity::renameOpen() {
     const std::string from = pathOf(row);
     const std::string to = std::string(voicerec::RECORDINGS_DIR) + "/" + name;
     std::string problem;
-    if (Storage.exists(to.c_str()) || !Storage.rename(from.c_str(), to.c_str())) {
+    if (!renameFile(from, to)) {
       LOG_ERR("REC", "Could not rename %s to %s", from.c_str(), to.c_str());
       problem = tr(STR_REC_ERR_RENAME);
     }
@@ -445,6 +478,7 @@ void VoiceRecorderActivity::loopPlayer() {
       }
     }
     if (contains(bar, x, y)) {
+      setNotice("");
       player().seekTo(static_cast<uint32_t>(uint64_t(player().lengthMs()) * (x - bar.x) / bar.width));
       requestUpdate();
     }

@@ -15,14 +15,15 @@ constexpr uint32_t WAV_BYTES_PER_SECOND = WAV_RATE * 2;
 constexpr uint32_t MAX_RECORDING_SECONDS = 4 * 60 * 60;  // 461 MB: far below what WAV and FAT32 hold (4 GB)
 constexpr uint32_t MAX_RECORDING_BYTES = MAX_RECORDING_SECONDS * WAV_BYTES_PER_SECOND;
 constexpr uint32_t SYNC_EVERY_BYTES = 5 * WAV_BYTES_PER_SECOND;     // lost at most when the power goes
-constexpr uint32_t HEADER_EVERY_BYTES = 60 * WAV_BYTES_PER_SECOND;  // a seek to the start and back
+constexpr uint32_t HEADER_EVERY_BYTES = 60 * WAV_BYTES_PER_SECOND;  // a seek to the start and back; until finish() the
+                                                                    // header counts whole ones of these
 constexpr size_t WAV_PROBE_BYTES = 512;  // enough of a file's start for parseWav()
 
 void buildWavHeader(uint8_t out[WAV_HEADER_BYTES], uint32_t dataBytes);
 
 struct WavInfo {
   bool playable = false;     // PCM mono 16 kHz 16-bit
-  bool needsRepair = false;  // one of ours whose header does not match its size: rewrite it with dataBytes
+  bool needsRepair = false;  // one of ours that finish() never saw, more on the card than it counts: rewrite it
   uint32_t dataOffset = 0;
   uint32_t dataBytes = 0;    // what is really there
   uint32_t lengthMs() const { return static_cast<uint32_t>(uint64_t(dataBytes) * 1000 / WAV_BYTES_PER_SECOND); }
@@ -54,7 +55,7 @@ class RecordingWriter {
   uint32_t dataBytes() const { return dataBytes_; }
 
  private:
-  bool putHeader();
+  bool putHeader(uint32_t dataBytes);
 
   RecordingSink& sink_;
   uint32_t maxBytes_;

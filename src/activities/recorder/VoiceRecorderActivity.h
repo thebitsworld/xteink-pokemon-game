@@ -50,7 +50,9 @@ class VoiceRecorderActivity final : public Activity {
   uint32_t drawnSecond = UINT32_MAX;
   voicerec::RecorderState drawnRecorder = voicerec::RecorderState::Idle;
   voicerec::PlayState drawnPlayer = voicerec::PlayState::Stopped;
-  unsigned long recordingSinceMs = 0;  // a second tap on Record must not stop it at once
+  unsigned long recordingSinceMs = 0;  // a second tap on Record must not stop it at once,
+  unsigned long recordingEndedMs = 0;  // nor one on Stop start the next
+  std::string highestNumbered;         // the file with the highest number, listed or not
 
   Rect header;
   Rect mainButton;  // Record, or Stop
@@ -62,6 +64,7 @@ class VoiceRecorderActivity final : public Activity {
   std::string titleOf(const Row& row) const;
   int perPage() const;
   int pageCount() const;
+  void setNotice(std::string text);
   void reload();
   void readPage();  // lengths of the rows about to be drawn; a cut recording is repaired here
   void showPage(int next);
@@ -71,6 +74,7 @@ class VoiceRecorderActivity final : public Activity {
   void closeRow();
   void activate(int control);
   void renameOpen();
+  bool renameFile(const std::string& from, const std::string& to);
   void deleteOpen();
 
   void loopRecording();
