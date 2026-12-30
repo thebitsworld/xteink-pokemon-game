@@ -3,6 +3,9 @@
 ### Added
 
 - **Chapter marks on the reading progress bar** (off by default): where each chapter of the book begins.
+- **Choose what holding a word offers** (Settings > Controls > Taps & Gestures, touch readers): a switch each for Look Up,
+  Highlight and, on the Metalio Plus, Ask AI; all on, as before. With one left on, it runs as your finger lifts, without
+  the toolbar: with only Look Up, holding a word looks it up.
 
 ### Changed
 

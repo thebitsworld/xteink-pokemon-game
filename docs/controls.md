@@ -133,6 +133,10 @@ both Power actions itself and the short- and long-press rows are hidden.
 - Long-press Text: what holding a word does - **Look Up**, **Clip**, or
   **Ask** (default; shows the selection toolbar with look up, highlight and,
   where available, Ask AI)
+- Long-press: Look Up, Long-press: Highlight and (where available) Long-press:
+  Ask AI: which actions a held word offers. All are on by default. With only one
+  on, it runs as you lift your finger, without the toolbar. The last one cannot
+  be turned off. An action that is off is not run by Long-press Text either
 - Pinch to Resize Font (on supported multi-touch devices)
 - Two-finger Screen Rotation (on supported multi-touch devices)
 - Tap to Hide Status Bar

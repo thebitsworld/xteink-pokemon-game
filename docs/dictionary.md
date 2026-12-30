@@ -97,6 +97,11 @@ Under **Settings > Controls > Taps & Gestures > Long-press Text**, choose
 **Clip** to save the word immediately or **Ask** to show the floating
 **Look Up** and **Clip** toolbar. Dragging across words opens the toolbar
 in all three modes.
+The **Long-press: Look Up**, **Long-press: Highlight** and (Metalio Plus)
+**Long-press: Ask AI** switches below it choose what a held word offers. Leave
+only **Look Up** on to look up a word as you lift your finger, or a phrase after
+a drag, with no toolbar. Word lookup from the reader menu always offers
+everything.
 Drag either selection handle to adjust the highlighted range. To select a phrase,
 keep holding after selection opens, drag to the last word, then lift your
 finger. Hold on the page's final word for about one second to continue onto

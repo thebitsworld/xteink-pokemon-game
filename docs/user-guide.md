@@ -556,6 +556,9 @@ Which entries you see depends on your device. Button devices show **Front Button
     menu in the middle; see [Tap Zones](./controls.md#tap-zones).
   - **Long-press Text**: What holding a word does: **Look Up**, **Clip**, or
     **Ask** (default; shows the selection toolbar).
+  - **Long-press: Look Up**, **Long-press: Highlight**, **Long-press: Ask AI**
+    (Metalio Plus): Which actions a held word offers. With only one on, it runs
+    without the toolbar; the last one cannot be turned off.
   - **Pinch to Resize Font** (multi-touch devices): Enable or disable changing
     the font size with a two-finger pinch in EPUB and TXT readers.
   - **Two-finger Screen Rotation** (multi-touch devices): Enable or disable
