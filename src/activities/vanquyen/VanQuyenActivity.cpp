@@ -1441,6 +1441,10 @@ void VanQuyenActivity::renderText(const bool clearGray) {
       y += height + gap;
     };
     part(drawStage(x, y, width, false), 0);
+    if (full) {
+      full = false;
+      part(drawStage(x, y, width, true), 0);
+    }
     char life[128];
     if (!full && lifeLine(life, sizeof(life))) part(drawLines(SMALL_FONT_ID, x, y, width, life, 2, true), 3);
     if (!full) part(drawRhythm(x, y, width), 0);
