@@ -14,10 +14,9 @@ Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục
 
 | Trạng thái | Mục |
 |---|---|
-| Chờ chủ duyệt gộp (đợt 11) | 217, 219, 228, 258: code xong, xem "Đã xong"; bản gộp thử `trial/batch-11` (1fd025032) đạt 3496 bài test, 28 lượt giả lập; flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%, Plus 91,4% |
 | Đã chọn (đợt 12, chủ chọn 2026-12-30) | 134 dọn giao diện; 250 tạo font thẻ (đăng lên thì hỏi lại chủ); 260 cắm sạc lúc ngủ thì dàn trang; 261 ảnh JPEG mịn hơn; 262 bớt tra bảng chữ; 264 cân dòng khi bật ngắt từ; 128 ghi âm (Plus) |
 | Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 190 nghe nhạc; 263 app Lua đầy màn hình |
-| Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
+| Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); 217, 219, 228, 258 (đợt 11); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
 | Phát hành | Đợt 9, 10, 11, sau khi thử máy và chủ bảo |
 
 ## Việc đã chọn (chủ quyết 2026-12-25, thêm 2026-12-29)
@@ -35,7 +34,9 @@ mục ở "Đã xong". Thứ tự do Claude đề xuất, đổi được. Các 
   255 (`feat/word-hold-actions`), 256 (`feat/bluetooth-typing`), 257 (`feat/resume-downloads`). Bỏ sau khi thử: 251, 252 (xem "Đã bỏ").
   Kiểm bản gộp ở 21dd588a8: 3.481 test không lỗi, 21 đường giả lập, bốn firmware build được (flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%,
   Plus 91,4%). Chưa thử trên máy thật.
-- **Đợt 11 (217, 219, 228, 258; chủ duyệt tối 2026-12-30):** code xong 2026-12-31, chờ chủ duyệt gộp; xem "Đã xong".
+- **Đợt 11 (217, 219, 228, 258; chủ duyệt tối 2026-12-30):** đã gộp vào main 2026-12-31 (1bb13a64e, chủ duyệt), chưa đẩy, chưa phát hành; xem "Đã xong".
+  Kiểm bản gộp ở 1fd025032: 3.496 test không lỗi, 28 đường giả lập, bốn firmware build được (flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%,
+  Plus 91,4%). Chưa thử trên máy thật.
 - **Đợt 12 (chủ chọn 2026-12-30), mỗi mục một nhánh từ main:** Hiển thị 261 rồi 262; Sách 264 rồi 250; Thẻ và hệ thống 260, 134, 128. 261 và 262 chỉ
   giữ nếu ảnh so sánh / số đo cho thấy có lợi. 250: tạo font và kiểm trên máy tính, đăng lên thì hỏi chủ.
 
@@ -602,6 +603,8 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 265. [nhỏ] **Cài đặt "Cỡ chữ thanh trạng thái" gần như không còn tác dụng** (thấy lúc làm 219): chỉ đổi ảnh xem trước và chiều cao đầu trang, chữ trên thanh
      giữ nguyên cỡ. Bỏ mục này, hay làm cho nó đổi cỡ chữ thật?
+266. [nhỏ] **Plus: chạm nút nguồn quá nhanh lúc máy ngủ làm mất nhắc việc** (lỗi cũ, thấy lúc làm 260): máy ngủ lại mà không đặt giờ thức cho nhắc
+     việc đang chờ (`setup()` trong src/main.cpp), nên nhắc việc đó không kêu.
 Bảng chọn nằm ở đầu tệp ("Còn lại").
 
 260. [vừa] **Cắm sạc khi máy đã ngủ thì dàn trang sẵn** (phần để ngỏ của 212): cần đường khởi động riêng khi có điện USB. Chưa tìm hiểu kỹ.
@@ -890,7 +893,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
-- **Đợt 11** (2026-12-31, chờ chủ duyệt gộp; mỗi mục đã có người khác xem lại; chưa thử trên máy thật):
+- **Đợt 11** (2026-12-31, đã gộp vào main; mỗi mục đã có người khác xem lại; chưa thử trên máy thật):
   - **217** Rời Desk khi còn đang tải không làm tắt Wi-Fi của màn sau (`fix/desk-leaves-wifi`): việc nền của Desk chỉ vào mạng, vòng lặp chính tắt
     Wi-Fi khi không còn ai dùng (`lib/Desk/NetHandover.h`). Màn mới có dùng Wi-Fi phải thêm vào `src/sync/WifiScreens.h`.
   - **219** Các lượt smoke test trượt (`fix/smoke-routes`): phần lớn do bài test; hai lỗi thật: Đồng bộ từ Thư viện không về màn tìm kiếm và về sau máy
