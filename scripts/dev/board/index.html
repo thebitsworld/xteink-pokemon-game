@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Bảng việc Inkdex</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#0c0c0c,#f2f2f0);--soft:light-dark(#595959,#aaa);--line:light-dark(#d4d4d4,#3a3a3a);--fill:light-dark(#f2f2f2,#1d1d1d);--red:light-dark(#c8102e,#ff6b7a)}
+*{box-sizing:border-box;min-width:0}
+html{scrollbar-gutter:stable}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+header,main{padding-inline:max(4vw,16px);max-width:1500px;margin-inline:auto}
+.status{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;padding-top:12px;font-size:14px;color:var(--soft)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.1;margin:10px 0 14px;font-weight:800}
+h2{font-size:21px;line-height:1.25;margin:0;font-weight:800}
+h3{font-size:16px;margin:20px 0 4px}
+nav{display:flex;gap:4px;border-block:2px solid var(--ink);overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;padding:10px 14px;color:var(--ink);text-decoration:none;font-weight:600}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+main{padding-block:26px 120px}
+button,select,input{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--ink);border-radius:8px;min-height:44px;padding:6px 14px}
+button{font-weight:600;cursor:pointer}button.on{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
+.lanes>section{border-top:6px solid var(--ink);padding-top:12px;margin-bottom:34px}
+.lanes>section.you{border-color:var(--red)}
+.count{font-size:52px;font-weight:800;line-height:1;margin:0 0 4px}.you .count{color:var(--red)}
+.hint{color:var(--soft);font-size:14px;margin:4px 0 10px}
+.item{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 10px;padding:9px 0;border-top:1px solid var(--line);align-items:start}
+.item input,#pickall{width:20px;height:20px;min-height:0;margin:3px 0 0;padding:0;accent-color:var(--ink)}
+.item button{all:unset;cursor:pointer;display:block;width:100%}.item button:focus-visible{outline:3px solid var(--red)}
+.item button:hover .t{text-decoration:underline}
+.n{font-weight:800;margin-right:6px}.meta{display:block;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.tools input{flex:1 1 260px}
+.wide{columns:2 420px;column-gap:36px}.wide .item{break-inside:avoid}
+.group{margin:28px 0 8px}
+.row{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:6px 28px}
+.row strong{overflow-wrap:anywhere}
+.tag{display:inline-block;border:1.5px solid var(--ink);border-radius:20px;padding:0 9px;font-size:13px;margin:2px 4px 2px 0}.tag.red{border-color:var(--red);color:var(--red)}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 170px;gap:14px;align-items:center;padding:7px 0;font-size:15px}
+.track{height:20px;border:2px solid var(--ink);border-radius:5px;overflow:hidden}.track i{display:block;height:100%;background:var(--ink)}.track i.tight{background:var(--red)}
+.md{overflow-wrap:anywhere}.md p{margin:8px 0;max-width:78ch}.md ul,.md ol{padding-left:22px;margin:6px 0;max-width:84ch}.md li{margin:5px 0}.md code{background:var(--fill);padding:1px 4px;border-radius:4px;font-size:.92em}.md pre{background:var(--fill);padding:12px;overflow-x:auto}.md a{color:inherit}
+.test{border-top:1px solid var(--line);padding:12px 0}
+.commits{list-style:none;padding:0;margin:0;font-size:15px}.commits li{padding:3px 0;overflow-wrap:anywhere}.commits code{color:var(--soft);margin-right:8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 44px;margin-top:10px}
+dialog{width:min(820px,100vw);max-width:none;height:100dvh;max-height:none;margin:0 0 0 auto;border:0;border-left:3px solid var(--ink);background:var(--bg);color:var(--ink);padding:22px max(3vw,18px) 60px;overflow-y:auto}
+dialog::backdrop{background:#0007}
+dialog form{float:right;margin-left:14px}
+#picked{position:fixed;inset:auto 0 0;background:var(--ink);color:var(--bg);padding:12px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#picked[hidden]{display:none}#picked button{background:var(--bg);color:var(--ink)}
+.error{border:2px solid var(--red);padding:10px 14px;border-radius:8px}
+@media(max-width:1100px){.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.lanes,.row,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) auto}.bar .track{grid-column:1/-1;grid-row:2}}
+</style>
+<header>
+  <div class="status"><span id="version">Đang đọc PLAN.md và git...</span><span id="read" aria-live="polite"></span></div>
+  <h1>Bảng việc Inkdex</h1>
+  <nav aria-label="Trang" id="tabs"></nav>
+</header>
+<main id="page"></main>
+<div id="picked" hidden><span id="pickedtext"></span><span><button id="copy">Chép câu giao việc</button> <button id="clear">Bỏ chọn</button></span></div>
+<dialog id="detail"><form method="dialog"><button>Đóng</button></form><div id="detailbody"></div></dialog>
+<noscript>Trang này cần JavaScript.</noscript>
+<script src="/app.js"></script>
+</html>
