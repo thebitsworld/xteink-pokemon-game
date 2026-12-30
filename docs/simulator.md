@@ -76,6 +76,9 @@ Read aloud and audiobooks run without sound: each sentence takes a time that fol
 (`CROSSINK_SIM_TTS_CHAR_MS`, milliseconds a byte, default 60), so page moves, chapter changes and the screen-off mode
 can be checked. No voice files are needed.
 
+The voice recorder hears a tone and really writes `/recordings`. `CROSSINK_SIM_REC_STALL_MS` holds the card that long at
+every flush (each 5 s of sound), `CROSSINK_SIM_REC_FULL_BYTES` lets the card take that much of a recording and no more.
+
 | Key | Metalio Plus key |
 | --- | --- |
 | Up / Down | Volume + / − |

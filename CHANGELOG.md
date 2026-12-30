@@ -15,6 +15,10 @@
   X4 Classic and Metalio E-INK4 Plus everywhere; on the X3 and X4 only in a book, as Bluetooth runs only there. Everywhere
   else the keyboard turns pages and moves through menus as before.
 
+- **Voice recorder** (Metalio E-INK4 Plus, Apps > Voice recorder): record with the microphone, save as WAV in `/recordings`,
+  play back, rename, delete. Power or Back stops and saves; a recording cut by a power loss stays usable. Not tried on a
+  reader yet.
+
 ### Changed
 
 - **The reader's own hotspot has a password.** The QR code on the screen holds it, so joining is still one scan; without
