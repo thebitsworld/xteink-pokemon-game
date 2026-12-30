@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-30, v2.21.0 released, batches 9 and 10 merged in main, unreleased)
+## Where things stand (2026-12-30, v2.21.0 released, batches 9, 10 and 11 merged in main, unreleased)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -27,8 +27,9 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     (PLAN "Đã bỏ"; `feat/image-dither` and `feat/one-pass-gray` keep the trials and their measuring tools, never merge them).
     Checked at 21dd588a8: 3481 host tests, 21 smoke routes, four firmwares in C:/Users/VuTQ/firmware-builds/batch-10-21dd588a8 (flash X3 97.4%,
     X4 Pro 98.0%, X4 Classic 94.9%, Plus 91.4%). On no real reader.
-  - **Batch 11 (2026-12-31): 217, 219, 228, 258 done and reviewed, waiting for the yes to merge.** Branches in PLAN "Việc đã chọn"; 259 (HTTPS certificates): the owner said no.
-    Merged for trial on `trial/batch-11` (1fd025032): 3496 host tests, 28 smoke routes, four firmwares in
+  - **Batch 11 (2026-12-31): 217, 219, 228, 258 done and reviewed, merged in main (1bb13a64e), not pushed, not released.**
+    Branches in PLAN "Việc đã chọn"; 259 (HTTPS certificates): the owner said no.
+    Checked at 1fd025032 (`trial/batch-11`): 3496 host tests, 28 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-11-1fd025032 (flash X3 97.4%, X4 Pro 98.0%, X4 Classic 94.9%, Plus 91.4%). On no real reader.
   - PLAN 219: smoke routes are reliable again; a failing one is a fault to look at, not to run again.
   - A new screen that uses Wi-Fi goes into `src/sync/WifiScreens.h` (a host test fails otherwise). Desk's network job never turns Wi-Fi off.
