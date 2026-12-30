@@ -56,12 +56,30 @@ def run(program: Path) -> None:
                         time.sleep(0.2)
                 for key, tab in {"uiTextSize": "interface", "sleepScreen": "sleep", "fontSize": "reading",
                                  "tiltPageTurn": "controls", "deviceName": None}.items():
+                    if key == "tiltPageTurn" and key not in settings:
+                        continue  # a reader without a tilt sensor
                     assert settings[key].get("tab") == tab, (key, settings[key].get("tab"))
 
                 # Validation is as before: a value out of range changes nothing, bad JSON is refused.
                 size = settings["fontSize"]["value"]
                 assert post(b'{"fontSize":99}') == 200 and read()["fontSize"]["value"] == size
                 assert post(b"nonsense") == 400
+
+                # Touch readers: one action of a held word stays on (PLAN 255), the one(s) from before the save.
+                switches = [key for key in ("wordHoldLookup", "wordHoldHighlight", "wordHoldAskAi") if key in settings]
+                if switches:
+                    def hold(**values):
+                        assert post(json.dumps(values).encode()) == 200
+                        now = read()
+                        return [key for key in switches if now[key]["value"]]
+                    assert [key for key in switches if settings[key]["value"]] == switches
+                    assert hold(**dict.fromkeys(switches, 0)) == switches
+                    assert hold(**dict.fromkeys(switches[1:], 0)) == switches[:1]
+                    assert hold(wordHoldLookup=0) == ["wordHoldLookup"]
+                    assert hold(wordHoldLookup=0, wordHoldHighlight=1) == ["wordHoldHighlight"]
+                    saved = json.loads((root / "fs_/.crosspoint/crossink-settings.json").read_text())
+                    assert (saved["wordHoldLookup"], saved["wordHoldHighlight"]) == (0, 1), saved
+                    print(f"held word: {len(switches)} switches ok")
 
                 # What is typed into a hidden field is kept but never sent back.
                 for key in ("koPassword", "koCustomHeader1"):
