@@ -19,9 +19,14 @@
 
 - **The reader's own hotspot has a password.** The QR code on the screen holds it, so joining is still one scan; without
   a camera, type the password shown. Settings > Connections > New Hotspot Password makes another one.
+- **Read aloud settings** (Metalio E-INK4 Plus) show each value on the right, as the other Settings pages do.
 
 ### Fixed
 
+- **A check for updates that fails** says so, not "Update failed"; a release with no file for the reader counts as no update.
+- **Wi-Fi Networks**: the title, the MAC address and the networks start at the same left edge.
+- **Vạn Quyển in landscape without the art pack**: the text of the cave page no longer runs under its buttons.
+- **Vietnamese texts** place tone marks one way everywhere ("hóa", "hủy", "khỏe"); the automatic voice's name is no longer cut.
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.
 - **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
