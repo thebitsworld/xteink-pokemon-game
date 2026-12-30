@@ -268,7 +268,9 @@ still use `scripts/build_web.py` to generate the flash-served headers.
   lose power asleep and the cable is a power-on (the X3 sees it by the gauge's charge current only), X4 Pro / X4 Classic
   wake on the charger's STAT line (EXT0, `HalPowerManager::setChargeWake`), the Plus reads the charger when its standby
   wakes anyway. The decisions are in `ChargingLayoutPolicy.h`: one start for each cable, at most five before the reader is
-  used, none after a try that crashed (`RunMark` in RTC memory, `/.crosspoint/charge-layout-tries.bin` on the card)
+  used, none after a try that crashed (`RunMark` in RTC memory, set before the
+  card starts; `/.crosspoint/charge-layout-tries.bin` on the card); the Plus does not look while its standby waits for a
+  reminder (`standbyRingsFor`)
 
 ## Scope guardrails
 
