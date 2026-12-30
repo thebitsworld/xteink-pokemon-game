@@ -1,6 +1,7 @@
 add_executable(KoreanLineBreakingTest
   KoreanLineBreakingTest.cpp
   PartialLineLayoutTest.cpp
+  BalancedHyphenationTest.cpp
   ${REPO_ROOT}/lib/Epub/Epub/ParsedText.cpp
   ${REPO_ROOT}/lib/Epub/Epub/blocks/TextBlock.cpp
   ${REPO_ROOT}/lib/Epub/Epub/RuledLineLayout.cpp

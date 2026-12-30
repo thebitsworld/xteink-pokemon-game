@@ -8,9 +8,14 @@
 #include <cstdlib>
 #include <fstream>
 
-// Hyphen dictionary availability is outside allocation policy. Exercise the
-// production non-hyphenating layout, real bidi, TextBlock and serialization.
-std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string&, bool) { return {}; }
+// Hyphen dictionary availability is outside allocation policy: words divide after every third letter where a test wants
+// it. The rest is the production layout, real bidi, TextBlock and serialization.
+static bool divideWords = false;
+std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string& word, bool) {
+  std::vector<BreakInfo> breaks;
+  for (size_t at = 3; divideWords && at + 2 < word.size(); at += 3) breaks.push_back({at, true});
+  return breaks;
+}
 
 struct TextLayoutBackingTest : testing::Test {
   void SetUp() override {
@@ -86,6 +91,46 @@ TEST_F(TextLayoutBackingTest, AllocationFailureReturnsWithoutPartialLinesOrLeaks
   EXPECT_FALSE(ok);
   EXPECT_TRUE(output.empty());
   EXPECT_TRUE(fakeheap::live.empty());
+}
+
+TEST_F(TextLayoutBackingTest, ShortOfMemoryAHyphenatedParagraphIsFilledLineByLine) {
+  fakeheap::reset(false);
+  divideWords = true;
+  // The lines, or none when the layout gave up.
+  const auto lay = [](const size_t limit, const size_t failOnAttempt) {
+    BlockStyle style;
+    style.alignment = CssTextAlign::Justify;
+    ParsedText text(false, false, true, false, false, 0, style);
+    const char* const words[] = {"a", "paragraph", "with", "extraordinarily", "different", "of", "wordlengths", "and"};
+    for (int i = 0; i < 400; ++i) text.addWord(words[(i * 5 + i / 7) % 8], EpdFontFamily::REGULAR);
+    GfxRenderer renderer;
+    std::vector<std::string> lines;
+    fakeheap::internal.attempts = 0;
+    fakeheap::internal.failOnAttempt = failOnAttempt;
+    const bool ok = text.layoutAndExtractLines(
+        renderer, 0, 240,
+        [&](std::shared_ptr<TextBlock> block, uint32_t, uint32_t) {
+          lines.emplace_back();
+          for (uint16_t i = 0; i < block->wordCount(); ++i) lines.back() += std::string(block->wordText(i)) + " ";
+        },
+        true, limit);
+    fakeheap::internal.failOnAttempt = 0;
+    if (!ok) lines.clear();
+    return lines;
+  };
+  const auto filled = lay(100000, 0);
+  const auto balanced = lay(SIZE_MAX, 0);
+  const size_t attempts = fakeheap::internal.attempts;
+  ASSERT_NE(filled, balanced);
+  size_t fellBack = 0;
+  for (size_t attempt = 1; attempt <= attempts; ++attempt) {
+    const auto lines = lay(SIZE_MAX, attempt);
+    EXPECT_TRUE(lines.empty() || lines == balanced || lines == filled) << attempt << " of " << attempts;
+    fellBack += lines == filled;
+  }
+  // The first slab, the costs and more than one block of divided words.
+  EXPECT_GE(fellBack, 4U);
+  divideWords = false;
 }
 #endif
 

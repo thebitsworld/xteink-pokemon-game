@@ -22,9 +22,14 @@
   Metalio E-INK4 Plus only in black and white, as its pictures have 16 grays.
 - **The reader's own hotspot has a password.** The QR code on the screen holds it, so joining is still one scan; without
   a camera, type the password shown. Settings > Connections > New Hotspot Password makes another one.
+- **More even word gaps with Hyphenation on**: the lines of a paragraph are now chosen together, as they already were with it
+  off, so there are fewer lines with wide gaps and, on average, fewer hyphens. Every chapter is laid out again once after
+  the update.
 
 ### Fixed
 
+- **Ruby text (furigana) stays on its own word** when an earlier word of the paragraph was divided at the end of a line; it moved
+  one word on, or one back.
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.
 - **Leaving Desk while it is still downloading** no longer switches Wi-Fi off under the next screen, such as Sync, a
