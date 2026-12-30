@@ -1440,6 +1440,8 @@ void VanQuyenActivity::renderText(const bool clearGray) {
       }
       y += height + gap;
     };
+    // A new game: how to start comes first, or a full page would leave it out.
+    if (fresh_) part(drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_NO_SAVE), 3), GAP);
     part(drawStage(x, y, width, false), 0);
     if (full) {
       full = false;
@@ -1451,7 +1453,7 @@ void VanQuyenActivity::renderText(const bool clearGray) {
     if (!full) part(drawCongPhap(x, y, width), GAP - 3);
     if (!full) part(drawRoots(x, y, width), GAP);
     const int lines = full ? 0 : std::min(3, (tilesTop - 8 - y) / std::max(1, renderer.getLineHeight(UI_12_FONT_ID)));
-    if (lines > 0) drawGoal(x, y, width, lines, UI_12_FONT_ID);
+    if (lines > 0 && !fresh_) drawGoal(x, y, width, lines, UI_12_FONT_ID);
     if (caveTilesShown()) drawCaveTiles(x, tilesTop, width);
   }
   drawHints();
@@ -1469,6 +1471,15 @@ void VanQuyenActivity::renderDetails(const bool art) {
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput);
   const int strip = drawPageStrip(y);
   y += strip > 0 ? strip + 10 : UITheme::getInstance().getMetrics().verticalSpacing + 8;
+  if (error_ || fresh_) {
+    // No figures to show: zeros would look like lost progress.
+    drawLines(UI_12_FONT_ID, x, y, width, error_ ? tr(STR_VQ_SAVE_ERROR) : tr(STR_VQ_NO_SAVE), 4);
+    drawHints();
+    renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+    grayShown_ = false;
+    artShown_ = art;
+    return;
+  }
   // Landscape: the reading on the left, linh căn and công pháp on the right.
   const bool land = landscape();
   const int top = y;
