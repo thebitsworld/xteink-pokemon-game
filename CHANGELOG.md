@@ -25,7 +25,7 @@
 
 - **A check for updates that fails** says so, not "Update failed"; a release with no file for the reader counts as no update.
 - **Wi-Fi Networks**: the title, the MAC address and the networks start at the same left edge.
-- **Vạn Quyển in landscape without the art pack**: the text of the cave page no longer runs under its buttons; what has no room there is on the Tu luyện page.
+- **Vạn Quyển without the art pack**: the text of the cave page no longer runs under its buttons in landscape; what has no room there is on the Tu luyện page, now shown without the art too.
 - **Vietnamese texts** place tone marks one way everywhere ("hóa", "hủy", "khỏe"); the automatic voice's name is no longer cut.
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.
