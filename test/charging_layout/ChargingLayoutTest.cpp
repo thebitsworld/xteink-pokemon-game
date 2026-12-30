@@ -52,4 +52,77 @@ TEST(ChargingLayout, TheOpenBookComesFirstAndEachBookOnce) {
   EXPECT_EQ(booksInOrder("", recent, wanted), (std::vector<std::string>{"/a.epub", "/b.epub", "/c.epub"}));
   EXPECT_EQ(booksInOrder("/done.epub", std::vector<Recent>{}, wanted), std::vector<std::string>{});
 }
+BootFacts cable(const bool enabled) {
+  BootFacts facts;
+  facts.enabled = enabled;
+  facts.cablePowerOn = true;
+  return facts;
+}
+
+TEST(ChargeBoot, ACableStartsTheWorkOnlyWithTheSettingOn) {
+  EXPECT_EQ(bootStep(cable(true)), BootStep::LayOut);
+  EXPECT_EQ(bootStep(cable(false)), BootStep::Normal);  // setup() goes back to sleep as before
+  BootFacts wake;
+  wake.chargerWake = true;
+  EXPECT_EQ(bootStep(wake), BootStep::Sleep);
+  wake.enabled = true;
+  EXPECT_EQ(bootStep(wake), BootStep::LayOut);
+}
+
+TEST(ChargeBoot, OtherBootsAreLeftAlone) {
+  BootFacts facts;
+  facts.enabled = true;
+  EXPECT_EQ(bootStep(facts), BootStep::Normal);
+  facts.chargerWake = facts.cablePowerOn = true;
+  facts.deskRun = true;
+  EXPECT_EQ(bootStep(facts), BootStep::Normal);
+  facts.deskRun = false;
+  facts.powerWake = true;
+  EXPECT_EQ(bootStep(facts), BootStep::Normal);
+  facts.crashed = true;  // the owner's press comes first
+  EXPECT_EQ(bootStep(facts), BootStep::Normal);
+}
+
+TEST(ChargeBoot, ACrashIsNotFollowedByAnotherTry) {
+  BootFacts facts = cable(true);
+  facts.crashed = true;
+  EXPECT_EQ(bootStep(facts), BootStep::SleepAfterCrash);
+
+  RunMark mark;
+  mark.arm();
+  EXPECT_FALSE(mark.consume(false));  // a power-on or a flash
+  EXPECT_FALSE(mark.consume(true));   // and it is gone after one boot
+  mark.arm();
+  EXPECT_TRUE(mark.consume(true));
+  EXPECT_FALSE(mark.consume(true));
+  mark.arm();
+  mark.clear();
+  EXPECT_FALSE(mark.consume(true));
+}
+
+TEST(ChargeBoot, TriesRunOut) {
+  Tries tries;
+  EXPECT_TRUE(tries.another());
+  tries.running = 1;
+  EXPECT_FALSE(tries.another());
+  tries.running = 0;
+  tries.count = Tries::MAX - 1;
+  EXPECT_TRUE(tries.another());
+  tries.count = Tries::MAX;
+  EXPECT_FALSE(tries.another());
+}
+
+TEST(ChargeBoot, WaitsForAChargerAgainOnlyWithWorkLeft) {
+  for (const End end : {End::NotRun, End::Unplugged}) EXPECT_TRUE(watchAgain(end));
+  for (const End end : {End::Done, End::TimedOut, End::Woken, End::Stuck, End::StuckWoken}) EXPECT_FALSE(watchAgain(end));
+}
+
+TEST(ChargeBoot, APressSinceTheBootCounts) {
+  PowerWatch shortPress(true, 400, true);
+  EXPECT_TRUE(shortPress.wake(true, 0));
+  PowerWatch longPress(false, 400, true);
+  EXPECT_FALSE(longPress.wake(true, 100));
+  EXPECT_TRUE(longPress.wake(true, 500));
+}
+
 }  // namespace

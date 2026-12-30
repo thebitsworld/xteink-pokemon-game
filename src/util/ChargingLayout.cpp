@@ -12,7 +12,6 @@
 #include <atomic>
 #include <cstdio>
 
-#include "ChargingLayoutPolicy.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "RecentBooksStore.h"
@@ -24,6 +23,7 @@ namespace charging_layout {
 namespace {
 constexpr char TAG[] = "CHG";
 constexpr char LOG_PATH[] = "/.crosspoint/charge-layout-log.txt";
+constexpr char TRIES_PATH[] = "/.crosspoint/charge-layout-tries.bin";
 constexpr size_t MAX_LOG_BYTES = 16u * 1024u;
 constexpr uint32_t CABLE_READ_MS = 1000;
 // A stop waits for the page or picture in progress. Past this the card is given up on, not the owner.
@@ -80,19 +80,49 @@ const char* endName(const End end) {
       return "unplugged";
     case End::Woken:
       return "woken";
+    case End::TimedOut:
+      return "time limit";
     default:
       return "-";
   }
 }
 
-void logRun(const End end, const uint32_t ms, const uint32_t stopMs) {
-  char line[200];
-  snprintf(line, sizeof(line), "%s: %lus, books %u (gave up %u), chapters %u new %u ready %u failed, %u pages, stop %lums\n",
-           endName(end), static_cast<unsigned long>(ms / 1000), static_cast<unsigned>(job.books),
+bool writeTries(const Tries& tries) {
+  HalFile file = Storage.open(TRIES_PATH, O_WRONLY | O_CREAT | O_TRUNC);
+  if (!file) return false;
+  const uint8_t bytes[2] = {tries.count, tries.running};
+  const bool written = file.write(bytes, sizeof(bytes)) == sizeof(bytes);
+  const bool synced = file.sync();
+  return file.close() && written && synced;
+}
+
+Tries readTries() {
+  Tries tries;
+  if (!Storage.exists(TRIES_PATH)) return tries;
+  HalFile file = Storage.open(TRIES_PATH, O_RDONLY);
+  uint8_t bytes[2] = {};
+  if (!file || file.read(bytes, sizeof(bytes)) != static_cast<int>(sizeof(bytes))) {
+    tries.running = 1;  // cut short while it was written: as a try that never ended
+    return tries;
+  }
+  tries.count = bytes[0];
+  tries.running = bytes[1];
+  return tries;
+}
+
+void logRun(const Trigger trigger, const End end, const uint32_t ms, const uint32_t stopMs) {
+  char line[220];
+  snprintf(line, sizeof(line), "%s%s: %lus, books %u (gave up %u), chapters %u new %u ready %u failed, %u pages, stop %lums",
+           trigger == Trigger::PluggedInAsleep ? "plugged in asleep, " : "", endName(end), static_cast<unsigned long>(ms / 1000), static_cast<unsigned>(job.books),
            static_cast<unsigned>(job.skipped), static_cast<unsigned>(job.count.built),
            static_cast<unsigned>(job.count.ready), static_cast<unsigned>(job.count.failed),
            static_cast<unsigned>(job.count.pages), static_cast<unsigned long>(stopMs));
-  LOG_INF(TAG, "%s", line);
+  note(line);
+}
+}  // namespace
+
+void note(const char* text) {
+  LOG_INF(TAG, "%s", text);
   HalFile file = Storage.open(LOG_PATH, O_RDWR | O_CREAT | O_APPEND);
   if (!file) return;
   if (file.fileSize() > MAX_LOG_BYTES) {
@@ -101,12 +131,54 @@ void logRun(const End end, const uint32_t ms, const uint32_t stopMs) {
     file = Storage.open(LOG_PATH, O_RDWR | O_CREAT | O_APPEND);
     if (!file) return;
   }
-  file.write(reinterpret_cast<const uint8_t*>(line), strlen(line));
+  file.write(reinterpret_cast<const uint8_t*>(text), strlen(text));
+  file.write(reinterpret_cast<const uint8_t*>("\n"), 1);
   file.close();
 }
-}  // namespace
 
-End run(GfxRenderer& renderer, const uint32_t stackBytes) {
+bool startTry() {
+  Tries tries = readTries();
+  if (!tries.another()) {
+    LOG_INF(TAG, "No other try before the reader is used (%u so far, running %u)", tries.count, tries.running);
+    return false;
+  }
+  ++tries.count;
+  tries.running = 1;
+  return writeTries(tries);
+}
+
+void endTry() {
+  Tries tries = readTries();
+  tries.running = 0;
+  writeTries(tries);
+}
+
+void forgetTries() {
+  if (Storage.ready() && Storage.exists(TRIES_PATH)) Storage.remove(TRIES_PATH);
+}
+
+// When the press was made: the button capture hands it over later (after the card started, say).
+static uint32_t pressTimeMs() {
+#ifdef SIMULATOR
+  return millis();
+#else
+  return gpio.buttonSampleTime();
+#endif
+}
+
+bool powerWakes(const bool shortPressWakes) {
+  PowerWatch power(shortPressWakes, CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS, true);
+  for (int up = 0; up < 3;) {
+    gpio.update();
+    const bool pressed = gpio.isPressed(HalGPIO::BTN_POWER);
+    if (power.wake(pressed, pressTimeMs())) return true;
+    up = pressed ? 0 : up + 1;
+    delay(10);
+  }
+  return false;
+}
+
+End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger) {
   if (!SETTINGS.layOutWhileCharging || !Storage.ready() || !gpio.isUsbConnected()) return End::NotRun;
 
   job.renderer = &renderer;
@@ -125,7 +197,8 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes) {
 
   End end = End::Done;
   CableWatch cable;
-  PowerWatch power(SETTINGS.shortPowerPressWakes(), CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS);
+  PowerWatch power(SETTINGS.shortPowerPressWakes(), CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS,
+                   trigger == Trigger::PluggedInAsleep);
   uint32_t cableReadMs = startMs;
   uint32_t stopAtMs = 0;
   while (!job.finished.load()) {
@@ -133,22 +206,23 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes) {
     gpio.update();
     const uint32_t now = millis();
     // Also after the cable went: the press still counts while the last page is finished.
-    if (end != End::Woken && power.wake(gpio.isPressed(HalGPIO::BTN_POWER), now)) {
+    if (end != End::Woken && power.wake(gpio.isPressed(HalGPIO::BTN_POWER), pressTimeMs())) {
       end = End::Woken;
     } else if (end == End::Done && now - cableReadMs >= CABLE_READ_MS) {
       cableReadMs = now;
       if (cable.gone(gpio.isUsbConnected())) end = End::Unplugged;
+      else if (trigger == Trigger::PluggedInAsleep && now - startMs >= PLUGGED_IN_LIMIT_MS) end = End::TimedOut;
     }
     if (end == End::Done) continue;
     if (!job.stop.exchange(true)) stopAtMs = now;
     if (now - stopAtMs >= STOP_WAIT_MS) {
       LOG_ERR(TAG, "The layout did not stop");
-      return End::Stuck;
+      return end == End::Woken ? End::StuckWoken : End::Stuck;
     }
   }
   renderer.setOrientation(orientation);
   const uint32_t endMs = millis();
-  logRun(end, endMs - startMs, job.stop.load() ? endMs - stopAtMs : 0);
+  logRun(trigger, end, endMs - startMs, job.stop.load() ? endMs - stopAtMs : 0);
   return end;
 }
 

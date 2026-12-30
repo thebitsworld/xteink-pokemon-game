@@ -450,6 +450,8 @@ RTC_NOINIT_ATTR uint32_t silentReaderPageBuildPackedTarget;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildFlags;
 // xteink-pokemon: every reader, not the Picco only: Power pressed while ChargingLayout ran restarts as a wake.
 RTC_NOINIT_ATTR UsbSleepWakeToken usbSleepWakeToken;
+// xteink-pokemon: a boot that lays books out because a charger was plugged in (runChargeBoot) and has not ended.
+RTC_NOINIT_ATTR charging_layout::RunMark chargeRunMark;
 #if FREEINK_DEVICE_PICCO
 static SlideSwitchToggle piccoSlideSwitch;
 #endif
@@ -1264,36 +1266,40 @@ bool shouldClearX4WakeGhosting() {
 }
 
 // Wake validation runs before the SD card and its settings file are available.
-// Mirror the one setting that changes its behavior while entering sleep, so a
+// Mirror the settings that change its behavior while entering sleep, so a
 // permitted short wake press can pass verification even after the button has
 // been released during boot. The write is skipped when the value is unchanged.
 constexpr char WAKE_NVS_NAMESPACE[] = "crosspoint";
 constexpr char WAKE_SHORT_PRESS_KEY[] = "wakeShortPr";
+constexpr char WAKE_CHARGE_LAYOUT_KEY[] = "wakeChargeLay";  // layOutWhileCharging: a charger may start the reader
 
-bool readWakeShortPressFromNvs() {
+bool readWakeFlagFromNvs(const char* key) {
 #ifdef SIMULATOR
+  (void)key;
   return false;
 #else
   nvs_handle_t handle;
   if (nvs_open(WAKE_NVS_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) return false;
   uint8_t value = 0;
-  const esp_err_t result = nvs_get_u8(handle, WAKE_SHORT_PRESS_KEY, &value);
+  const esp_err_t result = nvs_get_u8(handle, key, &value);
   nvs_close(handle);
   return result == ESP_OK && value != 0;
 #endif
 }
 
-void mirrorWakeShortPressToNvs() {
+void mirrorWakeSettingsToNvs() {
 #ifndef SIMULATOR
-  const uint8_t expected = SETTINGS.shortPowerPressWakes() ? 1 : 0;
   nvs_handle_t handle;
   if (nvs_open(WAKE_NVS_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) return;
-  uint8_t current = 0;
-  const bool hasCurrent = nvs_get_u8(handle, WAKE_SHORT_PRESS_KEY, &current) == ESP_OK;
-  if (!hasCurrent || current != expected) {
-    nvs_set_u8(handle, WAKE_SHORT_PRESS_KEY, expected);
+  const auto mirror = [&](const char* key, const uint8_t expected) {
+    uint8_t current = 0;
+    const bool hasCurrent = nvs_get_u8(handle, key, &current) == ESP_OK;
+    if (hasCurrent && current == expected) return;
+    nvs_set_u8(handle, key, expected);
     nvs_commit(handle);
-  }
+  };
+  mirror(WAKE_SHORT_PRESS_KEY, SETTINGS.shortPowerPressWakes() ? 1 : 0);
+  mirror(WAKE_CHARGE_LAYOUT_KEY, SETTINGS.layOutWhileCharging ? 1 : 0);
   nvs_close(handle);
 #endif
 }
@@ -1393,6 +1399,33 @@ static bool holdSleepWhileUsbPowered(bool monochrome = false) {
 }
 #endif
 
+static void setChargeWake([[maybe_unused]] const bool on) {
+#ifndef SIMULATOR
+  HalPowerManager::setChargeWake(on);
+#endif
+}
+
+// How long the Plus's standby lasts, its kind, and the reminder it wakes for. The settings must be loaded.
+static void preparePlusStandby([[maybe_unused]] const uint64_t reminderWakeMs) {
+#if FREEINK_DEVICE_METALIO_PLUS
+  static_assert(CrossPointSettings::PLUS_STANDBY_OFF_NOW_S == HalPowerManager::PLUS_POWER_OFF_NOW);
+  HalPowerManager::setPlusStandbyPowerOffSeconds(SETTINGS.plusStandbyPowerOffSeconds());
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+  HalPowerManager::setPlusStandbyAlarmMs(reminderWakeMs);
+#endif
+  HalPowerManager::setPlusDeepStandby(SETTINGS.plusStandbyDeep == 1);
+#endif
+}
+
+// How long until the next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none.
+static uint64_t msToNextReminder() {
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+  const int64_t minutes = reminders::minutesToNext();
+  if (minutes >= 0) return static_cast<uint64_t>(minutes) * 60000ULL + deskpower::msToNextMinute() + 2000;
+#endif
+  return 0;
+}
+
 void enterDeepSleep(bool fromTimeout) {
 #ifndef SIMULATOR
   gpio.stopButtonCapture();
@@ -1403,14 +1436,7 @@ void enterDeepSleep(bool fromTimeout) {
   autosync::stop();                  // and a sync that a book started
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
-#if CROSSINK_DESK && CROSSINK_REMINDERS
-  // The next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none.
-  uint64_t reminderWakeMs = 0;
-  {
-    const int64_t minutes = reminders::minutesToNext();
-    if (minutes >= 0) reminderWakeMs = static_cast<uint64_t>(minutes) * 60000ULL + deskpower::msToNextMinute() + 2000;
-  }
-#endif
+  const uint64_t reminderWakeMs = msToNextReminder();
   // Read by the Game Boy activity's onExit() (run by goToSleep() below), which
   // then saves the game for the next wake.
   APP_STATE.lastSleepFromGameBoy = activityManager.isGameBoyActivity();
@@ -1484,10 +1510,12 @@ void enterDeepSleep(bool fromTimeout) {
   if (SETTINGS.layOutWhileCharging) {
     Frontlight.setOn(false);  // the saved preference stays
     storageSleepLock.reset();
+    charging_layout::forgetTries();
     const auto layoutEnd = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES);
     wokenWhileCharging = layoutEnd == charging_layout::End::Woken;
+    setChargeWake(charging_layout::watchAgain(layoutEnd));
 #ifndef SIMULATOR
-    if (layoutEnd == charging_layout::End::Stuck) {
+    if (layoutEnd == charging_layout::End::Stuck || layoutEnd == charging_layout::End::StuckWoken) {
       usbSleepWakeToken.arm();
       ESP.restart();
     }
@@ -1536,7 +1564,7 @@ void enterDeepSleep(bool fromTimeout) {
 #endif
   putTiltSensorToSleepForDeepSleep();
   display.deepSleep();
-  mirrorWakeShortPressToNvs();
+  mirrorWakeSettingsToNvs();
   LOG_DBG("MAIN", "Entering deep sleep");
 
 #if !FREEINK_DEVICE_PICCO
@@ -1562,16 +1590,7 @@ void enterDeepSleep(bool fromTimeout) {
   }
 #endif
   wifictl::forgetStayConnected();
-#if FREEINK_DEVICE_METALIO_PLUS
-  {
-    static_assert(CrossPointSettings::PLUS_STANDBY_OFF_NOW_S == HalPowerManager::PLUS_POWER_OFF_NOW);
-    HalPowerManager::setPlusStandbyPowerOffSeconds(SETTINGS.plusStandbyPowerOffSeconds());
-#if CROSSINK_DESK && CROSSINK_REMINDERS
-    HalPowerManager::setPlusStandbyAlarmMs(reminderWakeMs);
-#endif
-    HalPowerManager::setPlusDeepStandby(SETTINGS.plusStandbyDeep == 1);
-  }
-#endif
+  preparePlusStandby(reminderWakeMs);
   powerManager.startDeepSleep(gpio);
 }
 
@@ -1708,6 +1727,114 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   inkTheme(renderer);
 }
 
+#if !FREEINK_DEVICE_PICCO
+// The X3 has no pin for the cable: at a boot nobody pressed Power for, whether the gauge sees a charge current. A gauge
+// at rest measures every 20 s only.
+enum class CableBoot : uint8_t { None, Charging, Power };
+[[maybe_unused]] static CableBoot waitForChargeCurrent() {
+  constexpr uint32_t WAIT_MS = 21000;
+  powerManager.setPowerSaving(true);
+  CableBoot found = CableBoot::None;
+  while (found == CableBoot::None && millis() < WAIT_MS) {
+    delay(20);
+    if (charging_layout::powerWakes(false)) {  // only a held press comes here (setup())
+      found = CableBoot::Power;
+    } else if (gpio.isUsbConnected()) {
+      found = CableBoot::Charging;
+    }
+  }
+  powerManager.setPowerSaving(false);
+  return found;
+}
+
+// xteink-pokemon: a charger plugged in while the reader slept (PLAN 260, layOutWhileCharging): books are laid out as when
+// it goes to sleep on a charger, then it sleeps again. No refresh, light, sound or radio, and nothing about the reader's
+// state is saved: the sleep screen stays, and Power opens the reader as from any sleep. One start for each cable, and
+// none after a try that crashed until the reader was used (Tries). afterCrash: that try's next boot, which only saves the
+// crash report. Comes back in the simulator only.
+static void runChargeBoot(const bool afterCrash) {
+  using charging_layout::End;
+  LOG_INF("BOOT", "Charger plugged in while asleep%s", afterCrash ? ": the last try did not end" : "");
+#ifndef SIMULATOR
+  gpio.startButtonCapture();  // a press while the card and the fonts start still counts
+#endif
+  End end = End::Done;
+  bool displayUp = false;
+  uint64_t reminderWakeMs = 0;
+#if CROSSINK_DESK
+  deskpower::releasePinHolds();
+#endif
+  if (Storage.begin()) {
+    power_wake_log::flush();
+    if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
+    HalSystem::checkPanic();
+    Frontlight.initializeHardware();
+    SETTINGS.loadFromFile();
+    mirrorWakeSettingsToNvs();
+    Storage.installDateTimeCallback(&SETTINGS.clockUtcOffsetQ);
+    if (afterCrash) {
+      charging_layout::note("plugged in asleep: the last try crashed or hung, no other before the reader is used");
+    } else if (SETTINGS.layOutWhileCharging && charging_layout::startTry()) {
+      chargeRunMark.arm();
+      APP_STATE.loadFromFile();
+      // What decides how a page is laid out, as in setup(): the reader must find the chapters it would make.
+      I18N.begin(SETTINGS.languageCode, SETTINGS.languageCacheGeneration);
+      HyphenationPackStore::begin();
+      UITheme::getInstance().reload();
+      Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, false);
+      setupDisplayAndFonts(true, true, true);
+      displayUp = true;
+      end = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES, charging_layout::Trigger::PluggedInAsleep);
+      if (end == End::Stuck || end == End::StuckWoken) {
+        // Without the press the mark stays: the next boot goes back to sleep.
+        if (end == End::StuckWoken) {
+          chargeRunMark.clear();
+          usbSleepWakeToken.arm();
+        }
+        ESP.restart();
+        return;
+      }
+      chargeRunMark.clear();
+      charging_layout::endTry();
+      power_wake_log::noteChargeBoot(static_cast<uint8_t>(end), millis());
+      power_wake_log::flush();
+    }
+    reminderWakeMs = msToNextReminder();
+  }
+  if (end != End::Woken && charging_layout::powerWakes(SETTINGS.shortPowerPressWakes())) end = End::Woken;
+
+#ifndef SIMULATOR
+  gpio.stopButtonCapture();
+#endif
+  libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
+  {
+    RenderLock lock;
+    if (!syncStorageBeforeTransition()) LOG_ERR("MAIN", "SD card could not be saved; sleeping anyway");
+    Storage.shutdown();
+    putTiltSensorToSleepForDeepSleep();
+    if (displayUp) display.deepSleep();
+  }
+  if (end == End::Woken) {
+    LOG_INF("MAIN", "Power while on the charger: restarting");
+#ifdef SIMULATOR
+    SimulatorLifecycle::rebootAsPowerWake();
+#else
+    usbSleepWakeToken.arm();
+    ESP.restart();
+#endif
+    return;
+  }
+  LOG_INF("BOOT", "Back to sleep");
+#ifdef SIMULATOR
+  std::_Exit(0);
+#else
+  preparePlusStandby(reminderWakeMs);
+  setChargeWake(SETTINGS.layOutWhileCharging && charging_layout::watchAgain(end));
+  powerManager.startDeepSleep(gpio);
+#endif
+}
+#endif
+
 #if defined(CROSSINK_WIFI_BUFFER_LIMIT) && !defined(SIMULATOR)
 void wifiRamNoteBoot();  // src/WifiBufferLimits.cpp
 #endif
@@ -1731,6 +1858,12 @@ void setup() {
   }
   const esp_sleep_wakeup_cause_t rawWakeupCause = esp_sleep_get_wakeup_cause();
   const bool usbSleepWake = usbSleepWakeToken.consume(rawResetReason == ESP_RST_SW);
+  // Resets that are no crash (a power-on, a flash over USB) do not count.
+  const bool chargeBootCrashed =
+      chargeRunMark.consume(rawResetReason == ESP_RST_PANIC || rawResetReason == ESP_RST_INT_WDT ||
+                            rawResetReason == ESP_RST_TASK_WDT || rawResetReason == ESP_RST_WDT ||
+                            rawResetReason == ESP_RST_CPU_LOCKUP || rawResetReason == ESP_RST_BROWNOUT ||
+                            rawResetReason == ESP_RST_PWR_GLITCH || rawResetReason == ESP_RST_SW);
   if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP || usbSleepWake)) library::restoreLibraryIndexAfterSleep();
 
 #ifdef ENABLE_SERIAL_LOG
@@ -1808,7 +1941,10 @@ void setup() {
 
   const auto wakeupReason = usbSleepWake ? HalGPIO::WakeupReason::PowerButton : gpio.getWakeupReason();
 #ifndef SIMULATOR
-  const bool shortPressWakes = readWakeShortPressFromNvs();
+  const bool shortPressWakes = readWakeFlagFromNvs(WAKE_SHORT_PRESS_KEY);
+  const bool chargeLayoutOn = readWakeFlagFromNvs(WAKE_CHARGE_LAYOUT_KEY);
+  bool x3ChargeBoot = false;
+  [[maybe_unused]] const bool powerDownAtBoot = gpio.isPowerButtonPhysicallyPressed();
   // A press that wakes a Desk deep-sleep tick (X4 Pro) is Desk's to judge (short: Desk, long:
   // off); failing this check would sleep without the tick's timer.
 #if CROSSINK_DESK
@@ -1826,9 +1962,21 @@ void setup() {
   if (wakeupReason == HalGPIO::WakeupReason::PowerButton && !usbSleepWake && !deskTickWake &&
       !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected()) &&
       !gpio.verifyPowerButtonWakeup(shortPressWakes, CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS)) {
-    LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
-    power_wake_log::noteSleepAgain(millis());
-    powerManager.startDeepSleep(gpio);
+    bool pressed = false;
+#if FREEINK_DEVICE_X3 && !FREEINK_DEVICE_PICCO
+    // Nobody pressed Power: perhaps a cable started the X3, which the gauge shows later only.
+    if (chargeLayoutOn && gpio.deviceIsX3() && rawResetReason == ESP_RST_POWERON && !powerDownAtBoot) {
+      const CableBoot cable = waitForChargeCurrent();
+      x3ChargeBoot = cable == CableBoot::Charging;
+      pressed = cable == CableBoot::Power;
+    }
+#endif
+    if (!x3ChargeBoot && !pressed) {
+      LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
+      power_wake_log::noteSleepAgain(millis());
+      setChargeWake(chargeLayoutOn);
+      powerManager.startDeepSleep(gpio);
+    }
   }
 #endif
 
@@ -1875,6 +2023,41 @@ void setup() {
 #endif
 #endif
 
+#if !FREEINK_DEVICE_PICCO
+  {
+    using charging_layout::BootStep;
+    charging_layout::BootFacts facts;
+#ifdef SIMULATOR
+    // The smoke test's --charging-layout: "cable", or "crashed" for the boot after a try that crashed.
+    if (const char* chargeBoot = std::getenv("CROSSINK_SIMULATOR_CHARGE_BOOT")) {
+      facts.enabled = facts.cablePowerOn = true;
+      facts.crashed = strcmp(chargeBoot, "crashed") == 0;
+      unsetenv("CROSSINK_SIMULATOR_CHARGE_BOOT");
+    }
+#else
+    facts.enabled = chargeLayoutOn;
+    facts.deskRun = deskTickWake;
+    facts.crashed = chargeBootCrashed;
+#if FREEINK_DEVICE_METALIO_PLUS
+    facts.chargerWake = HalPowerManager::plusChargeWake();
+#else
+    facts.chargerWake = rawResetReason == ESP_RST_DEEPSLEEP && rawWakeupCause == ESP_SLEEP_WAKEUP_EXT0;
+#endif
+    // The Plus's deep standby finds a charger at any wake, one that reads as Power's pin included.
+    facts.powerWake = wakeupReason == HalGPIO::WakeupReason::PowerButton && !x3ChargeBoot && !facts.chargerWake;
+    facts.cablePowerOn = wakeupReason == HalGPIO::WakeupReason::AfterUSBPower || x3ChargeBoot;
+#endif
+    const BootStep step = charging_layout::bootStep(facts);
+    if (step == BootStep::Sleep) {
+      powerManager.startDeepSleep(gpio);
+      return;
+    }
+    if (step != BootStep::Normal) {
+      runChargeBoot(step == BootStep::SleepAfterCrash);
+      return;
+    }
+  }
+#endif
   LOG_INF("BOOT", "Wake route: %s", wakeupRouteName(wakeupReason));
   wakePowerReleasePending = wakeupReason == HalGPIO::WakeupReason::PowerButton;
 #if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
@@ -2059,7 +2242,7 @@ void setup() {
 #ifdef SIMULATOR
   prepareSimulatorSmokeState();
 #endif
-  mirrorWakeShortPressToNvs();
+  mirrorWakeSettingsToNvs();
   // Needs SETTINGS for the clock's UTC offset, so it cannot run any earlier.
   BatteryDiagnosticLog::record(BatteryDiagnosticLog::Event::Wake, BoardConfig::ACTIVE.name,
                                wakeupRouteName(wakeupReason));

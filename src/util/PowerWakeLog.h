@@ -24,12 +24,15 @@ void noteBoot(int resetReason, int wakeCause, bool deskArmed, bool shortPressWak
 void noteSleepAgain(uint32_t uptimeMs);
 // Desk's battery run ends on a press: held ms, and whether it powers off (long) or reopens Desk (short).
 void noteDeskExit(uint32_t heldMs, bool powerOff, bool usb);
+// A charger plugged in while asleep laid books out (runChargeBoot): how it ended (charging_layout::End) and millis().
+void noteChargeBoot(uint8_t end, uint32_t uptimeMs);
 // Once the card is mounted: writes the waiting entries.
 void flush();
 #else
 inline void noteBoot(int, int, bool, bool, bool) {}
 inline void noteSleepAgain(uint32_t) {}
 inline void noteDeskExit(uint32_t, bool, bool) {}
+inline void noteChargeBoot(uint8_t, uint32_t) {}
 inline void flush() {}
 #endif
 

@@ -10,6 +10,12 @@
 #include <cassert>
 
 #include "HalGPIO.h"
+#if SOC_PM_SUPPORT_EXT0_WAKEUP
+#include <driver/rtc_io.h>
+#endif
+
+static bool s_chargeWake = false;
+void HalPowerManager::setChargeWake(const bool on) { s_chargeWake = on; }
 
 #if FREEINK_DEVICE_METALIO_PLUS
 #include <BoardMetalioPlus.h>
@@ -70,6 +76,19 @@ static bool plusUsbInputPresent() {
            plus::vbusStatFromStatus1(status) != plus::CHARGER_VBUS_STAT_OTG);  // 7: our own boost (USB-C audio)
 }
 
+// The standby's look for a charger (setChargeWake), at a wake it makes anyway. As HalGPIO::isUsbConnected() decides, but
+// a read that fails is no charger.
+static bool plusChargerFound() {
+  namespace plus = freeink::metalio_plus;
+  uint8_t status = 0;
+  if (plus::readRegister8(plus_battery::CHARGER_ADDR, plus_battery::CHARGER_STATUS1, status) &&
+      plus_battery::cableFromStatus1(status))
+    return true;
+  uint8_t c[2] = {};
+  return plus::readRegisters(plus_battery::GAUGE_ADDR, plus_battery::BQ_CURRENT, c, 2) &&
+         static_cast<int16_t>(c[0] | (c[1] << 8)) > plus_battery::CURRENT_DEADBAND_MA;
+}
+
 // xteink-pokemon: light-sleep standby on battery, after inkdesk-metalio's metalio_standby.cc (CloudZao v2.0.83
 // power_hw_light_sleep_once). enterDeepSleep() has already drawn the sleep screen, saved the state, shut the SD card
 // down and put the panel to sleep (epdiyLcdEnd, TPS65185 to SLEEP). Here: frontlight off, SD and panel bus pins low,
@@ -86,7 +105,7 @@ struct PlusStandbyRecord {
   int32_t lastErr;
   uint32_t lastCause;
   uint32_t result;  // 0 running, 1 Power wake, 2 long standby -> power-off, 3 could not park, 4 Desk tick ran out,
-                    // 5 a reminder came due (xteink-pokemon)
+                    // 5 a reminder came due (xteink-pokemon), 6 a charger was found (setChargeWake)
   uint32_t timerWakes;  // slices that ran out
   uint32_t strayWakes;  // EXT1 (GPIO2 low) without the power key down: the RTC INT, the accelerometer, a bounce
   uint32_t heldMs;      // how long Power was held on a Power wake (result 1)
@@ -97,6 +116,7 @@ struct PlusStandbyRecord {
   uint64_t deadlineUs;
   uint64_t alarmUs;  // xteink-pokemon: a reminder due then (RTC clock), 0 none: the deep standby wakes for it
   uint32_t strayInputs;  // xteink-pokemon: the expander's inputs (port 1 << 8 | port 0) at the last stray wake
+  uint32_t chargeWake;   // setChargeWake, for the boots of the deep standby
 };
 static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
 RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
@@ -313,8 +333,9 @@ static void plusStandby(const uint32_t tickMs = 0) {
     const bool alarmDue = tickMs == 0 && alarmUs != 0 && !power &&
                           esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
                           esp_rtc_get_time_us() - tickStartUs + 50000ULL >= alarmUs;
-    if (power || tickDone || alarmDue) {
-      g_plusStandby.result = power ? 1 : alarmDue ? 5 : 4;
+    const bool charger = s_chargeWake && tickMs == 0 && !power && !alarmDue && plusChargerFound();
+    if (power || tickDone || alarmDue || charger) {
+      g_plusStandby.result = power ? 1 : alarmDue ? 5 : charger ? 6 : 4;
       // Back to the firmware's own boot: P5 up for the touch controller, the keys as inputs again, and the press
       // released first, so the restarted firmware does not read it as a new Power press. Desk's tick judges a short
       // press from a long one by the time measured here (its own wait sees the key already up).
@@ -380,6 +401,7 @@ static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 
   if (firstEntry) {
     const uint64_t now = esp_rtc_get_time_us();
     r = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0, 0, 1, now, 0};
+    r.chargeWake = s_chargeWake && tickMs == 0 ? 1 : 0;
     if (tickMs != 0) {
       r.deep = 3;
       r.alarmUs = now + static_cast<uint64_t>(tickMs) * 1000ULL;
@@ -484,6 +506,10 @@ static void plusDeepStandbyBoot() {
     r.alarmUs = 0;
     return;
   }
+  if (!tick && r.chargeWake == 1 && plusChargerFound()) {
+    r.result = 6;  // a charger: this boot lays books out, then sleeps again (plusChargeWake)
+    return;
+  }
   if (cause == ESP_SLEEP_WAKEUP_TIMER || (r.deadlineUs != 0 && now + 1000000ULL >= r.deadlineUs)) {
     ++r.timerWakes;
     r.result = 2;
@@ -554,6 +580,8 @@ bool HalPowerManager::plusStandbyWake() {
 }
 
 bool HalPowerManager::plusAlarmWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 5; }
+
+bool HalPowerManager::plusChargeWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 6; }
 
 bool HalPowerManager::plusDeskTickWake() {
   return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 4;
@@ -731,6 +759,13 @@ void HalPowerManager::begin() {
 #if FREEINK_DEVICE_METALIO_PLUS
   s31_sleep::init();  // xteink-pokemon: MPLL calibration bias for light-sleep wakes
   plusStandbyBoot();
+#endif
+#if SOC_PM_SUPPORT_EXT0_WAKEUP && !FREEINK_MCU_S31
+  // A sleep that waited for the charger (setChargeWake) left its STAT pin with the RTC.
+  if (const int8_t stat = BoardConfig::ACTIVE.batteryChargeStatus;
+      stat >= 0 && rtc_gpio_is_valid_gpio(static_cast<gpio_num_t>(stat))) {
+    rtc_gpio_deinit(static_cast<gpio_num_t>(stat));
+  }
 #endif
   if (BoardConfig::ACTIVE.batteryAdc >= 0) {
     pinMode(BoardConfig::ACTIVE.batteryAdc, INPUT);
@@ -915,6 +950,19 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
   esp_sleep_config_gpio_isolate();
 #endif
   freeink::PowerManager::armPowerButtonWakeup();
+#if SOC_PM_SUPPORT_EXT0_WAKEUP && !FREEINK_MCU_S31
+  // The charger's STAT line as a second wake pin (setChargeWake). Its level, not an edge, wakes: never armed while it
+  // already says charging. No pull, as when awake (BatteryMonitor); the RTC pads are powered for Power's pull-up already.
+  if (const int8_t stat = BoardConfig::ACTIVE.batteryChargeStatus; s_chargeWake && stat >= 0) {
+    const auto pin = static_cast<gpio_num_t>(stat);
+    const int charging = BoardConfig::ACTIVE.batteryChargeStatusActiveHigh ? HIGH : LOW;
+    if (rtc_gpio_is_valid_gpio(pin) && digitalRead(stat) != charging) {
+      rtc_gpio_pullup_dis(pin);
+      rtc_gpio_pulldown_dis(pin);
+      esp_sleep_enable_ext0_wakeup(pin, charging == HIGH ? 1 : 0);
+    }
+  }
+#endif
 #if !FREEINK_MCU_S31
   gpio_deep_sleep_hold_en();
 #endif
