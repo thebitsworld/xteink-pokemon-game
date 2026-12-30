@@ -579,6 +579,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 - **Wi-Fi Networks**: Save the Wi-Fi networks the device uses for file transfers, downloads and firmware updates. The reader joins any saved network in range.
 
 - **Wi-Fi Transmit Power**: Lower it if the reader drops off a nearby router; the default suits most homes.
+- **New Hotspot Password**: Makes a new password for **Create Hotspot**; devices that joined before need it to join again.
 
 - **Remotes & controllers** (under **Bluetooth**; X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad. The page turners Free 2, Free2-R, Free3, Free3-R, Smart 1-E and BOOX Keypage turn pages without learning their buttons. Besides the page and menu controls, learned buttons can toggle the frontlight, Quick Lock (and unlock), refresh the screen or take a screenshot.
 

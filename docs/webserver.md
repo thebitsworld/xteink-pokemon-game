@@ -29,7 +29,7 @@ trust, or in hotspot mode when you control who is connected.
 | -------------------- | ---------------------------------------------------------------------- |
 | **Join a Network**   | You want the reader to join your home Wi-Fi network.                   |
 | **Calibre Wireless** | You want to receive books from the CrossPoint Calibre plugin workflow. |
-| **Create Hotspot**   | You want the reader to create its own open Wi-Fi network.              |
+| **Create Hotspot**   | You want the reader to create its own Wi-Fi network.                   |
 
 The File Transfer screen also lists **OPDS Browser**, **USB Drive** (X4 Classic,
 X4 Pro and Metalio E-INK4 Plus),
@@ -62,17 +62,15 @@ Wi-Fi network, or scan the QR code.
 ## Create Hotspot Mode
 
 1. Select **Create Hotspot**.
-2. Connect your phone or computer to the open Wi-Fi network:
-
-```text
-Inkdex
-```
-
+2. Scan the first QR code to join the reader's Wi-Fi network, `Inkdex`, or pick
+   it on your phone or computer and type the password shown under its name.
 3. Open the URL shown on the reader. `http://inkdex.local/` is preferred
    when supported; the fallback IP is typically `http://192.168.4.1/`.
 
 The reader shows one QR code for joining the hotspot and another for opening the
-web interface. The hotspot has no password, so turn it off (leave File Transfer)
+web interface. The password is made by the reader at the first hotspot and stays
+the same, so a device that joined once joins again by itself. To make a new one, use
+**Settings > Connections > New Hotspot Password**. Turn the hotspot off (leave File Transfer)
 when you are done.
 
 ## Calibre Wireless Mode
@@ -175,10 +173,11 @@ If one is missing, leave and reopen Settings, or restart the reader.
 
 ## Security Notes
 
-- There is no password. Anyone on the same network can open the web interface
+- The web interface itself has no password. Anyone on the same network can open it
   while it is running.
 - The server stops when you exit File Transfer or Calibre Wireless mode.
-- Hotspot mode creates an open network; disconnect when done.
+- The hotspot is protected with WPA2 and a random password. It is kept, obfuscated, in
+  `/.crosspoint/hotspot.json` on the card, which the web interface does not hand out.
 
 ## Tips
 

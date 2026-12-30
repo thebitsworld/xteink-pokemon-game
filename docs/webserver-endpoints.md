@@ -507,7 +507,7 @@ The final field is the WebSocket upload port.
 
 ### Access Point Mode (AP)
 
-- Device creates an open hotspot named `Inkdex`.
+- Device creates a WPA2 hotspot named `Inkdex`; its password is on the reader's screen and in the QR code.
 - The device shows a Wi-Fi QR code and URL QR code.
 - The fallback IP is typically `192.168.4.1`.
 - `/api/status` returns `"mode": "AP"` and `"rssi": 0`.
