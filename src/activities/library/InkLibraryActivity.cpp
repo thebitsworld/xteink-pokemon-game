@@ -18,6 +18,7 @@
 #include <cstdio>
 
 #include "CrossPointSettings.h"
+#include "CrossPointState.h"
 #include "OpdsServerStore.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
@@ -68,6 +69,11 @@ InkLibraryActivity::InkLibraryActivity(GfxRenderer& renderer, MappedInputManager
 
 void InkLibraryActivity::onEnter() {
   Activity::onEnter();
+  // Back from Sync Book, with no view to restore. Kept, the request would bring every later quiet restart here instead
+  // of Home, and reset the sorting of the next search.
+  PendingOverlayResume synced;
+  if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library)
+    APP_STATE.consumePendingOverlayResume(synced);
   longPressHandled = inkTabKeyStillHeld(mappedInput);
   listView = wantsListView();
   layoutDone = false;

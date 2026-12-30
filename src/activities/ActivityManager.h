@@ -52,7 +52,8 @@ struct LiveLightSwipeState {
 #endif
 
 enum class RequestUpdateResult { Rendered, Rejected };
-enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, FILE_TRANSFER, SETTINGS_MENU, PLUGINS };
+// TODAY: that screen itself, also from one that Back leaves for the Library tab.
+enum class HomeMenuItem { NONE, TODAY, FILE_BROWSER, LIBRARY, FILE_TRANSFER, SETTINGS_MENU, PLUGINS };
 
 /**
  * ActivityManager
@@ -203,6 +204,8 @@ class ActivityManager {
   void goToFileBrowser(std::string path = {});
   void goToSlideshow();
   void goToLibrary();
+  // After Sync Book (APP_STATE.pendingOverlayResume): the Library tab, or its search screen when that asked for it.
+  void returnToLibrary();
   void goToBrowser();
   bool goToPlugins(bool networkBootReady = false);
   bool goToOpdsServer(uint32_t serverIndex, bool networkBootReady = false);

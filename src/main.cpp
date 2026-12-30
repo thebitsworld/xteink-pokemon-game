@@ -2342,7 +2342,7 @@ void setup() {
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              APP_STATE.pendingOverlayResume.returnsToBookList()) {
     if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library) {
-      activityManager.goToLibrary();
+      activityManager.returnToLibrary();
     } else {
       activityManager.goToFileBrowser(APP_STATE.pendingOverlayResume.fileBrowserPath);
     }

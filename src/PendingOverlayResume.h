@@ -37,6 +37,8 @@ struct PendingOverlayResume {
   bool returnsToBookList() const {
     return valid() && (origin == PendingOverlayOrigin::FileBrowser || origin == PendingOverlayOrigin::Library);
   }
+  // The Library's search screen, with its query, sorting and selected book; the Library tab asks for none (index 0).
+  bool returnsToLibrarySearch() const { return origin == PendingOverlayOrigin::Library && selectedIndex > 0; }
   void clear() { *this = PendingOverlayResume{}; }
 };
 

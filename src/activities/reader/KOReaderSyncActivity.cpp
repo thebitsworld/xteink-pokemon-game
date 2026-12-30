@@ -188,7 +188,7 @@ void KOReaderSyncActivity::returnToSource() {
   if (resume.origin == PendingOverlayOrigin::FileBrowser && resume.valid()) {
     activityManager.goToFileBrowser(resume.fileBrowserPath);
   } else if (resume.origin == PendingOverlayOrigin::Library && resume.valid()) {
-    activityManager.goToLibrary();
+    activityManager.returnToLibrary();
   } else if (epubPath.empty() || resume.returnsToHomeAfterBookSync()) {
     activityManager.goHome();
   } else {

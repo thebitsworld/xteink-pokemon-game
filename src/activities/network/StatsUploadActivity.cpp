@@ -115,7 +115,7 @@ void StatsUploadActivity::leave() {
     if (fileBrowser)
       activityManager.goToFileBrowser(folderPath);
     else
-      activityManager.goToLibrary();
+      activityManager.returnToLibrary();
     return;
   }
   if (!restartOnLeave && !returnBookPath.empty() && Storage.exists(returnBookPath.c_str())) {

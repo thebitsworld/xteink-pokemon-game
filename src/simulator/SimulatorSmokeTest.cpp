@@ -138,6 +138,7 @@
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
 #include "components/HeaderDate.h"
+#include "components/InkTheme.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -5601,11 +5602,13 @@ class SimulatorSmokeTest {
           SETTINGS.uiScale = uiScale;
           const auto stem =
               "theme-" + std::to_string(theme) + "-o-" + std::to_string(orientation) + "-ui-" + std::to_string(uiScale);
+          const int statusLane = inkTheme(renderer).statusH - inkTheme(renderer).statusTop;
           for (uint8_t size = 0; size < 3; ++size) {
             SETTINGS.displayStatusBarTextSize = size;
             const auto& metrics = UITheme::getInstance().getMetrics();
             const auto name = stem + "-global-" + std::to_string(size);
-            if (UITheme::getDisplayStatusBarTextHeight(renderer) > 19 + UITheme::getDisplayStatusBarHeightIncrease())
+            if (UITheme::getDisplayStatusBarTextHeight(renderer) >
+                statusLane + UITheme::getDisplayStatusBarHeightIncrease())
               fail("Global metric enlargement is smaller than the measured font lane");
             const int readerHeight = UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer);
             renderer.clearScreen();
@@ -5627,34 +5630,31 @@ class SimulatorSmokeTest {
             const int contentTop = CompactHeader::contentTop(metrics);
             renderer.drawRect(0, contentTop, renderer.getScreenWidth(), 38);
             capture(name + "-content");
-            // The clock can change minutes during this large matrix. Keep
-            // captures complete, but compare deterministic date/battery pixels.
-            const auto clockSlot = SETTINGS.displayStatusBar.slots[0];
-            SETTINGS.displayStatusBar.slots[0] = ReaderStatusBarItem::Empty;
-            renderer.clearScreen();
-            if (mappedInputManager.hasTouchHardware())
-              TouchHeaderBackButton::drawCompact(renderer, longTitle, false, true);
-            else
-              CompactHeader::drawTitle(renderer, longTitle, true);
-            const auto globalHash = hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
-            for (uint8_t readerSize = 0; readerSize < 3; ++readerSize) {
+            const auto headerHash = [&](const uint8_t readerSize) {
               SETTINGS.statusBarTextSize = readerSize;
               renderer.clearScreen();
               if (mappedInputManager.hasTouchHardware())
                 TouchHeaderBackButton::drawCompact(renderer, longTitle, false, true);
               else
                 CompactHeader::drawTitle(renderer, longTitle, true);
-              if (globalHash != hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize()))
+              return hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
+            };
+            // The header shows the clock, whose minute can change between two drawings: only a difference that is
+            // still there the second time comes from the text size.
+            for (uint8_t readerSize = 1; readerSize < 3; ++readerSize) {
+              if (headerHash(0) != headerHash(readerSize) && headerHash(0) != headerHash(readerSize))
                 fail("Reader text size changed global header pixels");
             }
-            SETTINGS.displayStatusBar.slots[0] = clockSlot;
             SETTINGS.statusBarTextSize = 0;
             if (readerHeight != UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer))
               fail("Global text size changed the reader's reserved space");
             if (mappedInputManager.hasTouchHardware()) {
               const auto header = TouchHeaderBackButton::compactHeaderRect(renderer);
               const auto target = TouchHeaderBackButton::layout(header);
-              if (target.touchRect.height < 68 || target.iconRect.y + target.iconRect.height > header.y + header.height)
+              // The target is the row under the status line: as tall as its button, clear of the line, in the header.
+              if (target.touchRect.height < inkUiTheme().controlH ||
+                  target.touchRect.y < header.y + inkUiTheme().statusH || target.iconRect.y < target.touchRect.y ||
+                  target.touchRect.y + target.touchRect.height > header.y + header.height)
                 fail("Enlarged global status strip broke the Back/search action target");
             }
             if (uiScale == CrossPointSettings::UI_SCALE_LARGE) {
@@ -5688,9 +5688,11 @@ class SimulatorSmokeTest {
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                                      GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise}) {
         renderer.setOrientation(orientation);
+        const int statusLane = inkTheme(renderer).statusH - inkTheme(renderer).statusTop;
         for (const uint8_t size : {0, 2}) {
           SETTINGS.displayStatusBarTextSize = size;
-          if (UITheme::getDisplayStatusBarTextHeight(renderer) > 19 + UITheme::getDisplayStatusBarHeightIncrease())
+          if (UITheme::getDisplayStatusBarTextHeight(renderer) >
+              statusLane + UITheme::getDisplayStatusBarHeightIncrease())
             fail("Localized status text exceeds the global font lane");
           renderer.clearScreen();
           if (mappedInputManager.hasTouchHardware())
@@ -6789,6 +6791,7 @@ class SimulatorSmokeTest {
 #if CROSSINK_APP_CAP_TOUCH
     const char* contextMenu = std::getenv("CROSSINK_SIMULATOR_SMOKE_CONTEXT_MENU_SYNC_RETURN");
     const bool fromLibrary = contextMenu && std::string_view(contextMenu) == "library";
+    const bool fromLibraryTab = contextMenu && std::string_view(contextMenu) == "library-tab";
     const char* phase = std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE");
     if (!phase) {
       const char* bookPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
@@ -6797,6 +6800,8 @@ class SimulatorSmokeTest {
         const std::string path = "/books/a-sync-fixture-" + std::to_string(row) + ".txt";
         if (!Storage.writeFile(path.c_str(), "Fixture")) fail("Cannot create browser row fixture");
       }
+      // The drawer syncs the last open book, which has its cache; the menu makes the cache of a book never opened.
+      if (!contextMenu && !Epub(bookPath, "/.crosspoint").load(true, true)) fail("Cannot prepare browser sync book");
       APP_STATE.openEpubPath = bookPath;
       if (!APP_STATE.saveToFile()) fail("Cannot save browser sync book path");
       KOREADER_STORE.setCredentials("smoke", "smoke");
@@ -6808,12 +6813,26 @@ class SimulatorSmokeTest {
           RECENT_BOOKS.addOrUpdateBook(path, "Sync fixture", "", "");
         }
         if (!RECENT_BOOKS.saveToFile()) fail("Cannot save Library sync fixture");
+        // Search, sorting and selection are LibraryActivity's: the screen the Library tab's search opens.
+        activityManager.replaceActivity(std::make_unique<LibraryActivity>(renderer, mappedInputManager));
+      } else if (fromLibraryTab) {
         activityManager.goToLibrary();
       } else {
         activityManager.goToFileBrowser(bookPath);
       }
       setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "launch", 1);
       settleFrames = 4;
+      return;
+    }
+    if (std::string_view(phase) == "launch" && fromLibraryTab) {
+      if (!dynamic_cast<InkLibraryActivity*>(activityManager.simulatorCurrentActivity()))
+        fail("Expected the Library tab before menu sync");
+      setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "network", 1);
+      // As the tab's book menu does (BookMenu.cpp).
+      PendingOverlayResume resume;
+      resume.origin = PendingOverlayOrigin::Library;
+      BookActions::syncProgress(renderer, mappedInputManager, std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"),
+                                std::move(resume));
       return;
     }
     if (std::string_view(phase) == "launch" && fromLibrary) {
@@ -6892,9 +6911,10 @@ class SimulatorSmokeTest {
     }
     if (std::string_view(phase) == "network") {
       if (!activityManager.isCurrentActivityNamed("WifiSelection")) fail("Expected Wi-Fi selection after reboot");
-      const auto expectedOrigin = fromLibrary ? PendingOverlayOrigin::Library : PendingOverlayOrigin::FileBrowser;
+      const auto expectedOrigin =
+          fromLibrary || fromLibraryTab ? PendingOverlayOrigin::Library : PendingOverlayOrigin::FileBrowser;
       if (APP_STATE.pendingOverlayResume.origin != expectedOrigin ||
-          (!fromLibrary && APP_STATE.pendingOverlayResume.fileBrowserPath != "/books") ||
+          (!fromLibrary && !fromLibraryTab && APP_STATE.pendingOverlayResume.fileBrowserPath != "/books") ||
           (fromLibrary && APP_STATE.pendingOverlayResume.libraryQuery != "Sync"))
         fail("Book list return route was lost across network reboot");
       setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "returned", 1);
@@ -6923,6 +6943,13 @@ class SimulatorSmokeTest {
       }
       if (APP_STATE.pendingOverlayResume.valid()) fail("Library sync return route was not consumed");
       LOG_INF("SMOKE", "Simulator smoke test passed: Library menu sync returns through both reboots");
+      std::_Exit(0);
+    }
+    if (fromLibraryTab) {
+      if (!dynamic_cast<InkLibraryActivity*>(activityManager.simulatorCurrentActivity()))
+        fail("Sync did not return to the Library tab");
+      if (APP_STATE.pendingOverlayResume.valid()) fail("Library tab sync return route was not consumed");
+      LOG_INF("SMOKE", "Simulator smoke test passed: Library tab sync returns through both reboots");
       std::_Exit(0);
     }
     auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
@@ -6981,8 +7008,12 @@ class SimulatorSmokeTest {
         const auto fontSetting = std::find_if(device.begin(), device.end(), [](const SettingInfo& setting) {
           return setting.action == SettingAction::FilenameFallbackFont;
         });
-        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
-        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        // The category page: Down to System, Confirm opens it on its first row, Device.
+        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i)
+          addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("Filename System settings", 4));
+        inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, 1));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Filename Device settings", 4));
         inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, 1));
@@ -11529,7 +11560,8 @@ class SimulatorSmokeTest {
       checkBrowser("/books");
       openBrowser("/", mode);
       horizontalSwipe(8, width / 2, height / 2);
-      inputScript.push_back(assertActivity("Home"));
+      // Folders are opened from the Library tab, and Back returns there.
+      inputScript.push_back(assertActivity(mode == FileBrowserActivity::Mode::Books ? "Library" : "Home"));
     }
     openBrowser("/books/back-swipe", FileBrowserActivity::Mode::Books);
     const int rowY = TouchHeaderBackButton::contentTop(renderer, mappedInputManager) +
