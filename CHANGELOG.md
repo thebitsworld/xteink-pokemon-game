@@ -25,6 +25,8 @@
 
 ### Fixed
 
+- **Ruby text (furigana) stays on its own word** when an earlier word of the paragraph was divided at the end of a line; it moved
+  one word on, or one back.
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.
 - **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
