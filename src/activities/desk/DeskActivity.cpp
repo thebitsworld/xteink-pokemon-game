@@ -542,7 +542,9 @@ void DeskActivity::onExit() {
     // The job ended in between: its results are written, only its own `done` is still on the way.
     if (!jobLeftRunning) netJob->done = true;
   }
-  if (!jobLeftRunning && !netHandover.jobRunning()) deskweather::setCancel(false);  // beforeScreen() may have set it
+  // Nothing left to cancel (beforeScreen() may have asked too). A job that has just ended may still count as running;
+  // without one of its own, Desk leaves alone the flag of a job that an earlier Desk left behind.
+  if (!jobLeftRunning && (netBusy || !netHandover.jobRunning())) deskweather::setCancel(false);
   netUserAsked = false;  // leaving: no Wi-Fi picker
   if (!jobLeftRunning) applyNetJob();
   netBusy = false;

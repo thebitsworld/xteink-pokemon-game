@@ -23,7 +23,7 @@ void forgetStayConnected();
 
 // The saved network to join: with one saved, that one; with more, a scan (blocking, ~2-3 s) picks the last joined
 // if it is in range, else the strongest saved one in range, else the last joined (a hidden network never shows in a
-// scan). nullopt: no network saved.
+// scan). Another scan running: the last joined, without one of its own. nullopt: no network saved.
 // `cancelled`: asked during the scan; true breaks it off (nullopt).
 std::optional<WifiCredential> pickSavedNetwork(bool (*cancelled)() = nullptr);
 // WiFi.mode(STA) + WiFi.begin(pickSavedNetwork()). Returns what it joins, nullopt when nothing is saved. Call it

@@ -3,6 +3,8 @@
 #include <I18n.h>
 #include <Logging.h>
 
+#include <atomic>
+
 #ifndef SIMULATOR
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -16,6 +18,9 @@
 namespace {
 bool g_stayConnected = false;
 bool noJob() { return false; }
+#ifndef SIMULATOR
+std::atomic<bool> g_picking{false};  // a task is in pickSavedNetwork()'s scan
+#endif
 }  // namespace
 
 // The strong definition of lib/hal/HalWifi.cpp's weak hook.
@@ -35,10 +40,19 @@ std::optional<WifiCredential> pickSavedNetwork(bool (*cancelled)()) {
   return lastCredential ? lastCredential : WIFI_STORE.getCredentialAt(0);
 #else
   WiFi.mode(WIFI_STA);
+  // Another task scans (Desk's job while the quick panel's Wi-Fi button is pressed): its results and their end are
+  // its own, so no second scan and no scanDelete() here.
+  const auto lastJoined = [&] { return lastCredential ? lastCredential : WIFI_STORE.getCredentialAt(0); };
+  if (g_picking.exchange(true)) return lastJoined();
+  struct Picking {
+    ~Picking() { g_picking = false; }
+  } picking;
+  if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) return lastJoined();  // a screen's scan
   const uint32_t t0 = millis();
   int found = WiFi.scanNetworks(/*async=*/cancelled != nullptr, /*show_hidden=*/false);
   bool stopped = false;
-  while (found == WIFI_SCAN_RUNNING) {  // only with `cancelled`
+  // Without `cancelled` the call above has waited for the scan already.
+  while (found == WIFI_SCAN_RUNNING && cancelled != nullptr) {
     if (!stopped && cancelled()) {
       esp_wifi_scan_stop();  // the scan then ends within moments, with what it found so far
       stopped = true;
@@ -66,7 +80,7 @@ std::optional<WifiCredential> pickSavedNetwork(bool (*cancelled)()) {
     }
   }
   WiFi.scanDelete();
-  if (!best) best = lastCredential ? lastCredential : WIFI_STORE.getCredentialAt(0);
+  if (!best) best = lastJoined();
   LOG_INF("WIFICTL", "scan %d networks in %lu ms: joining %s", found, static_cast<unsigned long>(millis() - t0),
           best ? best->ssid.c_str() : "-");
   return best;
