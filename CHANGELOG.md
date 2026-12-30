@@ -15,6 +15,10 @@
   X4 Classic and Metalio E-INK4 Plus everywhere; on the X3 and X4 only in a book, as Bluetooth runs only there. Everywhere
   else the keyboard turns pages and moves through menus as before.
 
+- **Lay Out Books While Charging also starts when the charger is connected to a sleeping reader** (the setting is off by
+  default): the sleep screen stays, Power opens the reader at any time, and it goes back to sleep when the books are done.
+  Not tried on a reader yet.
+
 ### Changed
 
 - **JPEG pictures in books look smoother**: finer dots instead of a visible grid, and thin lines and small letters in

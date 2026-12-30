@@ -18,7 +18,7 @@ constexpr size_t kMaxBytes = 64 * 1024;  // then the file starts over
 constexpr uint32_t kMagic = 0x50574C31;  // "PWL1"
 constexpr uint32_t kSlots = 24;
 
-enum Kind : uint8_t { Boot = 'B', SleepAgain = 'S', DeskExit = 'D' };
+enum Kind : uint8_t { Boot = 'B', SleepAgain = 'S', DeskExit = 'D', ChargeBoot = 'C' };
 // Flags: Boot 1 desk armed, 2 short press wakes, 4 Power down at boot; DeskExit 1 power off, 2 USB.
 struct Entry {
   uint8_t kind;
@@ -62,6 +62,8 @@ void noteDeskExit(const uint32_t heldMs, const bool powerOff, const bool usb) {
   push({DeskExit, 0, 0, static_cast<uint8_t>((powerOff ? 1 : 0) | (usb ? 2 : 0)), heldMs});
 }
 
+void noteChargeBoot(const uint8_t end, const uint32_t uptimeMs) { push({ChargeBoot, 0, 0, end, uptimeMs}); }
+
 void flush() {
   if (magic != kMagic || count == 0 || count > kSlots) return;
   {
@@ -95,6 +97,10 @@ void flush() {
       case DeskExit:
         n = snprintf(line, sizeof(line), "%s desk exit held=%lums -> %s%s\n", when, static_cast<unsigned long>(e.ms),
                      e.flags & 1 ? "power off" : "Desk", e.flags & 2 ? " (usb)" : "");
+        break;
+      case ChargeBoot:
+        n = snprintf(line, sizeof(line), "%s charger plugged in asleep, books laid out: end=%u at ms=%lu\n", when,
+                     e.flags, static_cast<unsigned long>(e.ms));
         break;
       default:
         break;

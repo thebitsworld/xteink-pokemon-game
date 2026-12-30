@@ -349,6 +349,78 @@ def write_long_chapter_book(target: Path, chapters: int = 1) -> None:
                           f"<head><title>c</title></head><body>{''.join(body)}</body></html>")
 
 
+def check_charge_boot(program: Path, args: argparse.Namespace) -> str | None:
+    """A sleeping reader whose charger is plugged in (runChargeBoot, PLAN 260): one process for each boot. The fault found."""
+    with tempfile.TemporaryDirectory(prefix="crossink-sim-charge-boot-") as temp_dir_name:
+        temp_root = Path(temp_dir_name)
+        card = temp_root / "fs_"
+        data = card / ".crosspoint"
+        data.mkdir(parents=True)
+        (card / "books").mkdir()
+        write_long_chapter_book(card / "books" / "long.epub", chapters=4)
+        (data / "crossink-settings.json").write_text(json.dumps({"layOutWhileCharging": 1}))
+        state = data / "state.json"
+        state.write_text(json.dumps({"openEpubPath": "/books/long.epub", "lastSleepFromReader": True,
+                                     "showBootScreen": False, "welcomeStep": 255}))
+        tries = data / "charge-layout-tries.bin"
+
+        def chapters() -> dict[str, int]:
+            return {str(f): f.stat().st_mtime_ns for f in data.rglob("*") if f.is_file() and "layout" in f.parent.parts}
+
+        def boot(**extra: str) -> str:
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("CROSSINK_SIM", "CROSSPOINT_SIM"))}
+            env.update(CROSSPOINT_SIM_SD=str(card), **extra)
+            if args.headless:
+                env.setdefault("SDL_VIDEODRIVER", "dummy")
+            proc = subprocess.run([str(program)], cwd=temp_root, env=env, text=True, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, timeout=120)
+            print(proc.stdout, end="")
+            if proc.returncode != 0 or any(pattern in proc.stdout for pattern in CRASH_PATTERNS):
+                raise RuntimeError(f"exit code {proc.returncode}")
+            return proc.stdout
+
+        try:
+            before = state.read_bytes()
+            # Power in the middle of the work opens the reader; what was laid out stays.
+            out = boot(CROSSINK_SIMULATOR_CHARGE_BOOT="cable", CROSSPOINT_SIM_INPUT_SCRIPT="1:POWER:900",
+                       CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE="4000:QUIT")
+            if "Power while on the charger: restarting" not in out or "Back to sleep" in out:
+                return "Power did not open the reader"
+            state.write_bytes(before)
+            for file in chapters():
+                Path(file).unlink()
+
+            out = boot(CROSSINK_SIMULATOR_CHARGE_BOOT="crashed")
+            if "Back to sleep" not in out or chapters():
+                return "it laid books out after a crash"
+            tries.write_bytes(bytes([1, 1]))
+            boot(CROSSINK_SIMULATOR_CHARGE_BOOT="cable")
+            tries.write_bytes(bytes([5, 0]))
+            boot(CROSSINK_SIMULATOR_CHARGE_BOOT="cable")
+            if chapters():
+                return "it went on after a try that did not end, or after too many"
+
+            tries.unlink()
+            settings = (data / "crossink-settings.json").read_bytes()
+            out = boot(CROSSINK_SIMULATOR_CHARGE_BOOT="cable")
+            done = chapters()
+            if "Back to sleep" not in out or len(done) != 4:
+                return f"{len(done)} chapters of 4"
+            if tries.read_bytes() != bytes([1, 0]):
+                return "the try was not closed"
+            if state.read_bytes() != before or (data / "crossink-settings.json").read_bytes() != settings:
+                return "the reader's state or settings changed"
+            if "plugged in asleep, done" not in (data / "charge-layout-log.txt").read_text():
+                return "no line in the log"
+
+            boot(CROSSPOINT_SIM_WAKE_REASON="power", CROSSPOINT_SIM_INPUT_SCRIPT="5000:QUIT")
+            if chapters() != done:
+                return "the reader laid the chapters out again"
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            return str(error)
+    return None
+
+
 def write_nested_contents_book(target: Path) -> None:
     """Six short chapters whose table of contents has two levels (TocFoldingSmokeTest.cpp), over the copied fixture."""
     parts = [("Foreword", []), ("Part 1", ["Chapter 1.1", "Chapter 1.2"]), ("Part 2", ["Chapter 2.1"])]
@@ -424,6 +496,12 @@ def run_smoke(args: argparse.Namespace) -> int:
         print(f"Simulator binary not found: {program}", file=sys.stderr)
         print(f"Run: pio run -e {args.env}", file=sys.stderr)
         return 2
+
+    if args.charging_layout:
+        fault = check_charge_boot(program, args)
+        if fault is not None:
+            print(f"Charger plugged in while asleep: {fault}", file=sys.stderr)
+            return 2
 
     with tempfile.TemporaryDirectory(prefix="crossink-sim-smoke-") as temp_dir_name:
         temp_root = Path(temp_dir_name)
@@ -928,7 +1006,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--frontlight-captures", help="Directory for frontlight layout framebuffer captures (PGM)")
     parser.add_argument("--opds-catalog", action="store_true", help="Check OPDS catalog release and download return flows")
     parser.add_argument("--support-export", action="store_true", help="Check support export privacy, scopes, cancellation and failure preservation")
-    parser.add_argument("--charging-layout", action="store_true", help="Check books laid out while asleep on a charger: stops, finishes, keeps settings, and the reader takes the chapters")
+    parser.add_argument("--charging-layout", action="store_true", help="Check books laid out while asleep on a charger: stops, finishes, keeps settings, and the reader takes the chapters; the same for a charger plugged in while asleep")
     parser.add_argument("--toc-folding", action="store_true", help="Check folding a table of contents of two levels with the keys: what a hold does, the chapter opened, and what is kept")
     parser.add_argument("--bluetooth-typing", action="store_true", help="Check that a Bluetooth keyboard types in the text entry screen and nowhere else")
     parser.add_argument("--file-moves", action="store_true", help="Check that reading data follows a book moved from the web page or over WebDAV")

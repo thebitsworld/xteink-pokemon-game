@@ -178,7 +178,7 @@ class HalGPIO {
 #endif
   void setSharedConfirmPowerShortPressEmitsPower(bool enabled);
 
-#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+#ifndef SIMULATOR
   bool isPowerButtonPhysicallyPressed() const { return inputMgr.isPowerButtonPhysicallyPressed(); }
 #endif
 
