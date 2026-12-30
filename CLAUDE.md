@@ -22,7 +22,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     Section cache 165 / 0xB5. Checked at
     36f87eca4: 3333 host tests without a failure, 17 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-9-36f87eca4 (flash X3 97.1%, X4 Pro 97.7%, X4 Classic 94.6%, Plus 91.2%). On no real reader.
-  - **Batch 10 (2026-12-30): 254, 255, 256, 257 done and reviewed, merged in main (845404258, owner's yes), not pushed, not released.**
+  - **Batch 10 (2026-12-30): 254, 255, 256, 257 done and reviewed, merged in main (845404258) and pushed, not released.**
+    Batch 11 (217, 219, 228, 258) begun the same evening, branches in PLAN "Việc đã chọn"; 259 (HTTPS certificates): the owner said no.
     Branches: `feat/toc-folding`, `feat/word-hold-actions`, `feat/bluetooth-typing`, `feat/resume-downloads`. 251 and 252 were tried and dropped
     (PLAN "Đã bỏ"; `feat/image-dither` and `feat/one-pass-gray` keep the trials and their measuring tools, never merge them).
     Checked at 21dd588a8: 3481 host tests, 21 smoke routes, four firmwares in C:/Users/VuTQ/firmware-builds/batch-10-21dd588a8 (flash X3 97.4%,
@@ -127,7 +128,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   bands: `EpdStagger::shear`); Vạn Quyển trial days bar drawn only when it fits (PLAN 196). Neither seen on a unit yet.
 - **v2.16.0 (2026-12-18, after 2.15.0):** Bluetooth remotes and gamepads work on the Plus (PLAN 8: NimBLEIdf
   `beginOp` handed out "finished" tickets after the connect, so every GATT step timed out; owner tried a ShanWan Q36);
-  X4 Classic writes `/.crosspoint/power-log.txt` (PLAN 194 b, `src/util/PowerWakeLog.*`; waiting for a reporter's
+  X4 Classic writes `/.crosspoint/power-log.txt` (PLAN 194 b, `src/util/PowerWakeLog.*`; not followed up any more, owner 2026-12-30: a reporter's
   file); Desk's `drawn` line in desk-battery.csv gains `-p<controller> -m<F/H/f>` (PLAN 194 a,
   `PanelDriver::lastRefreshMode`); Plus screen sweep, off by default (PLAN 197, `plusScreenAnimation`, not yet seen on a unit).
   `flash_plus.py log` no longer resets the Plus (pyserial's default DTR/RTS reset it). The Plus runs a Bluetooth
