@@ -318,6 +318,17 @@ TEST_F(BluetoothInput, ADropTheMainLoopNeverSawLetsTheKeyGo) {
   EXPECT_EQ(typed(), "a");
 }
 
+// The automatic reconnect can win the race against the user's pick in the menu.
+TEST_F(BluetoothInput, PickingTheKeyboardThatHasJustLinkedKeepsIt) {
+  proveKeyboard();
+  link(DEVICE);
+  EXPECT_TRUE(fakeble::host().isConnected());
+  press(W, true);
+  EXPECT_EQ(typed(), "w");
+  link(OTHER);  // and another one takes its place
+  EXPECT_STREQ(fakeble::host().connectedAddr(), OTHER);
+}
+
 TEST_F(BluetoothInput, AKeyboardThatComesBackTypesFromItsFirstKey) {
   proveKeyboard();
   hold({A});

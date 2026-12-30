@@ -109,6 +109,27 @@ void testKeyboardPressIsOneKeyEvent() {
   CHECK(!host().popKey(ev));
 }
 
+// xteink-pokemon: an automatic reconnect can link up just before the user picks a device in the menu.
+void testConnectWhileLinked() {
+  fakeble::resetWorld();
+  serveRemote(kKeyboardMap, sizeof kKeyboardMap);
+  CHECK(fakeble::beginHost());
+  CHECK(fakeble::connectTo(kRemote));
+  const size_t before = fakeble::connectCalls();
+
+  CHECK(fakeble::connectTo(kRemote));  // the same one: the link stays
+  CHECK(host().isConnected());
+  CHECK(fakeble::connectCalls() == before);
+  sendKeys(0x4B);
+  freeink::KeyEvent ev;
+  CHECK(host().popKey(ev));
+
+  const char* other = "AA:BB:CC:DD:EE:77";
+  CHECK(fakeble::connectTo(other));  // another one: the old link goes first
+  CHECK(host().isConnected());
+  CHECK(std::strcmp(host().connectedAddr(), other) == 0);
+}
+
 // A peer that returns nothing for a search for the HID service UUID (Flic) still
 // connects: listing all its services finds it.
 void testHidFoundByListingWhenUuidSearchFails() {
@@ -1263,6 +1284,7 @@ void testRemoteButtonProfiles() {
 int main() {
   testRemoteButtonProfiles();
   testKeyboardPressIsOneKeyEvent();
+  testConnectWhileLinked();
   testHidFoundByListingWhenUuidSearchFails();
   testEndDuringPairingDoesNotDeleteTaskInsideNimble(fakeble::Stage::Security);
   testEndDuringPairingDoesNotDeleteTaskInsideNimble(fakeble::Stage::Discovery);

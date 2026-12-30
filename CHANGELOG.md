@@ -45,6 +45,8 @@
 - **Swiping up from the bottom edge in Folders and File Transfer** goes to Home, as everywhere outside a book, not to the Library.
 - **Letters too close together in some pairs** (kerning): fixed for TTF / OTF fonts. Card fonts made before keep it until they
   are made again.
+- **Picking a Bluetooth device just as it reconnects by itself** keeps it connected; it could end up not working until
+  connected again.
 
 ## [2.21.0] - 2026-12-29
 

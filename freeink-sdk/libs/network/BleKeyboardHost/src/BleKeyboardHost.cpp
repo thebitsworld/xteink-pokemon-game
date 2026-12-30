@@ -1256,13 +1256,23 @@ bool BleKeyboardHost::armBondedReconnect(const PickPolicy policy, const char* pr
 bool BleKeyboardHost::connectInternal(const char* addr, const bool explicitRequest) {
   if (!begun_ || !addr) return false;
   // The app's own request ends an automatic attempt still dialling, as a pairing scan does.
-  if (explicitRequest && g_connecting && !stopConnectInFlight()) return false;
+  // xteink-pokemon: or it has just linked up. NimBLE refuses to connect a linked client, and that failure marked the
+  // host as not connected with the link still open: keep the link when it is to this peer, else drop it first.
+  bool linkedHere = false;
+  if (explicitRequest) {
+    portENTER_CRITICAL(&g_mux);
+    linkedHere = connected_ && strncmp(connAddr_, addr, sizeof(connAddr_)) == 0;
+    portEXIT_CRITICAL(&g_mux);
+  }
+  if (explicitRequest && !linkedHere && (g_connecting || connected_) && !stopConnectInFlight()) return false;
   if (!begun_ || !g_connTask || g_connecting) return false;  // end() may have run during the wait
   if (explicitRequest) {
     portENTER_CRITICAL(&g_mux);
     clearReconnectPlansLocked();
     g_autoReconnect = true;
+    if (linkedHere) connectFailed_ = false;
     portEXIT_CRITICAL(&g_mux);
+    if (linkedHere) return true;
   }
 
   uint8_t type = 0;
