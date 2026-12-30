@@ -11,6 +11,7 @@ add_executable(AssetCompanionStoreTest AssetCompanionStoreTest.cpp
 target_include_directories(AssetCompanionStoreTest PRIVATE stubs ${REPO_ROOT}/src/network ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/AssetCatalog ${REPO_ROOT}/lib/AssetCompanionIndex ${REPO_ROOT}/lib/Memory)
 target_compile_features(AssetCompanionStoreTest PRIVATE cxx_std_20)
-target_compile_options(AssetCompanionStoreTest PRIVATE -Wall -Wextra -Werror -Wno-deprecated-declarations -UNDEBUG)
+target_compile_options(AssetCompanionStoreTest PRIVATE -Wall -Wextra -Werror -Wno-deprecated-declarations -Wno-error=restrict
+  -UNDEBUG)  # GCC 14 sees an overlap in snprintf between two members of one struct that is not there
 target_link_libraries(AssetCompanionStoreTest PRIVATE OpenSSL::Crypto)
 add_test(NAME AssetCompanionStoreTest COMMAND AssetCompanionStoreTest)
