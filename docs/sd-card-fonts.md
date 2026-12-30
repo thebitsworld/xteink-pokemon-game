@@ -51,6 +51,13 @@ into the site. Locally (WSL, a Linux clone):
     python3 lib/EpdFont/scripts/build-sd-fonts.py --output-dir ~/fonts-out --clean \
       --manifest --base-url https://github.com/thebitsworld/xteink-pokemon-fonts/releases/download/sd-fonts-m1-b4/
 
+When a published family changes, raise its `revision` in `sd-fonts.yaml`. **Download Fonts** offers an update only
+when a file's size differs from the catalog, and cached chapters are laid out again only when a font file's header or
+style table differs; new kerning values alone can leave both as they were. The revision changes the header and adds
+that many bytes to the file. The release tag stays: a new one (another version in `cpfont_version.py`) is for a changed
+file format, and released firmware would never look there. Compare the new files with the published ones first:
+`python3 scripts/dev/compare_cpfonts.py <published> <new>` (needs numpy).
+
 Publish only fonts whose license allows it (SIL OFL, Apache 2.0). Never publish
 fonts taken from other devices, such as Bookerly.
 
