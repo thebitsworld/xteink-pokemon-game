@@ -69,6 +69,7 @@ add_subdirectory(footnote_cache)
 add_subdirectory(manual_page_turn_guard)
 add_subdirectory(readaloud)
 add_subdirectory(audiobook)
+add_subdirectory(voice_recorder)
 add_subdirectory(sleep_wake_policy)
 add_subdirectory(directory_iteration_result)
 add_subdirectory(dictionary_lookup_policy)
@@ -163,6 +164,7 @@ add_subdirectory(pxc_v2)
 add_subdirectory(memory_policy)
 add_subdirectory(epub_grayscale)
 add_subdirectory(ui_preview)
+add_subdirectory(line_break_eval)
 add_subdirectory(ui_symbol_fallback)
 add_subdirectory(absolute_grayscale)
 add_subdirectory(buffered_file)
@@ -300,6 +302,8 @@ add_subdirectory(book_list_facts)
 
 add_test(NAME GposKerningTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_gpos_kerning.py)
+add_test(NAME SdFontRevisionTest
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_sd_font_revision.py)
 add_test(NAME LanguageBundleTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_language_bundle.py)
 add_test(NAME ReaderRestartStatsRegression

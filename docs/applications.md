@@ -66,8 +66,8 @@ saved data in `apps-data/`, the list settings in `apps-settings.bin`, and the Ap
 ## Using apps
 
 - The **Apps** tab shows a grid of tiles: what is built into the firmware - **Desk**, **Photo Slideshow**,
-  **Plugins** (when switched on in Settings > Apps & features > Plugins) and on the Plus **Audiobooks** and the
-  **AI assistant** - then every installed app with its icon. The Pokémon game has its own tab. The **Store** and **App Settings** are buttons
+  **Plugins** (when switched on in Settings > Apps & features > Plugins) and on the Plus **Audiobooks**, the
+  **Voice recorder** and the **AI assistant** - then every installed app with its icon. The Pokémon game has its own tab. The **Store** and **App Settings** are buttons
   beside the title on touch readers and the last tiles on button readers. App Settings sorts the installed
   apps alphabetically or by how often each one is used. Settings > Apps & features switches the Pokémon
   game, the Lua apps and the slideshow on or off. On button readers Left/Right and Up/Down move through the
@@ -102,6 +102,28 @@ pull-down panel then shows its title and controls, and the Apps tile goes back t
 Press **Power** while it plays to lock the screen ("Now playing", frontlight off) and keep
 listening; Power again unlocks. Listening counts as reading time for your stats, streak and
 Pokémon.
+
+## Voice recorder (Metalio Plus)
+
+**Apps > Voice recorder** records with the reader's microphone into WAV files in `/recordings`
+on the SD card, which any computer plays (16 kHz, mono, about 1.9 MB a minute). Not tried on a
+reader yet.
+
+Tap **Record** to start; nothing else starts a recording, and the screen shows it all the time.
+**Stop and save**, Back and the Power button all stop and save. The reader does not fall asleep
+while it records. The time on the screen moves every 5 seconds in the first minute and every 30
+after it; tap it to see it now. A reminder that comes up meanwhile vibrates and blinks without
+sound, and the recording goes on. An audiobook or read aloud stops first, and Bluetooth headphones
+are let go: their mode has no microphone. Playing a recording connects them again.
+
+A recording is named after the date and time it began (a number when the clock was never set).
+Tap one to play it: play / pause, stop, 10 seconds back and forward, a tap on the bar, the volume
+(also on the side keys), **Sound output**, **Rename** and **Delete**. When the output is changed
+or the headphones drop out while it plays, it pauses; play goes on from there.
+
+One recording lasts at most 4 hours. When the card is full, the microphone fails or the battery is
+almost empty, what was recorded so far is saved and the screen says why. If the power is lost in the
+middle, the file is put right the next time the list opens; at most about the last 5 seconds are missing.
 
 ## Writing apps
 

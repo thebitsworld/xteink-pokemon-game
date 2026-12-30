@@ -14,14 +14,34 @@
 - **Type with a Bluetooth keyboard** wherever the on-screen keyboard opens: Wi-Fi passwords, search, names. On the X4 Pro,
   X4 Classic and Metalio E-INK4 Plus everywhere; on the X3 and X4 only in a book, as Bluetooth runs only there. Everywhere
   else the keyboard turns pages and moves through menus as before.
+- **Lay Out Books While Charging also starts when the charger is connected to a sleeping reader** (the setting is off by
+  default): the sleep screen stays, Power opens the reader at any time, and it goes back to sleep when the books are done.
+  Not tried on a reader yet.
+
+- **Voice recorder** (Metalio E-INK4 Plus, Apps > Voice recorder): record with the microphone, save as WAV in `/recordings`,
+  play back, rename, delete. Power or Back stops and saves; a recording cut by a power loss stays usable. Not tried on a
+  reader yet.
 
 ### Changed
 
+- **JPEG pictures in books look smoother**: finer dots instead of a visible grid, and thin lines and small letters in
+  pictures stay whole when the picture is scaled down. Every picture is prepared once more the first time you see it. On the
+  Metalio E-INK4 Plus only in black and white, as its pictures have 16 grays.
 - **The reader's own hotspot has a password.** The QR code on the screen holds it, so joining is still one scan; without
   a camera, type the password shown. Settings > Connections > New Hotspot Password makes another one.
+- **More even word gaps with Hyphenation on**: the lines of a paragraph are now chosen together, as they already were with it
+  off, so there are fewer lines with wide gaps and, on average, fewer hyphens. Every chapter is laid out again once after
+  the update.
+- **Read aloud settings** (Metalio E-INK4 Plus) show each value on the right, as the other Settings pages do.
 
 ### Fixed
 
+- **Ruby text (furigana) stays on its own word** when an earlier word of the paragraph was divided at the end of a line; it moved
+  one word on, or one back.
+- **A check for updates that fails** says so, not "Update failed"; a release with no file for the reader counts as no update.
+- **Wi-Fi Networks**: the title, the MAC address and the networks start at the same left edge.
+- **Vạn Quyển without the art pack**: the text of the cave page no longer runs under its buttons in landscape; what has no room there is on the Tu luyện page, now shown without the art too.
+- **Vietnamese texts** place tone marks one way everywhere ("hóa", "hủy", "khỏe"); the automatic voice's name is no longer cut.
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.
 - **Leaving Desk while it is still downloading** no longer switches Wi-Fi off under the next screen, such as Sync, a

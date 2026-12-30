@@ -65,10 +65,10 @@ Hãy làm mỗi việc như thể đó là việc cuối cùng của đời mìn
 Một đời sống không được suy xét thì không đáng sống. — Socrates
 Sự thông thái bắt đầu từ điều ngạc nhiên. — Socrates
 Gốc của học vấn thì đắng, nhưng quả của nó thì ngọt. — Aristotle
-Hạnh phúc tuỳ thuộc vào chính ta. — Aristotle
+Hạnh phúc tùy thuộc vào chính ta. — Aristotle
 Không ai tắm hai lần trên cùng một dòng sông. — Heraclitus
 Tri thức là sức mạnh. — Francis Bacon
-Có sách chỉ để nếm, có sách để nuốt, và vài cuốn phải nhai kỹ mà tiêu hoá. — Francis Bacon
+Có sách chỉ để nếm, có sách để nuốt, và vài cuốn phải nhai kỹ mà tiêu hóa. — Francis Bacon
 Đọc sách làm nên người đầy đủ, trò chuyện làm nên người lanh lợi, viết làm nên người chính xác. — Francis Bacon
 Tôi tư duy, vậy tôi tồn tại. — René Descartes
 Đọc sách hay như trò chuyện với những người tài giỏi nhất của các thế kỷ trước. — René Descartes
@@ -82,7 +82,7 @@ Tôi không thể sống thiếu sách. — Thomas Jefferson
 Sách là những người bạn lặng lẽ và bền bỉ nhất. — Charles W. Eliot
 Ai có lý do để sống thì chịu được hầu như mọi cảnh sống. — Friedrich Nietzsche
 Không có gì vĩ đại từng đạt được mà thiếu nhiệt huyết. — Ralph Waldo Emerson
-Hãy đơn giản, đơn giản hoá. — Henry David Thoreau
+Hãy đơn giản, đơn giản hóa. — Henry David Thoreau
 Không phải điều ta nhìn, mà là điều ta thấy, mới đáng kể. — Henry David Thoreau
 Can đảm là chống lại nỗi sợ, làm chủ nỗi sợ, chứ không phải không biết sợ. — Mark Twain
 Tất cả chúng ta đều nằm dưới rãnh, nhưng vài người trong chúng ta đang ngắm sao. — Oscar Wilde
@@ -98,4 +98,4 @@ Mỗi ngày ít nhất hãy nghe một bài hát, đọc một bài thơ hay, ng
 Kiên nhẫn thì đắng, nhưng quả của nó thì ngọt. — Jean-Jacques Rousseau
 Ngọn bút mạnh hơn lưỡi gươm. — Edward Bulwer-Lytton
 Sách là con ong chở phấn hoa từ trí óc này sang trí óc khác. — James Russell Lowell
-Đọc không suy nghĩ cũng như ăn không tiêu hoá. — Edmund Burke
+Đọc không suy nghĩ cũng như ăn không tiêu hóa. — Edmund Burke

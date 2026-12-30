@@ -368,7 +368,7 @@ std::string AiWifiBegin(bool* started) {
 std::string AiWifiWait(const std::atomic<bool>* cancel, int timeout_ms) {
     const int64_t t0 = esp_timer_get_time();
     while (WiFi.status() != WL_CONNECTED && (esp_timer_get_time() - t0) / 1000 < timeout_ms) {
-        if (cancel && cancel->load()) return AiText("Cancelled", "Đã huỷ");
+        if (cancel && cancel->load()) return AiText("Cancelled", "Đã hủy");
         vTaskDelay(pdMS_TO_TICKS(50));
     }
     if (WiFi.status() != WL_CONNECTED) {

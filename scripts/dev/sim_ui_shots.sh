@@ -33,7 +33,7 @@ DEFAULT_STATE='{"releaseNotesSeen":4}'
 echo "${STATE_JSON:-$DEFAULT_STATE}" > "$CARD/fs_/.crosspoint/state.json"
 
 # CARD_COPY="<file or folder>:<card path>;..." copies files or folders onto the card (a /quotes.txt, /pokemon art).
-for pair in ${CARD_COPY:+${CARD_COPY//;/ }}; do mkdir -p "$CARD/fs_$(dirname "${pair#*:}")"; cp -r "${pair%%:*}" "$CARD/fs_${pair#*:}"; done
+for pair in ${CARD_COPY:+${CARD_COPY//;/ }}; do mkdir -p "$CARD/fs_$(dirname "${pair#*:}")"; cp -rp "${pair%%:*}" "$CARD/fs_${pair#*:}"; done
 
 # WEATHER=1: a fresh Desk weather report on the card (Today's weather bar), "Hà Nội", 24°, AQI 62.
 if [ "${WEATHER:-0}" = 1 ]; then

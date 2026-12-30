@@ -181,7 +181,7 @@ class VanQuyenActivity final : public Activity {
   bool lifeLine(char* out, size_t size) const;
 
   void renderText(bool clearGray);
-  void renderDetails();
+  void renderDetails(bool art);
   // False when the art is missing or unreadable: render() then uses the text page.
   bool renderCave(const char* artPath);
   // The breakthrough screen (the whole storm); false without its art.

@@ -30,7 +30,7 @@ Mỗi ô là tường (tô đen), trống (chấm nhỏ) hoặc chưa biết (đ
 
 Nút bấm (X3/X4): Left/Right và nút cạnh Up/Down di chuyển con trỏ (đi quá mép thì vòng sang phía bên kia). Confirm đổi ô theo vòng: tường, trống, chưa biết. Back mở menu; bản đồ đang giải được giữ lại. Khi đã giải xong, Confirm tạo bản đồ mới.
 
-Cảm ứng (X4 Pro): công tắc Wall/Open ở trên cùng chọn loại dấu mỗi lần chạm. Chạm một ô để đánh dấu, chạm lại để xoá. Menu ở góc trên bên phải. Khi đã giải xong, chạm vào bản đồ để chơi bản mới.
+Cảm ứng (X4 Pro): công tắc Wall/Open ở trên cùng chọn loại dấu mỗi lần chạm. Chạm một ô để đánh dấu, chạm lại để xóa. Menu ở góc trên bên phải. Khi đã giải xong, chạm vào bản đồ để chơi bản mới.
 
 ## Mẹo cho người mới
 

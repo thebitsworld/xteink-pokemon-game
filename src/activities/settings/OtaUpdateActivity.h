@@ -26,7 +26,8 @@ class OtaUpdateActivity : public Activity {
   State state = WIFI_SELECTION;
   ScreenTransitionRefresh screenTransitionRefresh;
   unsigned int lastUpdaterPercentage = UNINITIALIZED_PERCENTAGE;
-  StrId failureMessage = StrId::STR_UPDATE_FAILED;
+  // Until an update is started, what can fail is the check.
+  StrId failureMessage = StrId::STR_UPDATE_CHECK_FAILED;
   OtaUpdater updater;
 
   void onWifiSelectionComplete(bool success);

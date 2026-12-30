@@ -37,6 +37,7 @@
 #include "SilentRestart.h"
 #include "StatsUploadSmokeTest.h"
 #include "TocFoldingSmokeTest.h"
+#include "VoiceRecorderSmokeTest.h"
 #include "UpstreamFeatureSmokeTest.h"
 #include "util/DictionaryRegistry.h"
 #include "util/ImageDisplayMode.h"
@@ -9222,6 +9223,7 @@ class SimulatorSmokeTest {
     if (tickFileMoveSmokeTest()) return;
     if (tickTocFoldingSmokeTest()) return;
     if (tickBluetoothTypingSmokeTest()) return;
+    if (tickVoiceRecorderSmokeTest()) return;
 
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();

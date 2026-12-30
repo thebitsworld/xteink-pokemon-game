@@ -8,6 +8,7 @@
 #include <Memory.h>
 #include <MemoryBudget.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 
@@ -17,6 +18,7 @@
 
 #include "DirectPixelWriter.h"
 #include "DitherUtils.h"
+#include "JpegDiffusion.h"
 #include "PixelCache.h"
 
 namespace {
@@ -50,6 +52,7 @@ struct JpegContext {
 
   PixelCache cache;
   bool caching{false};
+  JpegDiffusion diffusion;  // xteink-pokemon: active() when the picture is averaged and error-diffused
   uint32_t lastYieldMs{0};
 };
 
@@ -184,6 +187,146 @@ constexpr int FP_SHIFT = 16;
 constexpr int32_t FP_ONE = 1 << FP_SHIFT;
 constexpr int32_t FP_MASK = FP_ONE - 1;
 
+// xteink-pokemon: error diffusion for the picture about to be decoded, as scaled-down PNGs get. `srcRows`: the most rows
+// of a decoded block. Only for a decode that is cached: the gray planes replay the cache, so they never see another
+// dither. Without enough memory the 4x4 matrix is used as before.
+void startDiffusion(JpegContext& ctx, const int srcRows) {
+  const RenderConfig& config = *ctx.config;
+  ctx.diffusion.end();
+  if (!config.useDithering || !ctx.caching || config.cacheLevels || config.grayMap ||
+      ctx.renderer->getRenderMode() != GfxRenderer::BW ||
+      (!config.finalMonochrome && (!config.useGrayscale || ctx.renderer->isDisplayInverted())) ||
+      std::min(ctx.fineScaleFPX, ctx.fineScaleFPY) < FP_ONE / 8) {
+    return;
+  }
+  const int width = std::min(ctx.dstWidth, ctx.screenWidth - config.x) - std::max(0, -config.x);
+  if (width <= 0) return;
+  const int rows = static_cast<int>((int64_t{srcRows} * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
+  const size_t bytes = JpegDiffusion::bytesNeeded(width, rows);
+  const auto heap = MemoryBudget::snapshot();
+  if (heap.freeHeap < bytes + MemoryBudget::IMAGE_DECODER_HEADROOM || heap.maxAllocHeap < bytes + 512 ||
+      !ctx.diffusion.begin(width, rows, config.finalMonochrome)) {
+    LOG_INF("JPG", "No memory for error diffusion (%u bytes; %u free, %u max alloc)", static_cast<unsigned>(bytes),
+            static_cast<unsigned>(heap.freeHeap), static_cast<unsigned>(heap.maxAllocHeap));
+  }
+}
+
+// xteink-pokemon: a block through JpegDiffusion. Scaled down, a pixel is the mean of the source pixels that fall into it
+// (as ImageToneMapper does for PNG), also when they lie in several blocks.
+int drawDiffused(JpegContext& ctx, const JPEGDRAW& block, const uint8_t* pixels) {
+  const RenderConfig& config = *ctx.config;
+  JpegDiffusion& diffusion = ctx.diffusion;
+  const int srcW = ctx.scaledSrcWidth, srcH = ctx.scaledSrcHeight, dstW = ctx.dstWidth, dstH = ctx.dstHeight;
+  const int stride = block.iWidth, blockX = block.x, blockY = block.y;
+  const int srcXEnd = blockX + block.iWidthUsed, srcYEnd = blockY + block.iHeight;
+  // Source columns (rows) firstOf(x) to firstOf(x + 1) fall into column (row) x.
+  const auto firstOf = [](const int x, const int src, const int dst) { return (x * src + dst - 1) / dst; };
+
+  // The part of the picture that is kept, and what this block completes; column x1 (row y1) may go on in the next.
+  const int xMin = std::max(0, -config.x), xMax = std::min(dstW, ctx.screenWidth - config.x);
+  const int yMin = std::max(0, -config.y), yMax = std::min(dstH, ctx.screenHeight - config.y);
+  const bool enlarge = ctx.fineScaleFPX > FP_ONE || ctx.fineScaleFPY > FP_ONE;
+  const auto scaled = [enlarge](const int from, const int src, const int dst, const int32_t scale) {
+    if (from >= src) return dst;
+    return enlarge ? static_cast<int>((int64_t{from} * scale) >> FP_SHIFT) : from * dst / src;
+  };
+  const int x0 = scaled(blockX, srcW, dstW, ctx.fineScaleFPX), x1 = scaled(srcXEnd, srcW, dstW, ctx.fineScaleFPX);
+  const int y0 = scaled(blockY, srcH, dstH, ctx.fineScaleFPY), y1 = scaled(srcYEnd, srcH, dstH, ctx.fineScaleFPY);
+  if (x1 < xMin || x0 >= xMax || y1 < yMin || y0 >= yMax) return 1;
+  const int left = std::max(x0, xMin), end = std::min(x1, xMax);
+  const int top = std::max(y0, yMin), bottom = std::min(y1, yMax);
+  const bool moreX = !enlarge && x1 < xMax && firstOf(x1, srcW, dstW) < srcXEnd;
+  const bool moreY = !enlarge && y1 < yMax && firstOf(y1, srcH, dstH) < srcYEnd;
+  if (bottom + (moreY ? 1 : 0) - top > diffusion.rows()) return 0;
+
+  DirectPixelWriter pw;
+  pw.init(*ctx.renderer, config.useGrayscale, config.finalMonochrome);
+  if (ctx.caching && top < bottom && !ctx.cache.advanceTo(config.y + top - ctx.cache.originY)) ctx.caching = false;
+
+  const int columnStep = srcW / dstW, columnRest = srcW % dstW;
+  for (int y = top; y < bottom + (moreY ? 1 : 0); ++y) {
+    const int row = y - top;
+    uint8_t* gray = diffusion.grays(row, left - xMin);
+    if (enlarge) {
+      // Bilinear within the block, as in jpegDrawCallback.
+      const int32_t fromY = y * ctx.invScaleFPY, fy = fromY & FP_MASK;
+      const int sy = (fromY >> FP_SHIFT) - blockY;
+      const uint8_t* upper = pixels + std::clamp(sy, 0, block.iHeight - 1) * stride;
+      const uint8_t* lower = pixels + std::clamp(sy + 1, 0, block.iHeight - 1) * stride;
+      int32_t fromX = left * ctx.invScaleFPX;
+      for (int x = left; x < end; ++x, fromX += ctx.invScaleFPX) {
+        const int32_t fx = fromX & FP_MASK;
+        const int sx = (fromX >> FP_SHIFT) - blockX;
+        const int a = std::clamp(sx, 0, block.iWidthUsed - 1), b = std::clamp(sx + 1, 0, block.iWidthUsed - 1);
+        const int above = (upper[a] * (FP_ONE - fx) + upper[b] * fx) >> FP_SHIFT;
+        const int below = (lower[a] * (FP_ONE - fx) + lower[b] * fx) >> FP_SHIFT;
+        *gray++ = static_cast<uint8_t>((above * (FP_ONE - fy) + below * fy) >> FP_SHIFT);
+      }
+    } else if (srcW == dstW && srcH == dstH) {
+      memcpy(gray, pixels + (y - blockY) * stride + (left - blockX), end - left);
+    } else {
+      const int rowFirst = firstOf(y, srcH, dstH), rowEnd = firstOf(y + 1, srcH, dstH);
+      const uint8_t* const from = pixels + (std::max(rowFirst, blockY) - blockY) * stride;
+      const int lines = std::min(rowEnd, srcYEnd) - std::max(rowFirst, blockY);
+      const auto sumOf = [&](const int a, const int b) {
+        uint32_t sum = 0;
+        const uint8_t* p = from;
+        for (int i = 0; i < lines; ++i, p += stride) {
+          for (int sx = a; sx < b; ++sx) sum += p[sx - blockX];
+        }
+        return sum;
+      };
+      const bool begun = rowFirst < blockY, unfinished = y == y1;
+      uint16_t& piece = diffusion.rowPieces()[row];
+      // first and rest step through firstOf(x) without a division a pixel.
+      int first = firstOf(left, srcW, dstW), rest = (left * srcW + dstW - 1) % dstW;
+      uint32_t carried = first < blockX ? piece : 0;
+      uint16_t* columns = diffusion.columnSums() + (left - xMin);
+      // JPEGDEC halves until 1 or 2 source pixels a side are left: those without loops and divisions.
+      const bool small = columnStep == 1 && rowEnd - rowFirst <= 2;
+      const uint32_t shares[3] = {0, 65536u / (rowEnd - rowFirst), 65536u / (2 * (rowEnd - rowFirst))};
+      const uint8_t* const second = lines > 1 ? from + stride : nullptr;
+      for (int x = left; x < end; ++x, ++columns) {
+        int next = first + columnStep;
+        rest += columnRest;
+        if (rest >= dstW) {
+          rest -= dstW;
+          ++next;
+        }
+        uint32_t sum;
+        if (small && first >= blockX) {
+          const int at = first - blockX;
+          sum = from[at] + (second ? second[at] : 0);
+          if (next - first == 2) sum += from[at + 1] + (second ? second[at + 1] : 0);
+        } else {
+          sum = carried + sumOf(std::max(first, blockX), next);
+          carried = 0;
+        }
+        if (begun) sum += *columns;
+        if (unfinished) {
+          *columns = static_cast<uint16_t>(sum);
+        } else {
+          *gray++ = static_cast<uint8_t>(small ? sum * shares[next - first] >> 16
+                                               : sum / ((next - first) * (rowEnd - rowFirst)));
+        }
+        first = next;
+      }
+      piece = moreX && end == x1 ? static_cast<uint16_t>(carried + sumOf(std::max(first, blockX), srcXEnd)) : 0;
+      if (unfinished) break;
+    }
+    const auto span = diffusion.diffuse(row, left - xMin, end - xMin, end == xMax);
+    const int outX = config.x + xMin + span.x;
+    if (!config.cacheOnly) {
+      pw.beginRow(config.y + y);
+      pw.writeBwSpan(outX, span.values, span.count);
+    }
+    if (ctx.caching) {
+      ctx.cache.putSpan(outX - ctx.cache.originX, config.y + y - ctx.cache.originY, span.values, span.count);
+    }
+  }
+  return 1;
+}
+
 int jpegDrawCallback(JPEGDRAW* pDraw) {
   JpegContext* ctx = reinterpret_cast<JpegContext*>(pDraw->pUser);
   if (!ctx || !ctx->config || !ctx->renderer) return 0;
@@ -206,6 +349,8 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
       for (int x = 0; x < validW; ++x) line[x] = curve[line[x]];
     }
   }
+
+  if (ctx->diffusion.active()) return drawDiffused(*ctx, *pDraw, pixels);
 
   const bool useDithering = ctx->config->useDithering;
   const bool finalMonochrome = ctx->config->finalMonochrome;
@@ -538,6 +683,8 @@ bool decodeProgressiveFull(const std::string& imagePath, const RenderConfig& con
     }
   }
 
+  startDiffusion(ctx, PROGRESSIVE_BLOCK_ROWS);
+
   ProgressiveRows rows;
   rows.ctx = &ctx;
   rows.block = block.get();
@@ -715,6 +862,8 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
       ctx.caching = false;
     }
   }
+
+  startDiffusion(ctx, 16 / jpegScaleDenom);
 
   ctx.lastYieldMs = millis();
   const uint32_t decodeStarted = millis();

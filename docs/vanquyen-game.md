@@ -149,7 +149,7 @@ comes. Lose and your Dao heart falls by 10, but your trial days stay: heal and t
 - **Spirit roots**: your five roots, one per element.
 - **Manuals**: the books you are reading and their layer.
 
-Without the art pack, the Cave and Training are one text page.
+Without the art pack, the Cave is a text page. It leaves out what has no room on it; Training shows that.
 
 ## Beasts
 
@@ -395,7 +395,7 @@ reader shows its default sleep screen instead.
 
 ## Controls
 
-The game has five pages: Cave, Training (with the art pack), Beasts, Treasury, and Realms
+The game has five pages: Cave, Training, Beasts, Treasury, and Realms
 (from Foundation Building).
 
 **Readers with buttons (X3, X4, X4 Classic):**

@@ -594,12 +594,17 @@ void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* 
     icon(r, Icon::Chevron, right - cs / 2, cy, cs, t.border, ink);
     right -= cs + t.pad / 2;
   }
+  const Font f{t.body.id, style.selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
   int valueW = 0;
   if (value && *value) {
-    valueW = std::min(textWidth(r, t.secondary, value), w / 2);
+    valueW = textWidth(r, t.secondary, value);
+    // Half the row, or what a short label leaves.
+    if (valueW > w / 2) {
+      const int labelNeeds = label ? textWidth(r, f, label) : 0;
+      valueW = std::min(valueW, std::max(w / 2, right - x - inner - t.gap - labelNeeds));
+    }
     textFit(r, t.secondary, right - valueW, textTopForCentre(r, t.secondary, cy), value, valueW, ink);
   }
-  const Font f{t.body.id, style.selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
   const int labelW = right - valueW - t.gap - x - inner;
   bool drawn = false;
   if (label && labelW > 0 && textWidth(r, f, label) > labelW) {

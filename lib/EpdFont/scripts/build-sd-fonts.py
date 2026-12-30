@@ -381,6 +381,8 @@ def build_family(
 
     if family.get("force_autohint", False):
         cmd.append("--force-autohint")
+    if family.get("revision"):
+        cmd.extend(["--revision", str(family["revision"])])
 
     # SD-card fonts are reader fonts, so they get the same darkened anti-alias
     # thresholds as the built-in reader fonts in convert-builtin-fonts.sh

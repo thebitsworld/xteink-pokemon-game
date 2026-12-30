@@ -4,6 +4,7 @@
 
 #include <GfxRenderer.h>
 #include <I18n.h>
+#include <InkUi.h>
 #include <PcmPipeline.h>
 
 #include <algorithm>
@@ -14,17 +15,14 @@
 #include "MappedInputManager.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "audio/ReadAloudService.h"
+#include "components/InkTheme.h"
 #include "components/TouchHeaderBackButton.h"
+#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
-#include "components/UIThemeTokens.h"
-#include "components/UiAppHelpers.h"
-
-namespace fui = freeink::ui;
 
 namespace {
 using namespace readaloud;
 
-constexpr fui::ActionId ACTION_ROW = 1;
 constexpr StrId VOICE_LABELS[] = {StrId::STR_TTS_VOICE_AUTO, StrId::STR_TTS_VOICE_ENGLISH,
                                   StrId::STR_TTS_VOICE_VIETNAMESE, StrId::STR_TTS_VOICE_VIETNAMESE_ENGLISH};
 constexpr StrId SIZE_LABELS[] = {StrId::STR_TTS_SIZE_S, StrId::STR_TTS_SIZE_M};
@@ -55,18 +53,12 @@ std::vector<std::string> labelsOf(const StrId* ids, const size_t count) {
 }  // namespace
 
 ReadAloudSettingsActivity::ReadAloudSettingsActivity(GfxRenderer& renderer, MappedInputManager& input)
-    : Activity("ReadAloudSettings", renderer, input),
-      uiTarget(makeUiTarget(renderer)),
-      app(uiTarget, uiTarget.deviceContext()) {}
+    : Activity("ReadAloudSettings", renderer, input) {}
 
 void ReadAloudSettingsActivity::onEnter() {
   Activity::onEnter();
   selectedIndex = 0;
-  topIndex = 0;
   refreshValues();
-  applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &ReadAloudSettingsActivity::onRowEvent, this);
-  app.setScreen(&ReadAloudSettingsActivity::listScreen, this);
   requestUpdate();
 }
 
@@ -80,15 +72,6 @@ void ReadAloudSettingsActivity::refreshValues() {
   values[RowSize] = I18N.get(SIZE_LABELS[clampIndex(SETTINGS.readAloudVoiceSize, VOICE_SIZE_COUNT)]);
   values[RowSpeed] = speedText(SETTINGS.readAloudSpeed);
   values[RowHighlight] = I18N.get(HIGHLIGHT_LABELS[clampIndex(SETTINGS.readAloudHighlight, HIGHLIGHT_STYLE_COUNT)]);
-}
-
-void ReadAloudSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<ReadAloudSettingsActivity*>(user);
-  if (event.value < 0 || event.value >= ROW_COUNT) return;
-  self->selectedIndex = event.value;
-  self->app.clearTapFlash();
-  self->activate(event.value);
-  self->requestUpdate();
 }
 
 void ReadAloudSettingsActivity::activate(const int row) {
@@ -144,17 +127,15 @@ void ReadAloudSettingsActivity::loop() {
     requestUpdate();
     return;
   }
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
+  int tapped = 0;
+  if (mappedInput.wasItemTapped(tapped) && tapped >= 0 && tapped < ROW_COUNT) {
+    selectedIndex = tapped;
+    activate(tapped);
+    requestUpdate();
+    return;
   }
   const auto moveSelection = [this](const int index) {
     selectedIndex = index;
-    topIndex = followListSelection(selectedIndex, topIndex, visibleRows, ROW_COUNT);
     requestUpdate();
   };
   buttonNavigator.onNext(
@@ -163,46 +144,27 @@ void ReadAloudSettingsActivity::loop() {
       [this, &moveSelection] { moveSelection(ButtonNavigator::previousIndex(selectedIndex, ROW_COUNT)); });
 }
 
-void ReadAloudSettingsActivity::listScreen(UiApp::ScreenType& screen, void* user) {
-  static_cast<ReadAloudSettingsActivity*>(user)->buildListScreen(screen);
-}
-
-void ReadAloudSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMargin(
-      fui::Insets{static_cast<int16_t>(metrics.topPadding + TouchHeaderBackButton::height(metrics, mappedInput)), 0,
-                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-  fui::ListItem items[ROW_COUNT]{};
-  for (int i = 0; i < ROW_COUNT; ++i) {
-    items[i].label = I18N.get(ROW_NAMES[i]);
-    items[i].subtitle = values[i].c_str();
-    items[i].actionValue = static_cast<int16_t>(i);
-  }
-  fui::ListProps props;
-  props.items = items;
-  props.count = ROW_COUNT;
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
-  props.action = ACTION_ROW;
-  props.inputMask = fui::InputTouch;
-  const auto shown = configureUiList(props, screen.theme(), screen.body(), UiListRowType::WithSubtitle);
-  visibleRows = shown > 0 ? shown : 1;
-  topIndex = scrollListBy(topIndex, 0, visibleRows, ROW_COUNT);
-  props.topIndex = static_cast<uint16_t>(topIndex);
-  screen.list(props);
-}
-
 void ReadAloudSettingsActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_TTS_SETTINGS), false);
+    TouchHeaderBackButton::draw(renderer, header, tr(STR_TTS_SETTINGS), false);
   } else {
     GUI.drawHeader(renderer, header, tr(STR_TTS_SETTINGS));
   }
-  uiReady = false;
-  app.render();
-  uiReady = true;
+  // The rows of a Settings page: value and chevron on the right (PLAN 134).
+  const auto& t = inkTheme(renderer);
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int x = std::max(header.x, safe.x) + t.margin;
+  const int w = std::min(header.x + header.width, safe.x + safe.width) - t.margin - x;
+  int y = TouchHeaderBackButton::contentTop(renderer, mappedInput);
+  for (int i = 0; i < ROW_COUNT; ++i, y += t.rowH) {
+    const bool selected = i == selectedIndex;
+    TouchRegistry::getInstance().add(Rect{x, y, w, t.rowH}, i, TouchRegistry::Item);
+    ink::row(renderer, t, x, y, w, I18N.get(ROW_NAMES[i]), values[i].c_str(), {selected && !t.touch, true, true});
+    // Touch readers have keys too: a thicker rule shows where they are.
+    if (selected && t.touch) renderer.fillRect(x, y + t.rowH - t.border, w, t.border, true);
+  }
   const auto hints =
       mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);

@@ -79,7 +79,8 @@ int main() {
   Storage.files = {"/cache/cover.bmp", "/cache/cover_crop_picco_image.bmp",
                    "/cache/thumb_120x180.bmp", "/cache/thumb_180.bmp",
                    "/cache/thumb_120x180_fit.bmp", "/cache/img_0_1.pxc",
-                   "/cache/img_0_1_v2.pxc", "/cache/img_0_2_png_v3.pxc"};
+                   "/cache/img_0_1_v2.pxc", "/cache/img_0_2_png_v3.pxc",
+                   "/cache/img_0_1_gray_v4.pxc", "/cache/img_0_1_mono_v1.pxc"};
   for (bool crop : {false, true}) {
     for (auto tone : {ImageToneProfile::Legacy, ImageToneProfile::Even, ImageToneProfile::PiccoCover}) {
       assert(!Storage.exists(epub.getCoverBmpPath(crop, tone).c_str()));

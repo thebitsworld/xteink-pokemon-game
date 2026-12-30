@@ -23,7 +23,8 @@ class GfxRenderer {
   bool gray16Pass() const { return false; }
   void putGray16(int, int, uint8_t, uint8_t) const {}
   static uint8_t gray16Level(uint8_t gray, int, int) { return static_cast<uint8_t>(gray * 15 / 255); }
-  Orientation getOrientation() const { return LandscapeCounterClockwise; }
+  Orientation getOrientation() const { return orientation; }
+  Orientation orientation = LandscapeCounterClockwise;
 
  private:
   static constexpr int width = 800;

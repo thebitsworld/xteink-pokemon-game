@@ -103,6 +103,41 @@ TEST(PartialLineLayout, BoundedLinesReserveRubyOverhangAtBothMargins) {
   }
 }
 
+TEST(PartialLineLayout, RubyStaysOnItsWordAfterADividedOne) {
+  Hyphenator::setPreferredLanguage("en");
+  // Divided at a hyphen; between any two letters, as an endless word without one.
+  for (const bool characters : {false, true}) {
+    for (const int width : {60, 100, 120}) {
+      GfxRenderer renderer;
+      BlockStyle style;
+      style.alignment = CssTextAlign::Left;
+      ParsedText text(false, false, true, false, false, 0, style);
+      const std::vector<std::string> words = {"understanding", "sea", "extraordinary", "cat", "machinery", "dog", "elm"};
+      const std::vector<std::string> plain = {std::string(150, 'x'), "sea", std::string(140, 'z'), "cat", "dog"};
+      for (const auto& word : characters ? plain : words) text.addWord(word, EpdFontFamily::REGULAR);
+      for (size_t i = 0; i < text.size(); ++i) {
+        const auto& word = (characters ? plain : words)[i];
+        if (word.size() == 3) text.setRubyForWordAt(i, word.substr(0, 1));
+      }
+      size_t rubies = 0, tokens = 0;
+      const auto check = [&](std::shared_ptr<TextBlock> line) {
+        tokens += line->wordCount();
+        const auto& ruby = line->getRubyTexts();
+        for (size_t i = 0; i < ruby.size(); ++i) {
+          if (ruby[i].empty()) continue;
+          ++rubies;
+          ASSERT_LT(i, line->wordCount());
+          EXPECT_EQ(std::string(line->wordText(i)).size(), 3U) << line->wordText(i) << " has " << ruby[i];
+          EXPECT_EQ(std::string(line->wordText(i)).substr(0, 1), ruby[i]);
+        }
+      };
+      ASSERT_TRUE(text.layoutAndExtractLinesPreservingSource(renderer, 0, width, check));
+      EXPECT_GT(tokens, text.size());
+      EXPECT_EQ(rubies, characters ? 3U : 4U);
+    }
+  }
+}
+
 TEST(PartialLineLayout, FollowingTextCanAbsorbRubyOverhang) {
   for (const bool hyphenation : {false, true}) {
     for (const bool attached : {false, true}) {

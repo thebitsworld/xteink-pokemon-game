@@ -134,6 +134,21 @@ struct DirectPixelWriter {
     writePixel(logicalX, code);
   }
 
+  // xteink-pokemon: writePixel for pixels side by side in the BW pass of a cached picture (black: 0 of a monochrome
+  // one, else all but white).
+  __attribute__((noinline, optimize("O2"))) void writeBwSpan(const int logicalX, const uint8_t* values, int count) const {
+    int phyX = rowPhyXBase + logicalX * phyXStepX;
+    int sy = rowPhyYBase + logicalX * phyYStepX - originY;
+    const int white = finalMonochrome ? 1 : 3;
+    for (; count > 0; --count, phyX += phyXStepX, sy += phyYStepX) {
+      const int value = *values++;
+      if (static_cast<unsigned>(sy) >= static_cast<unsigned>(clipRows)) continue;
+      uint8_t& byte = fb[static_cast<uint32_t>(sy) * displayWidthBytes + (phyX >> 3)];
+      const uint8_t bit = 0x80 >> (phyX & 7);
+      byte = value >= white ? byte | bit : byte & ~bit;
+    }
+  }
+
   // Write a single 2-bit dithered pixel value to the framebuffer.
   // Must be called after beginRow() for the current row.
   // No bounds checking — caller guarantees coordinates are valid.

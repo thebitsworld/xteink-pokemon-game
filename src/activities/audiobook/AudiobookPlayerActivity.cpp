@@ -21,6 +21,7 @@
 #include "activities/audiobook/AudiobookPower.h"
 #include "activities/audiobook/AudiobookSession.h"
 #include "components/InkTheme.h"
+#include "components/SoundOutputLabel.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "activities/settings/PlusHeadsetActivity.h"
@@ -351,21 +352,7 @@ void AudiobookPlayerActivity::render(RenderLock&&) {
   }
   y += t.rowH;
 
-  using UsbState = plus_usb_audio::State;
-  const UsbState usbState = plus_usb_audio::available() ? plus_usb_audio::state() : UsbState::Off;
-  if (usbState == UsbState::Playing) {
-    const plus_usb_audio::Info info = plus_usb_audio::info();
-    std::snprintf(text, sizeof(text), "%s", info.name[0] ? info.name : tr(STR_USBA_ROW));
-  } else if (usbState == UsbState::Starting || usbState == UsbState::Waiting) {
-    std::snprintf(text, sizeof(text), "%s", tr(STR_USBA_ROW));
-  } else if (plus_headset::retryRound() > 0) {
-    std::snprintf(text, sizeof(text), tr(STR_HS_RETRYING), plus_headset::retryRound(), plus_headset::maxRetryRounds());
-  } else if (plus_headset::connected()) {
-    const plus_headset::Device device = plus_headset::current();
-    std::snprintf(text, sizeof(text), "%s", device.name[0] ? device.name : device.address);
-  } else {
-    std::snprintf(text, sizeof(text), "%s", tr(STR_HS_SPEAKER));
-  }
+  formatSoundOutput(text, sizeof(text));
   style = ink::RowStyle{};
   style.selected = buttons && focus == Output;
   style.chevron = true;

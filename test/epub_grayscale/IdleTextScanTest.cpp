@@ -176,6 +176,73 @@ TEST(IdleTextScanTest, StripCullingPreservesPixelsAndSkipsScalableRunWork) {
   }
 }
 
+// A font with room for one glyph at a time draws what one with a table of them draws, with one lookup a letter.
+TEST(IdleTextScanTest, DrawsAndMeasuresALetterWithOneLookup) {
+  fakeheap::reset(true);
+  Storage.reset();
+  const EpdGlyph glyphs[] = {{5, 7, 6 * 16, 0, 7, 9, 0}, {8, 9, 9 * 16, 1, 9, 18, 9}, {3, 12, 4 * 16 + 7, -1, 9, 9, 27}};
+  uint8_t pixels[36];
+  for (size_t i = 0; i < sizeof(pixels); ++i) pixels[i] = static_cast<uint8_t>(i * 73 + 0x1B);
+  const EpdUnicodeInterval interval{'A', 'C', 0};
+  struct OneSlot {
+    const EpdGlyph* glyphs;
+    const uint8_t* pixels;
+    EpdGlyph slot;
+    int lookups = 0;
+  } font{glyphs, pixels, {}};
+  EpdFontData table{};
+  table.bitmap = pixels;
+  table.glyph = glyphs;
+  table.intervals = &interval;
+  table.intervalCount = 1;
+  table.ascender = 9;
+  table.advanceY = 14;
+  table.is2Bit = true;
+  EpdFontData data{};
+  data.ascender = 9;
+  data.advanceY = 14;
+  data.is2Bit = true;
+  data.glyphMissCtx = &font;
+  data.dynamicGlyphHandler = [](void* context, uint32_t cp) -> const EpdGlyph* {
+    auto& f = *static_cast<OneSlot*>(context);
+    ++f.lookups;
+    if (cp < 'A' || cp > 'C') return nullptr;
+    f.slot = f.glyphs[cp - 'A'];
+    return &f.slot;
+  };
+  data.bitmapHandler = [](void* context, const EpdGlyph* glyph) {
+    return static_cast<OneSlot*>(context)->pixels + glyph->dataOffset;
+  };
+  EpdFont tableFont(&table), slotFont(&data);
+  HalDisplay display(200, 120);
+  GfxRenderer renderer(display);
+  renderer.begin();
+  renderer.insertFont(1, EpdFontFamily(&tableFont));
+  renderer.insertFont(2, EpdFontFamily(&slotFont));
+  for (const auto style : {EpdFontFamily::REGULAR, EpdFontFamily::SUP, EpdFontFamily::SMALL_CAPS}) {
+    const char* text = style == EpdFontFamily::SMALL_CAPS ? "abCcaB" : "ABCCAB";
+    for (const bool rotated : {false, true}) {
+      if (rotated && style != EpdFontFamily::REGULAR) continue;
+      const auto draw = [&](const int id) {
+        renderer.clearScreen();
+        if (rotated)
+          renderer.drawTextRotated90CW(id, 20, 80, text, true, style);
+        else
+          renderer.drawText(id, 5, 20, text, true, style);
+        return display.bw;
+      };
+      const auto expected = draw(1);
+      EXPECT_TRUE(std::any_of(expected.begin(), expected.end(), [](uint8_t b) { return b != 0xff; }));
+      font.lookups = 0;
+      EXPECT_EQ(draw(2), expected) << int(style) << rotated;
+      EXPECT_EQ(font.lookups, 6) << int(style) << rotated;
+    }
+    font.lookups = 0;
+    EXPECT_EQ(renderer.getTextAdvanceX(2, text, style), renderer.getTextAdvanceX(1, text, style));
+    EXPECT_EQ(font.lookups, 6);
+  }
+}
+
 TEST(IdleTextScanTest, TransientGlyphLookupFailureDoesNotCullRecoveredInk) {
   for (bool scalable : {false, true}) {
     for (bool combining : {false, true}) {

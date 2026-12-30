@@ -17,6 +17,9 @@ namespace plusaudio {
 constexpr int kRate = 16000;
 
 bool available();
+#ifdef SIMULATOR
+void simulatorSetAvailable(bool on);  // the voice recorder's smoke test: a speaker for the reminder's alert
+#endif
 /**
  * Mode 1 if not yet confirmed since boot, I2S duplex, queues, the I/O task. Blocks up to ~3 s. Idempotent. In mode 2
  * (Bluetooth headphones, PlusHeadset) TX only, the chip clocking it as in mode 1; without a clock it asks
@@ -34,6 +37,8 @@ bool captureStart();
 void captureStop();
 /** Up to `samples` captured samples, waiting up to `timeoutMs` for at least one. 0 on timeout. */
 size_t read(int16_t* dst, size_t samples, uint32_t timeoutMs);
+/** Samples lost since captureStart(): nobody read for longer than the queue holds (6 s). */
+size_t captureDropped();
 
 /** Queue samples for the speaker (amplifier on first), waiting up to `timeoutMs` for room; returns how many. */
 size_t write(const int16_t* src, size_t samples, uint32_t timeoutMs);
