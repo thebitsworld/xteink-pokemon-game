@@ -290,6 +290,9 @@ Chapter**. It works in EPUB and XTC books that have a chapter list. You can also
 give **Select Chapter** to a button, a Quick Actions slot, or a touch gesture to
 open the list directly. See [Controls](./controls.md).
 
+In EPUB books whose table of contents has several levels, parts can be folded: tap the arrow at the end of a row, or hold
+**Confirm**. See [Chapter Selection](./user-guide.md#51-chapter-selection).
+
 ## Search In Book
 
 **Search in book** on the Reader Menu's **Go to** tab finds a word or phrase in

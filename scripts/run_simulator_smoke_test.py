@@ -349,6 +349,35 @@ def write_long_chapter_book(target: Path, chapters: int = 1) -> None:
                           f"<head><title>c</title></head><body>{''.join(body)}</body></html>")
 
 
+def write_nested_contents_book(target: Path) -> None:
+    """Six short chapters whose table of contents has two levels (TocFoldingSmokeTest.cpp), over the copied fixture."""
+    parts = [("Foreword", []), ("Part 1", ["Chapter 1.1", "Chapter 1.2"]), ("Part 2", ["Chapter 2.1"])]
+    titles = [title for part, chapters in parts for title in (part, *chapters)]
+    link = lambda title: f'<a href="c{titles.index(title)}.xhtml">{title}</a>'
+    nested = lambda chapters: f"<ol>{''.join(f'<li>{link(c)}</li>' for c in chapters)}</ol>" if chapters else ""
+    contents = "".join(f"<li>{link(part)}{nested(chapters)}</li>" for part, chapters in parts)
+    names = [f"c{i}" for i in range(len(titles))]
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as book:
+        book.writestr("mimetype", "application/epub+zip", zipfile.ZIP_STORED)
+        book.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" '
+                      'xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile '
+                      'full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+        book.writestr("c.opf", '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+                      'unique-identifier="i"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                      '<dc:identifier id="i">nested-contents</dc:identifier><dc:title>Nested Contents</dc:title>'
+                      '<dc:language>en</dc:language></metadata><manifest>'
+                      '<item id="n" href="n.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+                      + "".join(f'<item id="{n}" href="{n}.xhtml" media-type="application/xhtml+xml"/>' for n in names)
+                      + '</manifest><spine>' + "".join(f'<itemref idref="{n}"/>' for n in names)
+                      + '</spine></package>')
+        book.writestr("n.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml" '
+                      'xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>'
+                      f'{contents}</ol></nav></body></html>')
+        for name, title in zip(names, titles):
+            book.writestr(f"{name}.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>c</title></head>'
+                          f"<body><h1>{title}</h1><p>Text of {title}.</p></body></html>")
+
+
 def run_smoke(args: argparse.Namespace) -> int:
     book = Path(args.book).resolve()
     if not book.exists():
@@ -608,6 +637,9 @@ def run_smoke(args: argparse.Namespace) -> int:
         if args.charging_layout:
             env["CROSSINK_SIMULATOR_SMOKE_CHARGING_LAYOUT"] = "1"
             write_long_chapter_book(temp_root / "fs_" / simulator_book_path.lstrip("/"), chapters=4)
+        if args.toc_folding:
+            env["CROSSINK_SIMULATOR_SMOKE_TOC_FOLDING"] = "1"
+            write_nested_contents_book(temp_root / "fs_" / simulator_book_path.lstrip("/"))
         if args.file_moves:
             env["CROSSINK_SIMULATOR_SMOKE_FILE_MOVES"] = "1"
             with socket.socket() as probe:
@@ -694,6 +726,10 @@ def run_smoke(args: argparse.Namespace) -> int:
 
     if args.charging_layout and "Simulator smoke test passed: charging layout" not in proc.stdout:
         print("Simulator did not complete the charging layout checks", file=sys.stderr)
+        return 2
+
+    if args.toc_folding and "Simulator smoke test passed: contents folding" not in proc.stdout:
+        print("Simulator did not complete the contents folding checks", file=sys.stderr)
         return 2
 
     if args.file_moves and "Simulator smoke test passed: file moves" not in proc.stdout:
@@ -852,6 +888,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--opds-catalog", action="store_true", help="Check OPDS catalog release and download return flows")
     parser.add_argument("--support-export", action="store_true", help="Check support export privacy, scopes, cancellation and failure preservation")
     parser.add_argument("--charging-layout", action="store_true", help="Check books laid out while asleep on a charger: stops, finishes, keeps settings, and the reader takes the chapters")
+    parser.add_argument("--toc-folding", action="store_true", help="Check folding a table of contents of two levels with the keys: what a hold does, the chapter opened, and what is kept")
     parser.add_argument("--file-moves", action="store_true", help="Check that reading data follows a book moved from the web page or over WebDAV")
     parser.add_argument("--page-ahead", action="store_true", help="Check turns to a page drawn ahead: the same planes and pages, dropped by changes, stopped by keys, idle afterwards (X4 Pro)")
     parser.add_argument("--bookmarks", action="store_true", help="Check long bookmark lists from Home and the reader, scrolling, deletion and jumps; captures via --about-captures")

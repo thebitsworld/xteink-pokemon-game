@@ -63,6 +63,7 @@ class EpubReaderActivity final : public Activity {
   friend struct BookmarkListSmokeTest;
   friend struct PageAheadSmokeTest;
   friend struct ChargingLayoutSmokeTest;
+  friend struct TocFoldingSmokeTest;
   friend struct ReaderMenuOrientationSmokeTest;
   friend struct EpubReaderCompletionSmokeTest;
   friend struct ScreenCalibrationSmokeTest;

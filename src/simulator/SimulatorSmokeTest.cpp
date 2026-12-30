@@ -35,6 +35,7 @@
 #include "ReadingUploadSmokeTest.h"
 #include "SilentRestart.h"
 #include "StatsUploadSmokeTest.h"
+#include "TocFoldingSmokeTest.h"
 #include "UpstreamFeatureSmokeTest.h"
 #include "util/DictionaryRegistry.h"
 #include "util/ImageDisplayMode.h"
@@ -9150,6 +9151,7 @@ class SimulatorSmokeTest {
     if (tickPageAheadSmokeTest()) return;
     if (tickChargingLayoutSmokeTest()) return;
     if (tickFileMoveSmokeTest()) return;
+    if (tickTocFoldingSmokeTest()) return;
 
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();

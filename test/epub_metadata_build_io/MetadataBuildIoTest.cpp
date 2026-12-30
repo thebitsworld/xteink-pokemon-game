@@ -101,6 +101,8 @@ class BookMetadataCache {
   size_t getSpineCumulativeSize(int index);
   using SpineVisitor = void (*)(void* context, int spineIndex, int16_t tocIndex, uint32_t cumulativeSize);
   bool visitSpine(SpineVisitor visit, void* context);
+  using TocLevelVisitor = void (*)(void* context, int tocIndex, uint8_t level);
+  bool visitTocLevels(TocLevelVisitor visit, void* context);
   TocEntry getTocEntry(int index);
   bool readEntryBounds(bool spineEntry, int index, size_t& start, size_t& end, bool& ioFailure);
   void invalidateReadCache(bool discardCache);
@@ -229,6 +231,37 @@ void checkSpineWalk() {
   assert(!cache.visitSpine(visit, &seen) && cache.loaded);
 }
 
+// The levels of 3,000 contents entries are read in order, in a few buffered reads.
+void checkTocLevelWalk() {
+  constexpr uint16_t count = 3000;
+  BookMetadataCache cache;
+  cache.spineCount = 1;
+  cache.tocCount = count;
+  auto& file = cache.bookFile;
+  file.bytes.resize(cache.lutOffset + (1 + count) * sizeof(uint32_t));
+  for (uint16_t i = 0; i < count; ++i) {
+    writeAt(file, cache.lutOffset + (1 + i) * sizeof(uint32_t), file.bytes.size());
+    appendString(file, "Chapter" + std::string(i % 50, 'x'));
+    appendString(file, "OEBPS/chapter.xhtml");
+    appendString(file, i % 2 ? "part" : "");
+    append(file, static_cast<uint8_t>(i % 5));
+    append(file, int16_t{0});
+  }
+  struct Seen {
+    int count = 0;
+    bool ordered = true;
+  } seen;
+  const auto visit = [](void* context, const int index, const uint8_t level) {
+    auto& s = *static_cast<Seen*>(context);
+    s.ordered = s.ordered && index == s.count && level == index % 5;
+    ++s.count;
+  };
+  assert(cache.visitTocLevels(visit, &seen) && seen.count == count && seen.ordered);
+  assert(file.reads <= file.bytes.size() / 1024);
+  file.bytes.pop_back();
+  assert(!cache.visitTocLevels(visit, &seen) && cache.loaded);
+}
+
 void checkInvalidCumulativeScan() {
   BookMetadataCache cache;
   for (int fault = 0; fault < 6; ++fault) {
@@ -321,6 +354,7 @@ int main() {
   assert(valid.loaded && validSpine.href == "chapter.xhtml" && validSpine.cumulativeSize == 4096);
   assert(valid.getSpineCumulativeSize(0) == 4096 && valid.loaded);
   checkSpineWalk();
+  checkTocLevelWalk();
   auto validToc = valid.getTocEntry(0);
   assert(valid.loaded && validToc.title == "Chapter One" && validToc.spineIndex == 0);
   assert(Storage.removals == 0);

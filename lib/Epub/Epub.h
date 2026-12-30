@@ -247,6 +247,8 @@ class Epub {
   BookMetadataCache::TocEntry getTocItem(int tocIndex) const;
   int getSpineItemsCount() const;
   int getTocItemsCount() const;
+  bool visitTocLevels(BookMetadataCache::TocLevelVisitor visit, void* context) const;
+  uint32_t metadataCacheBytes() const;
   int getSpineIndexForTocIndex(int tocIndex) const;
   int getTocIndexForSpineIndex(int spineIndex) const;
   bool isNavigationDocumentSpine(int spineIndex, bool* scanSucceeded = nullptr) const;
