@@ -1,0 +1,72 @@
+#include "RecorderAudio.h"
+
+#if CROSSINK_VOICE_RECORDER
+
+#include <HalStorage.h>
+#include <Logging.h>
+#include <Memory.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#ifndef SIMULATOR
+#include <esp_heap_caps.h>
+#endif
+
+#include "activities/audiobook/AudiobookPower.h"
+#include "audio/ReadAloudService.h"
+#include "platform/PlusAudio.h"
+
+namespace voicerec {
+namespace {
+constexpr uint32_t STACK_BYTES = 12 * 1024;
+constexpr int PRIORITY = 5;  // as the audiobook's
+constexpr int CORE = 0;
+}  // namespace
+
+bool startAudioTask(void (*fn)(void*), const char* name, void* self) {
+  TaskHandle_t handle = nullptr;
+#ifdef SIMULATOR
+  return xTaskCreate(fn, name, STACK_BYTES, self, PRIORITY, &handle) == pdPASS;
+#else
+  return xTaskCreatePinnedToCoreWithCaps(fn, name, STACK_BYTES, self, PRIORITY, &handle, CORE,
+                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+#endif
+}
+
+void endAudioTask() {
+#ifdef SIMULATOR
+  vTaskDelete(nullptr);
+#else
+  vTaskDeleteWithCaps(nullptr);
+#endif
+}
+
+bool takeSpeaker() {
+  audiobook::releaseSpeaker();
+#if CROSSINK_TTS
+  if (READ_ALOUD.isActive()) READ_ALOUD.stop();
+#endif
+  return !plusaudio::isOpen();
+}
+
+WavInfo openRecording(const std::string& path) {
+  WavInfo info;
+  auto head = makeUniqueNoThrow<uint8_t[]>(WAV_PROBE_BYTES);
+  HalFile file;
+  if (!head || !Storage.openFileForRead("REC", path, file)) return info;
+  const int n = file.read(head.get(), WAV_PROBE_BYTES);
+  info = parseWav(head.get(), n > 0 ? static_cast<size_t>(n) : 0, file.fileSize64());
+  file.close();
+  if (!info.needsRepair) return info;
+  buildWavHeader(head.get(), info.dataBytes);
+  file = Storage.open(path.c_str(), O_RDWR);
+  const bool ok = file && file.seek(0) && file.write(head.get(), WAV_HEADER_BYTES) == WAV_HEADER_BYTES && file.sync();
+  if (file) file.close();
+  LOG_INF("REC", "%s: header put right, %lu ms (%s)", path.c_str(), static_cast<unsigned long>(info.lengthMs()),
+          ok ? "saved" : "the card took no write");
+  info.needsRepair = !ok;
+  return info;
+}
+
+}  // namespace voicerec
+
+#endif  // CROSSINK_VOICE_RECORDER

@@ -41,6 +41,9 @@
 #if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookListActivity.h"
 #endif
+#if CROSSINK_VOICE_RECORDER
+#include "activities/recorder/VoiceRecorderActivity.h"
+#endif
 #if CROSSINK_DESK
 #include <HalClock.h>
 
@@ -277,6 +280,16 @@ class ApplicationsActivity : public Activity {
       return;
     }
 #endif
+#if CROSSINK_VOICE_RECORDER
+    if (app.recorder) {
+      startActivityForResult(std::make_unique<VoiceRecorderActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               refreshMenuList();
+                               requestUpdate();
+                             });
+      return;
+    }
+#endif
 #if CROSSINK_DESK
     if (app.desk) {
       startActivityForResult(std::make_unique<DeskActivity>(renderer, mappedInput),
@@ -350,6 +363,7 @@ class ApplicationsActivity : public Activity {
     bool desk = false;       // Desk mode (CROSSINK_DESK builds: X3 Lite)
     bool assistant = false;  // the AI voice assistant (CROSSINK_AI_VOICE: the Metalio Plus)
     bool audiobooks = false;  // the MP3 audiobook player (CROSSINK_AUDIOBOOK: the Metalio Plus)
+    bool recorder = false;   // the voice recorder (CROSSINK_VOICE_RECORDER: the Metalio Plus)
     bool pokemon = false;    // the built-in Pokemon game
     bool vanQuyen = false;   // the built-in Vạn Quyển cultivation game
     bool hasGuide = false;   // a "How to play" guide in its folder (GuideViewerActivity)
@@ -529,6 +543,17 @@ class ApplicationsActivity : public Activity {
       assistantApp.builtIn = true;
       assistantApp.assistant = true;
       visibleApps.insert(visibleApps.begin(), std::move(assistantApp));
+    }
+#endif
+#if CROSSINK_VOICE_RECORDER
+    {
+      AppEntry recorderApp;
+      recorderApp.name = tr(STR_REC_TITLE);
+      recorderApp.detail = tr(STR_REC_APP_DETAIL);
+      recorderApp.icon = UIIcon::Library;
+      recorderApp.builtIn = true;
+      recorderApp.recorder = true;
+      visibleApps.insert(visibleApps.begin(), std::move(recorderApp));
     }
 #endif
 #if CROSSINK_AUDIOBOOK && (FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS))
