@@ -55,6 +55,7 @@ class DictionaryWordSelectActivity final : public Activity {
         autoLookupInitialWord_(autoLookupInitialWord),
         dictionaryFontPointSize_(dictionaryFontPointSize),
         wordHoldAction_(wordHoldAction),
+        openedByHold_(autoLookupInitialWord),
         readerContext_(readerContext),
         readerPageLoad_(readerPageLoad) {
     if (dictionaryFontFamilyName) {
@@ -150,6 +151,7 @@ class DictionaryWordSelectActivity final : public Activity {
   char dictionaryFontFamilyName_[64] = "";
   uint8_t dictionaryFontPointSize_ = 0;
   uint8_t wordHoldAction_;
+  bool openedByHold_;  // not from the reader menu: the word_hold switches count
 #if CROSSINK_APP_CAP_TOUCH
   bool touchSelectionActive_ = false;
   bool touchLookupEnabled_ = false;
@@ -172,6 +174,7 @@ class DictionaryWordSelectActivity final : public Activity {
   void updateTouchDrag();
   bool isWithinSelectedPageEndDwellSlop(int x, int y) const;
   void performTouchSelectionAction(int action);
+  uint8_t offeredTouchActions() const;
   void drawTouchSelection() const;
   bool applyWordHoldAction_ = false;
   bool touchDragLookup_ = false;

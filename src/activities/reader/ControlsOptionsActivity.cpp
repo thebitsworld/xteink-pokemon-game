@@ -256,7 +256,14 @@ void ControlsOptionsActivity::toggleCurrentSetting() {
 
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
     const bool cur = SETTINGS.*(setting.valuePtr);
+    const uint8_t wordHoldBefore = SETTINGS.wordHoldActions();
     SETTINGS.*(setting.valuePtr) = !cur;
+    if (isWordHoldSwitch(setting) && CrossPointSettings::keepWordHoldAction(SETTINGS, wordHoldBefore)) {
+      optionPopup.show(setting.nameId, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); });
+      optionPopup.setDetails(tr(STR_WORD_HOLD_KEEP_ONE));
+      requestUpdate();
+      return;
+    }
     SETTINGS.saveToFile();
   } else if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     if (currentSettingUsesOptionMenu(setting)) {

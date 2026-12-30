@@ -31,6 +31,7 @@
 #include "util/PluginLocations.h"
 #include "util/ReaderStatusBarJson.h"
 #include "util/TwoFingerSwipe.h"
+#include "util/WordHoldActions.h"
 
 bool CrossPointSettings::fadingFixSupported() {
   const auto board = BoardConfig::ACTIVE.board;
@@ -376,6 +377,20 @@ bool CrossPointSettings::normalizeTwoFingerSwipeActions(CrossPointSettings& sett
   settings.twoFingerSwipeLeft = actions[2];
   settings.twoFingerSwipeRight = actions[3];
   return changed;
+}
+
+uint8_t CrossPointSettings::wordHoldActions() const {
+  return word_hold::mask(wordHoldLookup, wordHoldHighlight, wordHoldAskAi);
+}
+
+bool CrossPointSettings::keepWordHoldAction(CrossPointSettings& settings, const uint8_t before) {
+  const uint8_t now = settings.wordHoldActions();
+  const uint8_t kept = word_hold::kept(now, before);
+  if (kept == now) return false;
+  settings.wordHoldLookup = (kept & word_hold::LOOKUP) != 0;
+  settings.wordHoldHighlight = (kept & word_hold::HIGHLIGHT) != 0;
+  settings.wordHoldAskAi = (kept & word_hold::ASK_AI) != 0;
+  return true;
 }
 
 void CrossPointSettings::validateReaderFrontButtonMapping(CrossPointSettings& settings) {
@@ -882,6 +897,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     }
   }
 
+  if (keepWordHoldAction(*this)) needsResave = true;
   if (applyDeskPowerButton()) needsResave = true;
 
   // The web API shares the base catalog so it can receive raw value 26 even

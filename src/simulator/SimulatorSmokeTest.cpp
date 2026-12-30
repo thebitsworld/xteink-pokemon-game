@@ -4591,6 +4591,26 @@ class SimulatorSmokeTest {
       SETTINGS.fromJson(old.as<JsonVariantConst>());
       if (SETTINGS.paragraphIndentation != 7) fail("The old indent switch overrode Paragraph Indentation");
     }
+    // PLAN 255: every action of a held word in a settings file without the switches, and never none.
+    {
+      JsonDocument words;
+      SETTINGS.fromJson(words.as<JsonVariantConst>());
+      if (!SETTINGS.wordHoldLookup || !SETTINGS.wordHoldHighlight || !SETTINGS.wordHoldAskAi)
+        fail("An older settings file lost actions of a held word");
+      if (gpio.hasTouch()) {
+        words["wordHoldLookup"] = 1;
+        words["wordHoldHighlight"] = 0;
+        words["wordHoldAskAi"] = 0;
+        SETTINGS.fromJson(words.as<JsonVariantConst>());
+        if (!SETTINGS.wordHoldLookup || SETTINGS.wordHoldHighlight) fail("The held word switches were not loaded");
+        JsonDocument saved;
+        SETTINGS.toJson(saved);
+        if (saved["wordHoldLookup"] != 1 || saved["wordHoldHighlight"] != 0) fail("The switches were not saved");
+        words["wordHoldLookup"] = 0;
+        SETTINGS.fromJson(words.as<JsonVariantConst>());
+        if (!SETTINGS.wordHoldLookup || !SETTINGS.wordHoldHighlight) fail("A held word was left without an action");
+      }
+    }
     SETTINGS.fromJson(navigationOriginal.as<JsonVariantConst>());
     const auto gestures = buildControlsTapsGesturesSettingsList(all);
     if (gpio.hasTouch()) {
@@ -4669,6 +4689,21 @@ class SimulatorSmokeTest {
       } else {
         SETTINGS.*(hold->valuePtr) = holdBefore;
       }
+      // PLAN 255: the switches of a held word go off one by one; the last one stays on and says so.
+      const auto switches = std::count_if(gestures.begin(), gestures.end(), isWordHoldSwitch);
+      if (switches < 2) fail("Missing switches of a held word");
+      for (int i = 1; i <= switches; ++i) {
+        const auto& row = *(hold + i);
+        if (!isWordHoldSwitch(row) || !(SETTINGS.*(row.valuePtr))) fail("Switches of a held word are not all on");
+        selectRow(static_cast<int>(std::distance(gestures.begin(), hold)) + 1 + i);
+        press(MappedInputManager::Button::Confirm);
+        const bool last = i == switches;
+        if ((SETTINGS.*(row.valuePtr) != 0) != last || editor.simulatorOptionPopupActive() != last)
+          fail("Switch %d of a held word: wrong state after Confirm", i);
+      }
+      editor.render(std::move(editorLock));
+      captureStatusBarScreen("word-hold-keep-one");
+      press(MappedInputManager::Button::Back);
       editor.simulatorOpenFrontButtons();
       editor.render(std::move(editorLock));
       captureStatusBarScreen("front-button-shortcuts");

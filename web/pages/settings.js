@@ -340,12 +340,20 @@ let allSettings = [];
       for (const key in changes) {
         originalValues[key] = changes[key];
       }
-      if (Object.prototype.hasOwnProperty.call(changes, 'trackReadingStats')) {
+      // The reader keeps one action of a held word on: show what it kept.
+      const wordHold = Object.keys(changes).filter(function(key) {
+        return ['wordHoldLookup', 'wordHoldHighlight', 'wordHoldAskAi'].includes(key);
+      });
+      if (wordHold.length || Object.prototype.hasOwnProperty.call(changes, 'trackReadingStats')) {
         await loadSettings();
       }
       updateOpdsDestinations();
 
-      showMessage('Settings saved successfully!', false);
+      if (wordHold.some(function(key) { return originalValues[key] !== changes[key]; })) {
+        showMessage('Saved, but one long-press action stays on. Turn another one on first.', true);
+      } else {
+        showMessage('Settings saved successfully!', false);
+      }
     } catch (e) {
       console.error(e);
       showMessage('Error: ' + e.message, true);
