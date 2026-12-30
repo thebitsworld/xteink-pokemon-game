@@ -17,6 +17,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   card holds a test image of the same code (6d74eb971). Settings rows are a table in `src/SettingsList.cpp` (no capacity to raise). `[smaller_code]` in platformio.ini holds
   `-fno-ipa-sra` (`PLATFORMIO_BUILD_FLAGS=-fipa-sra` compares without it). A user of `ScalableFontAccess` must not release a borrowed
   RenderLock inside its scope. Bisecting: 831e4fc8f alone fails `SectionPersistenceTest`, 1932e749c to d91d8756f `ReaderCopyRegression`.
+- **Batches 9-10 (PLAN 243-257), paused on 2026-12-30:** three local branches, not pushed, not reviewed, not in main: `fix/card-and-network`
+  (worktree sync), `fix/book-content` (reader), `feat/reader-display` (library), each ending in a "WIP" commit that was never built. What is
+  done, half done and not begun: PLAN "Việc đã chọn". PLAN 243 changes how the card's FAT is written: check its power-cut test before merging.
+  To go on: finish each branch, review, trial merge in `.worktrees/system`, `linux_check_all.sh`, four firmwares, then ask the owner.
 - **v2.19.2 (2026-12-28):** 2.19.1 plus the Settings memory fix only (PLAN 221), tagged on `hotfix/2.19.2`, not on main;
   the branch is merged in main. On no unit yet. 2.19.1 or older in the sync notes means 2.19.2 too.
 - **On main since v2.19.1 (2026-12-28, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
