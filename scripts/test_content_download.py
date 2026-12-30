@@ -214,8 +214,27 @@ def main() -> None:
             assert len(requests) == 1, requests
 
         def full_card():
-            root, requests = run("full_card", env={"CROSSINK_CONTENT_FREE_BYTES": "500000"})
+            def hidden(card):
+                other = card / ".crosspoint/xfer/http-resume"
+                other.mkdir(parents=True)
+                (other / "0123456789abcdef").write_bytes(b"part of a book")
+                (other / "0123456789abcdef.note").write_text(
+                    '1\n0123456789abcdef\n90000\n1\n"1"\n\nend\n')
+            root, requests = run("full_card", card=hidden, env={"CROSSINK_CONTENT_FREE_BYTES": "500000"})
             assert not (root / FOLDER).exists() and len(requests) == 1, requests
+            assert not list((root / ".crosspoint/xfer/http-resume").iterdir()), "hidden parts left on a full card"
+
+        def nearly_full():
+            # Room for the rest of an interrupted download, not for the whole of it.
+            size = (dictionary / "dict.dict").stat().st_size
+
+            def most(card):
+                staging = card / ".crosspoint/content/Anh-Viet"
+                staging.mkdir(parents=True)
+                shutil.copy(dictionary / "dict.idx", staging / "dict.idx")
+                (staging / "dict.dict").write_bytes((dictionary / "dict.dict").read_bytes()[:size - 1000])
+            root, _ = run("nearly_full", card=most, env={"CROSSINK_CONTENT_FREE_BYTES": str(1024 * 1024 + size // 2)})
+            assert same(root / FOLDER, dictionary), "what is on the card already was counted as needed"
 
         def power_cut():
             # Between the two renames of an update: the old dictionary is set aside, the new one not in place.
@@ -233,7 +252,8 @@ def main() -> None:
         def cancel():
             root, requests = run("cancel", "slow", keys="9000:CONFIRM;11000:BACK", end=22000,
                                  shots="8000:list;20000:end")
-            assert not (root / FOLDER).exists() and not leftovers(root), leftovers(root)
+            # What came so far stays for the next time (PLAN 257), out of the dictionaries.
+            assert not (root / FOLDER).exists() and leftovers(root) == ["Anh-Viet"], leftovers(root)
             assert 1 < len(requests) < 7, requests
 
         def delete():
@@ -260,7 +280,7 @@ def main() -> None:
             assert (root / "voices/one.vtts").is_file()
             assert not any(n == "lex_en.bin" for n, _ in requests), "word list downloaded again"
 
-        cases = [missing, install, other_root, partial, down, corrupt, update, own_folder, full_card, power_cut, cancel,
+        cases = [missing, install, other_root, partial, down, corrupt, update, own_folder, full_card, nearly_full, power_cut, cancel,
                  delete, voice, voice_shared]
         failed = 0
         for case in cases:

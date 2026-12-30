@@ -28,6 +28,7 @@
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
+#include "network/HttpPartial.h"
 #include "util/StringUtils.h"
 
 namespace fui = freeink::ui;
@@ -857,6 +858,12 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
       return;
     }
     const char* tempPath = staged.c_str();
+    if (i == 0) {
+      // Only the latest family's unfinished files are kept.
+      const std::string folder = staged.substr(0, staged.rfind('/'));
+      const size_t slash = folder.rfind('/');
+      HttpPartial::removeOtherFolders(folder.substr(0, slash), folder.substr(slash + 1));
+    }
 
     if (Storage.exists(destPath)) {
       uint32_t existingCrc = 0;
@@ -879,6 +886,7 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
     HttpDownloader::DownloadOptions downloadOptions;
     downloadOptions.preservePartial = true;
     downloadOptions.resumePartial = true;
+    downloadOptions.keepPartial = true;  // a cancelled one too
     if (std::string_view(url).starts_with("https://")) {
       downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
       // Reuse a full TLS record buffer for bulk font payloads, as OPDS does.
@@ -913,7 +921,6 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
           &cancelRequested_, "", "", downloadOptions);
       if (result == HttpDownloader::ABORTED) {
         LOG_INF("FONT", "Download cancelled: %s", file.name);
-        Storage.remove(tempPath);
         if (goHomeRequested_) {
           onGoHome();
           return;

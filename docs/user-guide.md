@@ -667,6 +667,10 @@ The web portal offers the same choices and previews the destination. Save the sh
 
 Keep folder names short and simple, for example `/Books/Calibre`.
 
+If a download is cut short or cancelled, choose the same book again: it goes on where it stopped, also after a restart,
+as long as the server confirms that the file has not changed. Otherwise it starts from the beginning. Unfinished books
+are not shown in the Library; the reader keeps the three latest.
+
 The OPDS Browser supports browsing, searching, and downloading from compatible
 online catalogs. Some catalogs require an account. Buying books and signing in
 through services that need a separate approval flow are not supported here.

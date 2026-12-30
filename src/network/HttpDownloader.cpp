@@ -23,6 +23,7 @@
 #include "AppVersion.h"
 #include "network/HttpDownloadFilename.h"
 #include "network/HttpDownloadResume.h"
+#include "network/HttpPartial.h"
 #include "network/HttpRedirectPolicy.h"
 #include "network/HttpSessionFraming.h"
 #include "network/WifiPowerSaveGuard.h"
@@ -156,6 +157,7 @@ struct ResponseHeaders {
   std::string location;
   std::string range;
   std::string validator;
+  std::string date;
   std::string disposition;
   bool sawDisposition = false;
   bool captureDisposition = false;
@@ -173,6 +175,7 @@ esp_err_t captureLocationHeader(esp_http_client_event_t* evt) {
     if (strcasecmp(evt->header_key, "Last-Modified") == 0 && headers->validator.empty() &&
         strlen(evt->header_value) <= 128)
       headers->validator.assign(evt->header_value);
+    if (strcasecmp(evt->header_key, "Date") == 0) headers->date.assign(evt->header_value, strnlen(evt->header_value, 40));
     if (headers->captureDisposition && strcasecmp(evt->header_key, "Content-Disposition") == 0) {
       // Bound extra header storage to 1 KB; duplicate headers are ambiguous.
       const size_t length = strnlen(evt->header_value, HttpDownloadFilename::MAX_HEADER_BYTES + 1);
@@ -238,10 +241,16 @@ struct Sink {
   size_t downloaded = 0;
   size_t total = 0;
   bool rangeIgnored = false;
+  bool rangeRefused = false;     // ask for the whole file; the part stays until that is answered
+  bool startedFromPart = false;  // of an earlier call, with a note or without
+  bool restAccepted = false;     // the server went on from that part in this call
+  uint8_t serverErrors = 0;      // answers to asking for the rest of that part
   bool retryable = false;
   bool invalidResponse = false;
   size_t responseEnd = 0;
   std::string validator;
+  bool versionCertain = false;   // the validator names one version only, good enough for a later call
+  bool fromEarlierCall = false;  // the bytes and the validator, not only this call's
   std::function<bool(std::string_view)> prepareDestination;
   HttpDownloader::DownloadError destinationError = HttpDownloader::OK;
   const HttpDownloader::DownloadOptions* options = nullptr;
@@ -272,24 +281,43 @@ bool hasExpectedSize(const Sink& sink) {
 
 // Called before any response bytes reach the output, including empty bodies.
 bool prepareResponse(Sink& sink, int status, std::string_view range, bool hasLength, size_t length,
-                     const std::string& validator, std::string_view disposition) {
+                     const std::string& validator, std::string_view date, std::string_view disposition) {
+  // Nothing from there on: the file is another one now, or a caller's unnamed partial file is already whole.
+  if (status == 416 && sink.resumeOffset > 0 && sink.options->keepPartial) {
+    sink.rangeIgnored = true;
+  } else if (status >= 400 && status != 408 && status != 429 && sink.startedFromPart &&
+             !sink.restAccepted && sink.resumeOffset > 0) {
+    // Some servers fail on Range or If-Range. One 5xx can be a busy moment: ask once more first.
+    if (status >= 500) ++sink.serverErrors;
+    sink.rangeRefused = status < 500 || sink.serverErrors > 1;
+    sink.retryable = true;
+  }
   if (status != 200 && status != 206) return false;
   if (status == 200 && sink.resumeOffset > 0) {
     sink.rangeIgnored = true;
     return false;
   }
   if (status == 206) {
+    // Bytes of an earlier call are only joined when the server names the same version again: it may ignore If-Range.
+    if (sink.fromEarlierCall && validator != sink.validator) {
+      LOG_INF("HTTP", "The server has another version; restarting download");
+      sink.rangeIgnored = true;
+      return false;
+    }
     if ((!sink.validator.empty() && !validator.empty() && sink.validator != validator) ||
         !HttpDownloadResume::range(range, sink.resumeOffset, sink.total, hasLength, length, sink.total,
                                    sink.responseEnd)) {
       LOG_ERR("HTTP", "Invalid resumed response");
-      sink.invalidResponse = true;
+      (sink.fromEarlierCall ? sink.rangeIgnored : sink.invalidResponse) = true;
       return false;
     }
+    sink.restAccepted = true;
   } else if (status == 200) {
     sink.total = hasLength ? length : 0;
     sink.responseEnd = sink.total;
     sink.validator = validator;
+    // A file may change twice in the second of its Last-Modified (RFC 9110, 8.8.2.2).
+    sink.versionCertain = !validator.empty() && (validator[0] == '"' || (!date.empty() && date != validator));
   } else {
     return false;
   }
@@ -423,7 +451,8 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
           if (responseStatus != 200 && responseStatus != 206) return true;
           if (!prepared) {
             if (!prepareResponse(sink, responseStatus, http.getHeader("content-range"), http.hasContentLength(),
-                                 http.getContentLength(), responseValidator(http), responseDisposition(http, sink)))
+                                 http.getContentLength(), responseValidator(http), http.getHeader("date"),
+                                 responseDisposition(http, sink)))
               return false;
             prepared = true;
             progressNotifier.setTotal(sink.total);
@@ -503,7 +532,8 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
 
     if (!prepared &&
         !prepareResponse(sink, status, http.getHeader("content-range"), http.hasContentLength(),
-                         http.getContentLength(), responseValidator(http), responseDisposition(http, sink))) {
+                         http.getContentLength(), responseValidator(http), http.getHeader("date"),
+                         responseDisposition(http, sink))) {
       LOG_ERR("HTTP", "Rejected response: %d", status);
       return HttpDownloader::HTTP_ERROR;
     }
@@ -654,7 +684,7 @@ HttpDownloader::DownloadError runGetDefault(const std::string& url, const std::s
 
     if (static_cast<uint64_t>(responseLength) > std::numeric_limits<size_t>::max() ||
         !prepareResponse(sink, status, responseHeaders.range, responseLength > 0, static_cast<size_t>(responseLength),
-                         responseHeaders.validator, responseHeaders.disposition)) {
+                         responseHeaders.validator, responseHeaders.date, responseHeaders.disposition)) {
       LOG_ERR("HTTP", "Rejected response: %d", status);
       esp_http_client_cleanup(client);
       return HttpDownloader::HTTP_ERROR;
@@ -848,12 +878,39 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
   if (options.resolvedPath) *options.resolvedPath = destination;
   if (options.stageAsPart && !FilePublication::recover()) return FILE_ERROR;
   std::string writePath = destination;
-  if (!options.useServerFilename && options.stageAsPart &&
-      !FilePublication::stagePath(destination, "http-download", writePath))
-    return FILE_ERROR;
-  bool outputPrepared = !options.useServerFilename;
+  HttpPartial::Note note;
+  bool noteFits = false;
   size_t resumeOffset = 0;
-  if (outputPrepared && options.resumePartial && Storage.exists(writePath.c_str())) {
+  if (options.keepPartial) {
+    if (options.stageAsPart) {
+      // Named by the path asked for: the server's file name is not known before the request.
+      if (!FilePublication::isSafeDestination(destPath.c_str()) || !FilePublication::prepare() ||
+          !Storage.ensureDirectoryExists(HttpPartial::FOLDER))
+        return FILE_ERROR;
+      writePath = HttpPartial::partPath(destPath);
+    }
+    const uint64_t urlHash = HttpPartial::hash(url);
+    const bool hasNote = HttpPartial::read(writePath, note);
+    if (hasNote && note.urlHash == urlHash && note.name.empty() != options.useServerFilename) {
+      resumeOffset = HttpPartial::resumeOffset(writePath, note);
+    }
+    noteFits = resumeOffset > 0;
+    if (!noteFits && (hasNote || !options.resumePartial)) HttpPartial::discard(writePath);
+    if (!noteFits) note = {};
+    note.urlHash = urlHash;
+    if (options.stageAsPart) note.order = HttpPartial::clean(writePath);
+    if (noteFits && options.useServerFilename) {
+      const size_t slash = destPath.rfind('/');
+      destination = destPath.substr(0, slash + 1) + note.name;
+      if (options.resolvedPath) *options.resolvedPath = destination;
+      if (Storage.exists(destination.c_str()) && options.overwriteApprovedPath != destination) return FILE_EXISTS;
+    }
+  } else if (!options.useServerFilename && options.stageAsPart &&
+             !FilePublication::stagePath(destination, "http-download", writePath)) {
+    return FILE_ERROR;
+  }
+  bool outputPrepared = !options.useServerFilename || noteFits;
+  if (!noteFits && outputPrepared && options.resumePartial && Storage.exists(writePath.c_str())) {
     FsFile existingFile;
     if (Storage.openFileForRead("HTTP", writePath.c_str(), existingFile)) {
       const size_t existingSize = existingFile.fileSize();
@@ -876,6 +933,12 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
   sink.cancelFlag = cancelFlag;
   sink.shouldCancel = std::move(options.shouldCancel);
   sink.resumeOffset = resumeOffset;
+  sink.startedFromPart = options.keepPartial && resumeOffset > 0;
+  if (noteFits) {
+    sink.fromEarlierCall = true;
+    sink.validator = note.validator;
+    sink.total = note.total;
+  }
   sink.diagnostics = options.diagnostics;
 
   if (options.useServerFilename) {
@@ -889,6 +952,11 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
         if (hasServerName) {
           const size_t slash = destination.rfind('/');
           if (name != destination.substr(slash == std::string::npos ? 0 : slash + 1)) {
+            if (sink.fromEarlierCall) {
+              LOG_INF("HTTP", "The server has another file; restarting download");
+              sink.rangeIgnored = true;
+              return false;
+            }
             LOG_ERR("HTTP", "Server filename changed during download");
             sink.destinationError = HTTP_ERROR;
             return false;
@@ -912,7 +980,7 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
         sink.destinationError = FILE_EXISTS;
         return false;
       }
-      if (!FilePublication::stagePath(destination, "http-download", writePath)) {
+      if (!options.keepPartial && !FilePublication::stagePath(destination, "http-download", writePath)) {
         sink.destinationError = FILE_ERROR;
         return false;
       }
@@ -945,11 +1013,24 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
       // Some SD transports cannot report capacity; let the write fail instead.
       const uint64_t totalBytes = Storage.totalBytes();
       if (totalBytes > 0 && requiredTotal > sink.resumeOffset) {
-        const uint64_t usedBytes = Storage.usedBytes();
-        const uint64_t freeBytes = totalBytes > usedBytes ? totalBytes - usedBytes : 0;
+        const auto bytesFree = [totalBytes] {
+          const uint64_t usedBytes = Storage.usedBytes();
+          return totalBytes > usedBytes ? totalBytes - usedBytes : 0;
+        };
+        uint64_t freeBytes = bytesFree();
         // Existing destinations remain included in usedBytes: replacement
         // needs space for the entire staged payload beside the old source.
         const uint64_t neededBytes = requiredTotal - sink.resumeOffset;
+        if (freeBytes < neededBytes && options.keepPartial && options.stageAsPart) {
+          // Nobody sees the partial files of other downloads: they must not be what fills the card.
+          HttpPartial::clean(writePath, 0);
+          freeBytes = bytesFree();
+        }
+        if (freeBytes < neededBytes && options.keepPartial && sink.resumeOffset == 0) {
+          // Nor may the part that this whole file replaces, kept after a refused range, take its room.
+          HttpPartial::discard(writePath);
+          freeBytes = bytesFree();
+        }
         if (freeBytes < neededBytes) {
           LOG_ERR("HTTP", "Insufficient SD space: free=%llu required=%llu", static_cast<unsigned long long>(freeBytes),
                   static_cast<unsigned long long>(neededBytes));
@@ -959,9 +1040,26 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
       }
     }
 #endif
-    if (sink.resumeOffset > 0) {
+    if (sink.resumeOffset > 0 && options.keepPartial) {
+      // Not appending: the end of an earlier call's bytes is written again.
+      file = Storage.open(writePath.c_str(), O_WRONLY);
+      if (file && !file.seek(sink.resumeOffset)) {
+        LOG_ERR("HTTP", "Could not go on in the partial file");
+        file.close();
+        return false;
+      }
+    } else if (sink.resumeOffset > 0) {
       file = Storage.open(writePath.c_str(), O_WRONLY | O_APPEND);
     } else {
+      if (options.keepPartial) {
+        // The note first: it names the version of the bytes that follow. Older bytes are gone by now.
+        const size_t slash = destination.rfind('/');
+        note.total = sink.total;
+        note.validator = sink.validator;
+        note.name = options.useServerFilename ? destination.substr(slash == std::string::npos ? 0 : slash + 1) : "";
+        HttpPartial::discard(writePath);
+        noteFits = sink.versionCertain && HttpPartial::write(writePath, note);
+      }
       fileOpen = Storage.openFileForWrite("HTTP", writePath.c_str(), file);
       if (!fileOpen) {
         LOG_ERR("HTTP", "Failed to open file for writing");
@@ -992,7 +1090,7 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
     }
     const size_t before = sink.resumeOffset;
     sink.downloaded = before;
-    sink.rangeIgnored = sink.retryable = sink.invalidResponse = false;
+    sink.rangeIgnored = sink.rangeRefused = sink.retryable = sink.invalidResponse = false;
     sink.responseEnd = 0;
     result = runGet(url, username, password, options.authorizationOrigin, sink, bufferSize, options.transport);
     if (sink.destinationError != OK) result = sink.destinationError;
@@ -1006,7 +1104,21 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
       }
     }
     if (result != HTTP_ERROR || (!sink.retryable && !sink.rangeIgnored)) break;
-    if (sink.rangeIgnored || (sink.downloaded > 0 && sink.validator.empty())) {
+    if (sink.rangeRefused) {
+      // Not removed here: when the whole file is refused too, the server is at fault and the part is still good.
+      LOG_INF("HTTP", "Server refused to go on; asking for the whole file");
+      sink.downloaded = sink.total = 0;
+      budget = {};  // once a call: the whole file gets its own attempts
+      if (options.useServerFilename) {
+        outputPrepared = false;
+        destination = destPath;
+      }
+      sink.fromEarlierCall = sink.startedFromPart = false;
+#ifndef SIMULATOR
+      spaceChecked = false;
+#endif
+    } else if (sink.rangeIgnored || (sink.downloaded > 0 && sink.validator.empty() &&
+                                     !(sink.startedFromPart && sink.downloaded == before))) {
       // Without a version validator, reconnecting must restart to avoid mixing revisions.
       // Close before reopening: SdFat permits only one handle per path.
       if (Storage.exists(writePath.c_str()) && !Storage.remove(writePath.c_str())) {
@@ -1015,6 +1127,13 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
         break;
       }
       sink.downloaded = sink.total = 0;
+      if (sink.fromEarlierCall && options.useServerFilename) {
+        outputPrepared = false;
+        destination = destPath;
+      }
+      sink.fromEarlierCall = sink.startedFromPart = false;
+      noteFits = false;
+      if (options.keepPartial) HttpPartial::discard(writePath);
 #ifndef SIMULATOR
       spaceChecked = false;
 #endif
@@ -1034,7 +1153,14 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
   if (result != OK) {
     LOG_ERR("HTTP", "Transfer failed: error=%d downloaded=%zu expected=%zu preservePartial=%d resumePartial=%d",
             static_cast<int>(result), sink.downloaded, sink.total, options.preservePartial, options.resumePartial);
-    if (outputPrepared && (result == ABORTED || !options.preservePartial || checkpointFailed)) {
+    if (options.keepPartial) {
+      // Kept for the next call, unless it could not go on from there: a version nobody knows, or bytes that are wrong.
+      const bool usable = (noteFits || options.resumePartial) && result != FILE_ERROR &&
+                          !sink.invalidResponse && !(options.expectedBytes && sink.downloaded > options.expectedBytes);
+      if (outputPrepared && !usable) HttpPartial::discard(writePath);
+      // Perhaps a full card: what nobody sees must not be what fills it.
+      if (result == FILE_ERROR) HttpPartial::clean(writePath, 0);
+    } else if (outputPrepared && (result == ABORTED || !options.preservePartial || checkpointFailed)) {
       if (!Storage.remove(writePath.c_str())) LOG_ERR("HTTP", "Could not remove uncheckpointed partial file");
     }
     return result;
@@ -1059,17 +1185,21 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
   if ((options.validate && !options.validate(writePath)) ||
       (options.validateWithContext && !options.validateWithContext(writePath, options.validationContext))) {
     LOG_ERR("HTTP", "Downloaded file failed validation: %s", writePath.c_str());
-    Storage.remove(writePath.c_str());
+    if (options.keepPartial)
+      HttpPartial::discard(writePath);
+    else
+      Storage.remove(writePath.c_str());
     return HTTP_ERROR;
   }
 
   if (isCancelRequested(sink.cancelFlag, sink.shouldCancel)) {
-    Storage.remove(writePath.c_str());
+    if (!options.keepPartial) Storage.remove(writePath.c_str());
     return ABORTED;
   }
   if (options.stageAsPart &&
       !FilePublication::publish(writePath.c_str(), destination.c_str(), true, options.requireBackupCleanup))
     return FILE_ERROR;
+  if (options.keepPartial) HttpPartial::removeIfPresent(HttpPartial::notePath(writePath));
 
   sessionGuard.success = true;
   return OK;

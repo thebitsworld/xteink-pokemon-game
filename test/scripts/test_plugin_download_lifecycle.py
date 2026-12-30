@@ -57,7 +57,7 @@ struct HttpDownloader {
   using Header = std::pair<std::string, std::string>;
   struct DownloadOptions {
     Transport transport = Transport::ESP_HTTP;
-    bool stageAsPart = false, checkFreeSpace = false;
+    bool stageAsPart = false, keepPartial = false, checkFreeSpace = false;
     const std::vector<Header>* headers = nullptr;
     std::function<bool()> shouldCancel;
   };
@@ -69,7 +69,7 @@ struct HttpDownloader {
     lastTransport = options.transport;
     assert(url == "https://example.invalid/file" && dest == "/file");
     assert(user == "user" && password == "password");
-    assert(options.stageAsPart && options.checkFreeSpace);
+    assert(options.stageAsPart && options.keepPartial && options.checkFreeSpace);
     assert(options.headers && options.headers->size() == 1);
     assert(options.headers->front().first == "X-Test");
     assert(cancel && !*cancel && !options.shouldCancel());

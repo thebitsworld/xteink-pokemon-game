@@ -8,6 +8,9 @@
 - **Choose what holding a word offers** (Settings > Controls > Taps & Gestures, touch readers): a switch each for Look Up,
   Highlight and, on the Metalio Plus, Ask AI; all on, as before. With one left on, it runs as your finger lifts, without
   the toolbar: with only Look Up, holding a word looks it up.
+- **An interrupted download goes on where it stopped**, also after Cancel, leaving the screen or a restart: books from
+  OPDS and plugin catalogs, fonts, dictionaries, voices, the language pack and firmware updates. Only when the server confirms
+  that the file is still the same one; otherwise it starts again.
 
 ### Changed
 

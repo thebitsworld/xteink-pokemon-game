@@ -31,8 +31,9 @@ published for it, with their size and licence. Choose one to download it; choose
 the screen then says so.
 
 Every file is checked against the list's SHA-256 before the dictionary is put in place, and an update replaces the old
-dictionary only when the new one is complete. If the connection is lost, **Retry** goes on from where it stopped. The
-dictionary lands in `/dictionaries` (or `/.dictionaries` if the card has that folder) as a normal StarDict folder;
+dictionary only when the new one is complete. If the connection is lost or you cancel, the next
+download of the same dictionary goes on from where it stopped, also after a restart; only the latest unfinished one is
+kept. The dictionary lands in `/dictionaries` (or `/.dictionaries` if the card has that folder) as a normal StarDict folder;
 folders you copied yourself are never changed. Nothing about you or your books is sent.
 
 Both dictionaries prepared for this, Vietnamese - Vietnamese and English - Vietnamese, are built from
