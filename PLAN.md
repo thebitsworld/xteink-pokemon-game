@@ -17,8 +17,8 @@ Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục
 | Đang làm (đợt 11) | 217, 219, 228, 258 |
 | Chờ chủ chọn, mọi máy | 134 dọn giao diện (nhỏ); 250 tạo và đăng lại font thẻ (nhỏ); 260 cắm sạc lúc ngủ thì dàn trang (vừa); 261 ảnh JPEG mịn hơn (nhỏ); 262 bớt tra bảng chữ (nhỏ, chưa đo); 264 cân dòng khi bật ngắt từ (vừa) |
 | Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 128 ghi âm; 190 nghe nhạc; 263 app Lua đầy màn hình |
-| Chờ người khác báo thêm | 194 nhật ký pin X4 Classic; 196 ảnh thanh máu Vạn Quyển; 204 thử trên X4 Classic; 224 ảnh lỗi gói ngôn ngữ |
-| Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
+| Chờ người khác báo thêm | 194 nhật ký pin X4 Classic; 204 thử trên X4 Classic; 224 ảnh lỗi gói ngôn ngữ |
+| Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); 196 (đã phát hành v2.17.0, xem trên Plus); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
 | Phát hành | Đợt 9, 10, 11, sau khi thử máy và chủ bảo |
 
 ## Việc đã chọn (chủ quyết 2026-12-25, thêm 2026-12-29)
