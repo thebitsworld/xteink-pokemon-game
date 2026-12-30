@@ -19,6 +19,9 @@
 
 - **The reader's own hotspot has a password.** The QR code on the screen holds it, so joining is still one scan; without
   a camera, type the password shown. Settings > Connections > New Hotspot Password makes another one.
+- **More even word gaps with Hyphenation on**: the lines of a paragraph are now chosen together, as they already were with it
+  off, so there are fewer lines with wide gaps and, on average, fewer hyphens. Every chapter is laid out again once after
+  the update.
 
 ### Fixed
 
