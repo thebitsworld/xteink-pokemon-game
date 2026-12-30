@@ -26,6 +26,8 @@
   passwords, user names, network names and addresses.
 - **Pauses of several seconds when saving to a full or large card**: free space is found without reading the whole table of
   the card.
+- **The Library scan no longer gives up over one failed card read** of its own index (seen on the X3). On readers with the card
+  on SPI (X3, X4), a card read no longer fails only because the reader was busy with something else meanwhile.
 - **A flat battery or a pulled card while saving** no longer leaves files that share space with others.
 - **A book moved to another folder from the web page or over WebDAV** keeps its reading position, bookmarks, clippings and
   statistics.
