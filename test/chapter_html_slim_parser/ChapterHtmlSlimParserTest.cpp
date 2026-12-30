@@ -9,7 +9,9 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -2880,14 +2882,26 @@ class UnindexedAnchorTest : public ChapterHtmlSlimParserTest {
   };
   std::vector<LaidOutPage> pages;
 
-  void layOut(const std::string& body) {
+  static std::string textBelow(const Page& page, const int top) {
+    std::string text;
+    for (const auto& element : page.elements) {
+      if (element->getTag() != TAG_PageLine || element->yPos < top) continue;
+      const auto& block = *static_cast<const PageLine&>(*element).getBlock();
+      for (uint16_t i = 0; i < block.wordCount(); ++i) text += block.wordText(i) + std::string(" ");
+    }
+    return text;
+  }
+  static std::string pageText(const Page& page) { return textBelow(page, INT_MIN); }
+
+  void layOut(const std::string& body, const std::function<void(const Page&)>& onPage = nullptr) {
     // The external DOCTYPE, as in real books, lets &nbsp; reach the entity handlers.
     Storage.files[filepath] =
         "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"xhtml11.dtd\">\n"
         "<html>\n<head><title>Not counted</title></head>\n<body>\n" + body + "\n</body>\n</html>";
     parser.viewportWidth = 160;
     parser.viewportHeight = 60;
-    parser.completePageFn = [this](std::unique_ptr<Page> page, auto, auto, const uint32_t offset, auto) {
+    parser.completePageFn = [this, onPage](std::unique_ptr<Page> page, auto, auto, const uint32_t offset, auto) {
+      if (onPage) onPage(*page);
       auto& out = pages.emplace_back();
       out.visibleStart = offset;
       for (const auto& element : page->elements) {
@@ -3479,6 +3493,34 @@ TEST_F(ChapterHtmlSlimParserTest, PreviewFindsAPercentEncodedAnchorButKeepsALite
     parser.locatePreviewBlockStart();
     EXPECT_EQ(parser.previewAnchor, expected);
     EXPECT_EQ(parser.previewStartOrdinal, std::string(id) == "other" ? 0u : 4u);
+  }
+}
+
+// CrossPoint #4999: each word divided at a line end counted twice, so a note was listed, and a printed page number
+// placed, before its line.
+TEST_F(UnindexedAnchorTest, NotesAndPageNumbersStayOnTheirPageAfterDividedWords) {
+  renderer.textAdvancePerChar = 4;
+  for (const bool dense : {false, true}) {  // dense: the text is laid out in several steps
+    for (int count = 20; count < (dense ? 24 : 120); ++count) {
+      SCOPED_TRACE(count);
+      renewParser();
+      parser.hyphenationEnabled = true;
+      pages.clear();
+      std::string body = "<p>";
+      for (int i = 0; i < count * (dense ? 40 : 1); ++i) body += "abcdef-ghilmn ";
+      for (int i = 0; i < count % 11; ++i) body += "x ";
+      body += "word<a href=\"#n\">NOTE</a> <span role=\"doc-pagebreak\" title=\"7\"/>MARK ";
+      for (int i = 0; i < 30; ++i) body += "abcdef-ghilmn ";
+      std::vector<std::pair<std::string, std::string>> found;
+      layOut(body + "</p>", [&](const Page& page) {
+        for (const auto& note : page.footnotes) found.emplace_back("NOTE", pageText(page));
+        for (const auto& marker : page.publisherPageMarkers) {
+          found.emplace_back("MARK", textBelow(page, marker.yPos));
+        }
+      });
+      ASSERT_EQ(found.size(), 2u);
+      for (const auto& [word, text] : found) EXPECT_NE(text.find(word), std::string::npos) << word << " in " << text;
+    }
   }
 }
 

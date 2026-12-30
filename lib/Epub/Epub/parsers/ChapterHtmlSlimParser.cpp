@@ -1219,19 +1219,24 @@ void ChapterHtmlSlimParser::addPendingPublisherPageMarker(const char* label) {
   }
 
   PendingPublisherPageMarker marker;
-  marker.wordIndex = wordsExtractedInBlock + (currentTextBlock ? static_cast<int>(currentTextBlock->size()) : 0);
+  marker.wordIndex = currentTextBlock ? static_cast<int>(currentTextBlock->addedWords()) : 0;
   strncpy(marker.label, label, sizeof(marker.label) - 1);
   marker.label[sizeof(marker.label) - 1] = '\0';
   pendingPublisherPageMarkers.push_back(marker);
 }
 
-void ChapterHtmlSlimParser::attachPendingPublisherPageMarkers(const int yPos) {
+// `line`: at the line just laid out, which takes the markers whose next word is on it. Otherwise all text read so far is
+// laid out, and a marker with nothing after it goes too.
+void ChapterHtmlSlimParser::attachPendingPublisherPageMarkers(const int yPos, const bool line) {
   if (!currentPage || pendingPublisherPageMarkers.empty()) {
     return;
   }
 
+  const int end = !currentTextBlock ? INT_MAX
+                  : line            ? static_cast<int>(currentTextBlock->addedWordsBegun())
+                                    : static_cast<int>(currentTextBlock->addedWordsLaidOut()) + 1;
   auto markerIt = pendingPublisherPageMarkers.begin();
-  while (markerIt != pendingPublisherPageMarkers.end() && markerIt->wordIndex <= wordsExtractedInBlock) {
+  while (markerIt != pendingPublisherPageMarkers.end() && markerIt->wordIndex < end) {
     currentPage->addPublisherPageMarker(markerIt->label, yPos);
     ++markerIt;
   }
@@ -4460,8 +4465,7 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
       strncpy(entry.href, self->currentFootnote.href, sizeof(entry.href) - 1);
       entry.href[sizeof(entry.href) - 1] = '\0';
       entry.linkId = self->currentFootnote.linkId;
-      int wordIndex =
-          self->wordsExtractedInBlock + (self->currentTextBlock ? static_cast<int>(self->currentTextBlock->size()) : 0);
+      const int wordIndex = self->currentTextBlock ? static_cast<int>(self->currentTextBlock->addedWords()) : 0;
       self->pendingFootnotes.push_back({wordIndex, entry});
       if (self->pendingFootnotes.size() >= MAX_PENDING_FOOTNOTES_BEFORE_LAYOUT && self->tableDepth == 0) {
         if (self->partWordBufferIndex > 0) {
@@ -5274,15 +5278,16 @@ void ChapterHtmlSlimParser::addLineToPage(std::shared_ptr<TextBlock> line, const
     }
   }
 
-  // Track cumulative words to retire links after laying out their final word.
+  // Retire links after laying out their final word.
   wordsExtractedInBlock += line->wordCount() + lineImages.size();
+  const int laidOut = static_cast<int>(currentTextBlock->addedWordsLaidOut());
   auto footnoteIt = pendingFootnotes.begin();
-  while (footnoteIt != pendingFootnotes.end() && footnoteIt->first <= wordsExtractedInBlock) {
+  while (footnoteIt != pendingFootnotes.end() && footnoteIt->first <= laidOut) {
     currentPage->addFootnote(footnoteIt->second.number, footnoteIt->second.href, footnoteIt->second.linkId);
     ++footnoteIt;
   }
   pendingFootnotes.erase(pendingFootnotes.begin(), footnoteIt);
-  attachPendingPublisherPageMarkers(currentPageNextY);
+  attachPendingPublisherPageMarkers(currentPageNextY, /*line=*/true);
 
   // Apply horizontal left inset (margin + padding) as x position offset
   const int16_t xOffset = line->getBlockStyle().leftInset();

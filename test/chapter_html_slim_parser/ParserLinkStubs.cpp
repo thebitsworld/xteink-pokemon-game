@@ -9,7 +9,12 @@
 
 #include <algorithm>
 
-std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string&, bool) { return {}; }
+// Words divide at their hyphens only.
+std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string& word, bool) {
+  std::vector<BreakInfo> breaks;
+  for (size_t at = word.find('-'); at + 1 < word.size(); at = word.find('-', at + 1)) breaks.push_back({at + 1, false});
+  return breaks;
+}
 
 namespace BidiUtils {
 bool startsWithRtl(const char*, int) { return false; }
