@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-30, v2.21.0 released, batch 9 waiting for the merge)
+## Where things stand (2026-12-30, v2.21.0 released, batch 9 merged in main, unreleased)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -17,16 +17,17 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   card holds a test image of the same code (6d74eb971). Settings rows are a table in `src/SettingsList.cpp` (no capacity to raise). `[smaller_code]` in platformio.ini holds
   `-fno-ipa-sra` (`PLATFORMIO_BUILD_FLAGS=-fipa-sra` compares without it). A user of `ScalableFontAccess` must not release a borrowed
   RenderLock inside its scope. Bisecting: 831e4fc8f alone fails `SectionPersistenceTest`, 1932e749c to d91d8756f `ReaderCopyRegression`.
-- **HANDOFF, 2026-12-30 (dev machine VuTQ): batch 9 (PLAN 243-250, and 253) is done in code, waiting for the owner's yes to merge.**
-  - Branches, one commit per item, nothing pushed since the backup (whose history they rewrote): `fix/card-and-network` (243, 244, 249),
-    `fix/book-content` (245-248, section cache 165 / 0xB5), `feat/reader-display` (250, 253), `fix/host-tests-new-gcc`, `docs/batch-9` (this).
-    `trial/batch-9` is the merge of the first four. Checked at
+- **HANDOFF, 2026-12-30 (dev machine VuTQ): batch 9 (PLAN 243-250, and 253) is merged in local main (owner's yes), not pushed, not released.**
+  - GitHub still has the old backup of `fix/card-and-network`, `fix/book-content` and `feat/reader-display` (their history was rewritten).
+    Section cache 165 / 0xB5. Checked at
     36f87eca4: 3333 host tests without a failure, 17 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-9-36f87eca4 (flash X3 97.1%, X4 Pro 97.7%, X4 Classic 94.6%, Plus 91.2%). On no real reader.
   - Unfinished "WIP" commits, never built, one branch each: 255 `feat/word-hold-actions`, 257 `feat/resume-downloads`. Not begun: 251, 252, 254,
     256. 251 and 252 stay only if comparison pictures / measurements show a gain. Upstream sources: PR numbers in PLAN P4.
   - 250: republishing the card fonts needs the owner's yes.
   - `src/simulator/FileMoveSmokeTest.cpp` (route `--file-moves`): fails on main's handlers, passes with 244.
+  - The owner's board for this repo: `node scripts/dev/board/server.mjs`, http://127.0.0.1:8790, reads PLAN.md and git (`PLAN n` in commit
+    subjects sets an item's state).
   - Build machine: WSL distro `xteink-build` (never touch `ithub-test`), tools and how to use them in `scripts/dev/wsl/` (`run.sh`). The older
     `scripts/dev/wsl_*.sh` expect a distro that is gone.
   - Readers: the X3's card holds the 6d74eb971 test image, not known to be installed; X4 Pro 6ff900f55 and Plus 395d68706, both with
