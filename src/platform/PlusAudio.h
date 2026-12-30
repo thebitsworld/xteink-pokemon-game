@@ -34,6 +34,8 @@ bool captureStart();
 void captureStop();
 /** Up to `samples` captured samples, waiting up to `timeoutMs` for at least one. 0 on timeout. */
 size_t read(int16_t* dst, size_t samples, uint32_t timeoutMs);
+/** Samples lost since captureStart(): nobody read for longer than the queue holds (6 s). */
+size_t captureDropped();
 
 /** Queue samples for the speaker (amplifier on first), waiting up to `timeoutMs` for room; returns how many. */
 size_t write(const int16_t* src, size_t samples, uint32_t timeoutMs);
