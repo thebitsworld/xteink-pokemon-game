@@ -3,6 +3,9 @@
 ### Added
 
 - **Chapter marks on the reading progress bar** (off by default): where each chapter of the book begins.
+- **An interrupted download goes on where it stopped**, also after Cancel, leaving the screen or a restart: books from
+  OPDS and plugin catalogs, fonts, dictionaries, voices, the language pack and firmware updates. Only when the server confirms
+  that the file is still the same one; otherwise it starts again.
 
 ### Changed
 
