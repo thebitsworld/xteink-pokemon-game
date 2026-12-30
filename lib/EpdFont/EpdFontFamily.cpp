@@ -264,28 +264,19 @@ uint16_t EpdFontFamily::getSpaceAdvanceX(const uint32_t cp, const Style style) c
   return syntheticGlyph::spaceAdvanceX(cp, em, space, figure, punctuation);
 }
 
-uint32_t EpdFontFamily::getFallbackCodepoint(const uint32_t cp, const Style style, const EpdGlyph** glyph) const {
-  if (syntheticGlyph::isSpaceFallback(cp)) {
-    if (glyph) *glyph = findGlyphData(cp, style).glyph;
-    return cp;
-  }
-  const auto* matching = findGlyphData(cp, style).glyph;
-  if (matching) {
-    if (glyph) *glyph = matching;
-    return cp;
-  }
+uint32_t EpdFontFamily::getFallbackCodepoint(const uint32_t cp, const Style style, GlyphData* found) const {
+  GlyphData unused;
+  GlyphData& matching = found ? *found : unused;
+  matching = findGlyphData(cp, style);
+  if (matching.glyph || syntheticGlyph::isSpaceFallback(cp)) return cp;
   const uint32_t aliasCp = syntheticGlyph::aliasCodepoint(cp);
   if (aliasCp != cp) {
-    matching = findGlyphData(aliasCp, style).glyph;
-    if (matching) {
-      if (glyph) *glyph = matching;
-      return aliasCp;
-    }
+    matching = findGlyphData(aliasCp, style);
+    if (matching.glyph) return aliasCp;
   } else if (syntheticGlyph::isSolid(cp) || syntheticGlyph::isGreekFallback(cp)) {
-    if (glyph) *glyph = nullptr;
     return cp;
   }
-  if (glyph) *glyph = cp == REPLACEMENT_GLYPH ? nullptr : findGlyphData(REPLACEMENT_GLYPH, style).glyph;
+  if (found && cp != REPLACEMENT_GLYPH) matching = findGlyphData(REPLACEMENT_GLYPH, style);
   return REPLACEMENT_GLYPH;
 }
 
