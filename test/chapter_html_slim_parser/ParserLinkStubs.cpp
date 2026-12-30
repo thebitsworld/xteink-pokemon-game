@@ -9,7 +9,14 @@
 
 #include <algorithm>
 
-std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string&, bool) { return {}; }
+// Words divide at their hyphens only.
+std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string& word, bool) {
+  std::vector<BreakInfo> breaks;
+  for (size_t at = word.find('-'); at != std::string::npos && at + 1 < word.size(); at = word.find('-', at + 1)) {
+    breaks.push_back({at + 1, false});
+  }
+  return breaks;
+}
 
 namespace BidiUtils {
 bool startsWithRtl(const char*, int) { return false; }
@@ -22,7 +29,7 @@ bool computeVisualWordOrder(const std::vector<std::string>& words, bool, std::ve
 }  // namespace BidiUtils
 
 TextBlock::TextBlock(const std::vector<std::string>& words, const std::vector<int16_t>& wordXpos,
-                     const std::vector<EpdFontFamily::Style>&, const std::vector<uint8_t>&,
+                     const std::vector<EpdFontFamily::Style>& wordStyles, const std::vector<uint8_t>&,
                      const std::vector<uint16_t>&, const std::vector<uint16_t>&, const std::vector<uint8_t>& wordFlags,
                      const std::vector<bool>&, const BlockStyle& blockStyle, std::vector<std::string> rubyTexts,
                      const std::vector<uint8_t>& wordSizes, const char*, int8_t characterSpacing,
@@ -38,7 +45,8 @@ TextBlock::TextBlock(const std::vector<std::string>& words, const std::vector<in
   if (wordXpos.empty()) return;
   const size_t sourceBytes = sourceRanges.size() * sizeof(SourceRange);
   // Offsets and text go last, the offsets on an even byte.
-  size_t textStart = sourceBytes + wordXpos.size() * sizeof(int16_t) + wordFlags.size() + wordSizes.size();
+  const size_t stylesStart = sourceBytes + wordXpos.size() * sizeof(int16_t) + wordFlags.size() + wordSizes.size();
+  size_t textStart = stylesStart + words.size();
   textStart += textStart % 2;
   size_t chars = 0;
   for (const auto& word : words) chars += word.size() + 1;
@@ -52,6 +60,10 @@ TextBlock::TextBlock(const std::vector<std::string>& words, const std::vector<in
     offsets[i] = static_cast<uint16_t>(at);
     std::memcpy(text + at, words[i].c_str(), words[i].size() + 1);
   }
+  for (size_t i = 0; i < words.size(); ++i) {
+    arena[stylesStart + i] = i < wordStyles.size() ? static_cast<uint8_t>(wordStyles[i]) : 0;
+  }
+  stylesArr = arena.get() + stylesStart;
   if (sourceBytes) {
     sourceRangesArr = reinterpret_cast<const SourceRange*>(arena.get());
     std::memcpy(arena.get(), sourceRanges.data(), sourceBytes);

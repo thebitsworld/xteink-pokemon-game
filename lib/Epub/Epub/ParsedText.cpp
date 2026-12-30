@@ -680,6 +680,13 @@ void ParsedText::eraseInlinePaddingPrefix(const size_t count) {
   }
 }
 
+void ParsedText::noteDividedWord(const size_t wordIndex) {
+  for (auto& divided : dividedWords) {
+    if (divided >= wordIndex) ++divided;
+  }
+  dividedWords.push_back(wordIndex);
+}
+
 void ParsedText::setInitialLetter(const char* prefix) {
   const size_t length = std::min<size_t>(strlen(prefix), sizeof(initialLetter) - 1);
   memcpy(initialLetter, prefix, length);
@@ -1137,6 +1144,10 @@ bool ParsedText::layoutAndExtractLines(
                             sourceCorrections.end());
     for (auto& correction : sourceCorrections) correction.wordIndex -= consumed;
     eraseInlinePaddingPrefix(consumed);
+    dividedWords.erase(std::remove_if(dividedWords.begin(), dividedWords.end(),
+                                      [consumed](const size_t divided) { return divided < consumed; }),
+                       dividedWords.end());
+    for (auto& divided : dividedWords) divided -= consumed;
     if (trackReferenceOffsets) {
       wordReferenceOffsets.erase(wordReferenceOffsets.begin(), wordReferenceOffsets.begin() + consumed);
     }
@@ -1675,6 +1686,7 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
   const FocusTokenMetadata remainderFocus = computeFocusMetadata(remainder, style, focusReadingEnabled);
   shiftInlinePaddingsAfter(wordIndex);
   words.insert(words.begin() + wordIndex + 1, remainder);
+  noteDividedWord(wordIndex);
   insertVisibleOffset(wordIndex + 1, remainderOffset);
   wordHasSourceText.insert(wordHasSourceText.begin() + wordIndex + 1, wordHasSourceText[wordIndex]);
   wordSourceOffsets.insert(wordSourceOffsets.begin() + wordIndex + 1, remainderSourceOffset);
@@ -1808,6 +1820,7 @@ bool ParsedText::splitTokenAtCodepointBoundary(const size_t wordIndex, const int
   reserveTokenCapacity(1);
   shiftInlinePaddingsAfter(wordIndex);
   words.insert(words.begin() + wordIndex + 1, remainder);
+  noteDividedWord(wordIndex);
   insertVisibleOffset(wordIndex + 1, remainderOffset);
   wordHasSourceText.insert(wordHasSourceText.begin() + wordIndex + 1, wordHasSourceText[wordIndex]);
   wordSourceOffsets.insert(wordSourceOffsets.begin() + wordIndex + 1, remainderSourceOffset);
@@ -2249,6 +2262,11 @@ bool ParsedText::extractLine(Arena& scratchArena, const size_t breakIndex, const
     LOG_ERR("PTX", "Dropping line: TextBlock arena allocation failed");
     return false;
   }
+  addedWordsLaidOut_ += lineBreak - lastBreakAt -
+                        std::count_if(dividedWords.begin(), dividedWords.end(), [&](const size_t divided) {
+                          return divided >= lastBreakAt && divided < lineBreak;
+                        });
+  lineEndsInDividedWord_ = std::find(dividedWords.begin(), dividedWords.end(), lineBreak - 1) != dividedWords.end();
   processLine(std::move(block), lineVisibleOffset, lineReferenceOffset);
   return true;
 }
