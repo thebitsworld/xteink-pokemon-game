@@ -68,6 +68,11 @@ void RecordingPlayer::stop() {
   state_ = PlayState::Stopped;
 }
 
+void RecordingPlayer::release() {
+  pause();
+  if (alive_.load()) endTask();  // a paused task still holds the speaker
+}
+
 void RecordingPlayer::play() {
   if (dataBytes_ == 0 || keepsAwake()) return;
   {

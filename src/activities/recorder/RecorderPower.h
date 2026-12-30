@@ -15,6 +15,8 @@ bool keepsAwake();
 bool stopByPower();
 // Main loop, every pass: the battery's end, a long pause.
 void tick();
+// Something else takes the speaker and the microphone: a recording being played pauses, its place kept.
+void releaseSpeaker();
 // Before deep sleep: everything saved and closed.
 void stopForSleep();
 
