@@ -34,6 +34,8 @@ bool loadCache(desk::WeatherReport& out);
 // Wi-Fi with the last-used saved network. started: this call turned it on.
 Result wifiUp(bool& started);
 void wifiDown();
+// wifiUp() is looking for a network to join or starting to join it: nobody else should touch the radio now.
+bool joining();
 
 // Desk is closing: a job in progress gives up at its next step (the Wi-Fi wait, the clock sync,
 // each request) instead of holding the exit until it is done. A cancelled step fails.
@@ -49,9 +51,9 @@ struct FetchInfo {
 };
 FetchInfo lastFetchInfo();
 
-// keepWifi: leave Wi-Fi on afterwards (on USB, for the next PC poll) even if this call
-// started it.
-Result refresh(Config& cfg, desk::WeatherReport& out, uint32_t nowUnix, bool keepWifi);
+// keepWifi: leave Wi-Fi on afterwards, whatever the result, even if this call started it: the caller turns it off.
+// wifiStarted (may be null): set to true when this call started it, else left alone.
+Result refresh(Config& cfg, desk::WeatherReport& out, uint32_t nowUnix, bool keepWifi, bool* wifiStarted = nullptr);
 const char* resultText(Result r);  // Vietnamese, for the card
 
 }  // namespace deskweather

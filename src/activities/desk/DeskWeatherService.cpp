@@ -39,6 +39,7 @@ void copyText(char* dst, const size_t size, const char* src) {
 }
 
 std::atomic<bool> cancelFlag{false};
+std::atomic<bool> joiningFlag{false};
 FetchInfo lastInfo;
 
 bool fetch(const std::string& url, std::string& body) {
@@ -75,6 +76,7 @@ FetchInfo lastFetchInfo() { return lastInfo; }
 
 void setCancel(const bool on) { cancelFlag = on; }
 bool cancelled() { return cancelFlag; }
+bool joining() { return joiningFlag; }
 
 Result wifiUp(bool& started) {
   started = false;
@@ -84,10 +86,16 @@ Result wifiUp(bool& started) {
   autosync::stop();
   if (hasActiveStationWifiConnection()) return Result::Ok;
   if (!wifictl::allowed()) return Result::WifiFailed;  // switched off in Settings
-  const auto credential = wifictl::beginSavedNetwork();
-  if (!credential) return Result::NoSavedWifi;
+  joiningFlag = true;
+  if (cancelled()) {  // Desk closed before its job got here: the next screen may be on Wi-Fi
+    joiningFlag = false;
+    return Result::WifiFailed;
+  }
+  const auto credential = wifictl::beginSavedNetwork(&cancelled);
+  joiningFlag = false;
+  started = WiFi.getMode() != WIFI_MODE_NULL;  // the scan alone turns it on
+  if (!credential) return cancelled() ? Result::WifiFailed : Result::NoSavedWifi;
   const std::string& ssid = credential->ssid;
-  started = true;
   const uint32_t t0 = millis();
   while (!hasActiveStationWifiConnection() && millis() - t0 < kWifiTimeoutMs && !cancelled()) delay(50);
   if (!hasActiveStationWifiConnection()) {
@@ -159,14 +167,16 @@ bool loadCache(desk::WeatherReport& out) {
   return true;
 }
 
-Result refresh(Config& cfg, desk::WeatherReport& out, const uint32_t nowUnix, const bool keepWifi) {
+Result refresh(Config& cfg, desk::WeatherReport& out, const uint32_t nowUnix, const bool keepWifi,
+               bool* wifiStarted) {
   bool started = false;
   Result r = wifiUp(started);
+  if (started && wifiStarted != nullptr) *wifiStarted = true;
+  if (keepWifi) started = false;  // the caller's from here
   if (r != Result::Ok) {
     if (started) wifiDown();
     return r;
   }
-  if (keepWifi) started = false;  // leave it up for the next round
   const auto giveUp = [&]() {
     if (started) wifiDown();
     return Result::FetchFailed;

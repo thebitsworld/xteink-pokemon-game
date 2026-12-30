@@ -499,6 +499,7 @@ std::string weather(bool* error) {
   const bool cached = deskweather::loadCache(w) && w.valid && now >= w.fetchedAt && now - w.fetchedAt < 3600;
   if (!cached) {
     const deskweather::Result r = deskweather::refresh(cfg, w, now, true);
+    if (r == deskweather::Result::WifiFailed) deskweather::wifiDown();
     if (r != deskweather::Result::Ok || !w.valid) {
       *error = true;
       return std::string("The weather could not be fetched: ") + deskweather::resultText(r);

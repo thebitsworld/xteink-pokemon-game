@@ -8,6 +8,9 @@
 #endif
 
 #include "activities/plugins/PluginCatalogActivity.h"
+#if CROSSINK_DESK
+#include "activities/desk/DeskActivity.h"
+#endif
 #include "platform/PlusScreenWipe.h"
 #include "platform/PlusClean.h"
 
@@ -778,6 +781,10 @@ void ActivityManager::processPendingActivities() {
       library_scan::beforeScreen(pendingActivity->name.c_str());
       cover_worker::beforeScreen(pendingActivity->name.c_str());  // a cover in progress lets go of the card
       autosync::beforeScreen(pendingActivity->name.c_str());      // a sync in the background lets go of Wi-Fi
+#if CROSSINK_DESK
+      // So does Desk's network job, which outlives its screen.
+      DeskActivity::beforeScreen(pendingActivity->name.c_str(), pendingAction == PendingAction::Replace);
+#endif
       RenderLock lock;
 
       if (pendingAction == PendingAction::Replace) {
@@ -1523,6 +1530,12 @@ bool ActivityManager::hasActivityNamed(const char* activityName) const {
   }
 
   return std::any_of(stackActivities.begin(), stackActivities.end(), matches);
+}
+
+bool ActivityManager::anyActivityName(bool (*matches)(const char* name)) const {
+  const auto check = [matches](const auto& activity) { return activity && matches(activity->name.c_str()); };
+  return check(currentActivity) || check(pendingActivity) ||
+         std::any_of(stackActivities.begin(), stackActivities.end(), check);
 }
 
 const char* ActivityManager::currentActivityName() const {

@@ -262,6 +262,8 @@ class ActivityManager {
   // plain assistant is pushed over it. False when nothing could be opened (an action pending, no assistant built).
   bool openAiAssistantFromKey();
   bool hasActivityNamed(const char* activityName) const;
+  // The name of the current, the pending or a covered activity matches.
+  bool anyActivityName(bool (*matches)(const char* name)) const;
   bool isCurrentActivityNamed(const char* activityName) const;
   const char* currentActivityName() const;
 #ifdef SIMULATOR
