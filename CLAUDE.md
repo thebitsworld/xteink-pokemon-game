@@ -25,6 +25,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   - **Batch 10 (2026-12-30): 254, 255, 256, 257 done and reviewed, merged for trial on `trial/batch-10`, waiting for the owner's yes to go into main.**
     Branches: `feat/toc-folding`, `feat/word-hold-actions`, `feat/bluetooth-typing`, `feat/resume-downloads`. 251 and 252 were tried and dropped
     (PLAN "Đã bỏ"; `feat/image-dither` and `feat/one-pass-gray` keep the trials and their measuring tools, never merge them).
+    Checked at 21dd588a8: 3481 host tests, 21 smoke routes, four firmwares in C:/Users/VuTQ/firmware-builds/batch-10-21dd588a8 (flash X3 97.4%,
+    X4 Pro 98.0%, X4 Classic 94.9%, Plus 91.4%). On no real reader.
   - X4 Pro `--clipping-selection` fails in about a third of the runs on main too (PLAN 219, a fault of the test): run it again until one run goes through.
   - 250: republishing the card fonts needs the owner's yes.
   - `src/simulator/FileMoveSmokeTest.cpp` (route `--file-moves`): fails on main's handlers, passes with 244.
