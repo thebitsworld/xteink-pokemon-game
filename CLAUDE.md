@@ -22,8 +22,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     Section cache 165 / 0xB5. Checked at
     36f87eca4: 3333 host tests without a failure, 17 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-9-36f87eca4 (flash X3 97.1%, X4 Pro 97.7%, X4 Classic 94.6%, Plus 91.2%). On no real reader.
-  - Unfinished "WIP" commits, never built, one branch each: 255 `feat/word-hold-actions`, 257 `feat/resume-downloads`. Not begun: 251, 252, 254,
-    256. 251 and 252 stay only if comparison pictures / measurements show a gain. Upstream sources: PR numbers in PLAN P4.
+  - **Batch 10 (2026-12-30): 254, 255, 256, 257 done and reviewed, merged for trial on `trial/batch-10`, waiting for the owner's yes to go into main.**
+    Branches: `feat/toc-folding`, `feat/word-hold-actions`, `feat/bluetooth-typing`, `feat/resume-downloads`. 251 and 252 were tried and dropped
+    (PLAN "Đã bỏ"; `feat/image-dither` and `feat/one-pass-gray` keep the trials and their measuring tools, never merge them).
+  - X4 Pro `--clipping-selection` fails in about a third of the runs on main too (PLAN 219, a fault of the test): run it again until one run goes through.
   - 250: republishing the card fonts needs the owner's yes.
   - `src/simulator/FileMoveSmokeTest.cpp` (route `--file-moves`): fails on main's handlers, passes with 244.
   - A read-only view of PLAN.md and git for the PC: `node scripts/dev/board/server.mjs`, http://127.0.0.1:8790 (`PLAN n` in commit subjects
@@ -285,6 +287,9 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     BSP D6mini: HID mode's hat rests at 0xFF and broke the rest-frame guess; V3 mode is a touchscreen.
     `-DFREEINK_BLE_HID_REPORT_DEBUG=1` (e.g. via `PLATFORMIO_BUILD_FLAGS`) dumps every report, the report
     map and the parsed gamepad layout on serial.
+  - BleKeyboardHost `popKeyboardReport()` / `KeyboardReport` / `parseKeyArray` (2026-12-30, PLAN 256): every change of the keys held, from the report
+    whose map declares the key array, in a ring of 16; a link that drops leaves one empty report. `FREEINK_BLE_HID_REPORT_DEBUG` prints what is typed:
+    never in a release.
   - Metalio E-Ink4 Plus (from thebitsworld/reader): new libs `display/EpdiyLcd` (epdiy fork, LGPL-3.0) and
     `hardware/BoardMetalioPlus`, `EpdiyLcdDriver.*`, BoardConfig's `MetalioPlusBoard.h`/`MetalioPlusLogic.h`/
     `TouchFrameRing.h`/`TouchResetPulse.h` (were `ChamVong.h`/`ChamXung.h`) copied, then translated to English 2026-11-30 (identifiers, comments, log keys - the reader copy no longer diffs cleanly); hand edits marked `xteink-pokemon:` in BoardConfig.h (device,
