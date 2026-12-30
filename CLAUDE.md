@@ -23,11 +23,13 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     36f87eca4: 3333 host tests without a failure, 17 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-9-36f87eca4 (flash X3 97.1%, X4 Pro 97.7%, X4 Classic 94.6%, Plus 91.2%). On no real reader.
   - **Batch 10 (2026-12-30): 254, 255, 256, 257 done and reviewed, merged in main (845404258) and pushed, not released.**
-    Batch 11 (217, 219, 228, 258) begun the same evening, branches in PLAN "Việc đã chọn"; 259 (HTTPS certificates): the owner said no.
     Branches: `feat/toc-folding`, `feat/word-hold-actions`, `feat/bluetooth-typing`, `feat/resume-downloads`. 251 and 252 were tried and dropped
     (PLAN "Đã bỏ"; `feat/image-dither` and `feat/one-pass-gray` keep the trials and their measuring tools, never merge them).
     Checked at 21dd588a8: 3481 host tests, 21 smoke routes, four firmwares in C:/Users/VuTQ/firmware-builds/batch-10-21dd588a8 (flash X3 97.4%,
     X4 Pro 98.0%, X4 Classic 94.9%, Plus 91.4%). On no real reader.
+  - **Batch 11 (2026-12-31): 217, 219, 228, 258 done and reviewed, waiting for the yes to merge.** Branches in PLAN "Việc đã chọn"; 259 (HTTPS certificates): the owner said no.
+    Merged for trial on `trial/batch-11` (1fd025032): 3496 host tests, 28 smoke routes, four firmwares in
+    C:/Users/VuTQ/firmware-builds/batch-11-1fd025032 (flash X3 97.4%, X4 Pro 98.0%, X4 Classic 94.9%, Plus 91.4%). On no real reader.
   - PLAN 219: smoke routes are reliable again; a failing one is a fault to look at, not to run again.
   - A new screen that uses Wi-Fi goes into `src/sync/WifiScreens.h` (a host test fails otherwise). Desk's network job never turns Wi-Fi off.
   - SdFat patch 0007 (SPI waits, failed reads): an SdFat upgrade needs its hash in `scripts/patch_sdfat.py` reviewed.

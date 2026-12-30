@@ -14,7 +14,7 @@ Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục
 
 | Trạng thái | Mục |
 |---|---|
-| Chờ chủ duyệt gộp (đợt 11) | 217, 219, 228, 258: code xong, xem "Đã xong"; đang kiểm bản gộp thử `trial/batch-11` |
+| Chờ chủ duyệt gộp (đợt 11) | 217, 219, 228, 258: code xong, xem "Đã xong"; bản gộp thử `trial/batch-11` (1fd025032) đạt 3496 bài test, 28 lượt giả lập; flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%, Plus 91,4% |
 | Đã chọn (đợt 12, chủ chọn 2026-12-30) | 134 dọn giao diện; 250 tạo font thẻ (đăng lên thì hỏi lại chủ); 260 cắm sạc lúc ngủ thì dàn trang; 261 ảnh JPEG mịn hơn; 262 bớt tra bảng chữ; 264 cân dòng khi bật ngắt từ; 128 ghi âm (Plus) |
 | Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 190 nghe nhạc; 263 app Lua đầy màn hình |
 | Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
