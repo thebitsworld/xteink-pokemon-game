@@ -3,9 +3,9 @@ PlatformIO post: script: apply CrossPoint's SdFat patches via `git apply`.
 
 The patches in `scripts/sdfat_patches/` make USE_SEPARATE_FAT_CACHE
 overridable, invalidate the sector cache after a failed read, find free
-clusters without reading the FAT of all used space, and order the writes so
-that a power cut never leaves a file with free clusters (see the file
-headers). They target SdFat 2.3.1 only.
+clusters without reading the FAT of all used space, order the writes so
+that a power cut never leaves a file with free clusters, and keep a card read
+from failing because its task lost the core (see the file headers). They target SdFat 2.3.1 only.
 
 Unlike JPEGDEC, SdFat is a registry dependency of the SDK, so the script
 patches only the copy that the current environment actually builds:
@@ -45,6 +45,9 @@ PATCHES = (
     ("0006-delete-the-entry-before-freeing.patch", "src/FatLib/FatFileLFN.cpp",
      "e7a13328625505c5f2c18279087a36d90b308bc7c97513371a6ce14884026be2",
      "f4d75fb6060b54e866ccd1019cb5939b7b9bd96b8a09e97d0a8afb315ffacb27"),
+    ("0007-spi-waits-and-failed-reads.patch", "src/SdCard/SdSpiCard/SdSpiCard.cpp",
+     "5dd2aecc22249eae072b4ddefec174a28dcfa8a580b7dd436779ea7e4a175168",
+     "7e2c19398caf2f91498a9ccf78dcc1545e19c5ffb078bd5df85402002b50035d"),
 )
 
 
