@@ -31,6 +31,8 @@ class RecordingPlayer {
   void pause();
   // Back at the start, the speaker given back. Blocks up to a few seconds.
   void stop();
+  // Paused, and the speaker given back now: something else takes it. Blocks up to a few seconds.
+  void release();
   void seekTo(uint32_t ms);
   void tick();
 

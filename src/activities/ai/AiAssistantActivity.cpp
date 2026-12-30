@@ -28,6 +28,9 @@
 #if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookPower.h"
 #endif
+#if CROSSINK_VOICE_RECORDER
+#include "activities/recorder/RecorderPower.h"
+#endif
 #include "util/QrUtils.h"
 #if CROSSINK_REMINDERS
 #include "activities/desk/ReminderService.h"
@@ -66,6 +69,9 @@ void AiAssistantActivity::onEnter() {
 #endif
 #if CROSSINK_AUDIOBOOK
   audiobook::releaseSpeaker();  // an audiobook playing in the background pauses (its place saved)
+#endif
+#if CROSSINK_VOICE_RECORDER
+  voicerec::releaseSpeaker();  // the AI key also works over a recording being played
 #endif
   aiPrepare();
   vendor = AiConfig::Get().Provider();

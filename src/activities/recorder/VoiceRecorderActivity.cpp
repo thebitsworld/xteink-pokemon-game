@@ -91,6 +91,8 @@ void tick() {
   if (powerManager.getBatteryPercentage() <= LOW_BATTERY_STOP && !charging()) recorder().stop(Ended::Battery);
 }
 
+void releaseSpeaker() { player().release(); }
+
 void stopForSleep() {
   recorder().stopAndWait();
   player().stop();
@@ -141,6 +143,7 @@ int VoiceRecorderActivity::pageCount() const {
 }
 
 void VoiceRecorderActivity::setNotice(std::string text) {
+  if (text.empty() && notice.empty()) return;  // only this task writes it: no wait for a page being drawn
   RenderLock lock(*this);
   notice = std::move(text);
 }
@@ -281,6 +284,7 @@ void VoiceRecorderActivity::finishRecording() {
   reload();
   readPage();
   setNotice(text);
+  recordingEndedMs = millis();  // again: reading a large folder takes longer than the second tap of a double tap
   requestUpdate();
 }
 
