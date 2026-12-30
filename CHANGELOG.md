@@ -17,6 +17,9 @@
 
 ### Changed
 
+- **JPEG pictures in books look smoother**: finer dots instead of a visible grid, and thin lines and small letters in
+  pictures stay whole when the picture is scaled down. Every picture is prepared once more the first time you see it. On the
+  Metalio E-INK4 Plus only in black and white, as its pictures have 16 grays.
 - **The reader's own hotspot has a password.** The QR code on the screen holds it, so joining is still one scan; without
   a camera, type the password shown. Settings > Connections > New Hotspot Password makes another one.
 

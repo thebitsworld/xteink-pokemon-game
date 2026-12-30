@@ -496,7 +496,7 @@ class ComicOrientation {
 void removeComicImage(const std::string& imagePath) {
   const size_t dot = imagePath.rfind('.');
   const std::string base = dot == std::string::npos ? imagePath : imagePath.substr(0, dot);
-  for (const char* suffix : {"_g16_v1.pxc", "_gray_v4.pxc", "_mono_v1.pxc"}) {
+  for (const char* suffix : {"_g16_v1.pxc", "_gray_v5.pxc", "_mono_v2.pxc", "_gray_v4.pxc", "_mono_v1.pxc"}) {
     const std::string path = base + suffix;
     if (Storage.exists(path.c_str())) Storage.remove(path.c_str());
   }

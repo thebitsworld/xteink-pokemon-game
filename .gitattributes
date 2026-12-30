@@ -8,3 +8,4 @@ assets/hyphenation-extra/licenses/*.txt -text -whitespace
 # Run from WSL (bash rejects CRLF): keep LF in every checkout.
 scripts/dev/*.sh text eol=lf
 scripts/dev/wsl/*.sh text eol=lf
+scripts/dev/image_dither/*.sh text eol=lf

@@ -136,6 +136,15 @@ struct PixelCache {
     return true;
   }
 
+  // xteink-pokemon: 2-bit values side by side in a row of the band, image coordinates, each pixel at most once.
+  __attribute__((noinline, optimize("O2"))) void putSpan(int x, const int y, const uint8_t* values, int count) {
+    const int row = y - bandStart;
+    if (!ok || row < 0 || row >= bandRows || x < 0) return;
+    if (count > width - x) count = width - x;
+    uint8_t* const packed = buffer + static_cast<size_t>(row) * bytesPerRow;
+    for (; count > 0; --count, ++x) packed[x >> 2] |= *values++ << (6 - (x & 3) * 2);
+  }
+
   bool flushThrough(int endRow) {
     const int pending = endRow - bandStart;
     if (pending <= 0) return true;

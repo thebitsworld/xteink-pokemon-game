@@ -200,23 +200,23 @@ TEST_F(RetainedPxcCacheTest, RetentionLeavesPsramForTheNextJpegDecoder) {
 TEST_F(RetainedPxcCacheTest, RegeneratingTheSamePathInvalidatesRetainedPixels) {
   constexpr int width = 200;
   constexpr int height = 120;
-  Storage.put("image_gray_v4.pxc", cache(width, height, 0));
+  Storage.put("image_gray_v5.pxc", cache(width, height, 0));
   GfxRenderer renderer(800, 480);
   renderer.orientation = GfxRenderer::LandscapeCounterClockwise;
-  render(renderer, "image_gray_v4.pxc", width, height);
+  render(renderer, "image_gray_v5.pxc", width, height);
   const auto stalePixels = renderer.bw;
 
-  Storage.remove("image_gray_v4.pxc");
+  Storage.remove("image_gray_v5.pxc");
   SeedContext seed{.bytes = cache(width, height, 1)};
   ImageBlock::setExtractor(&seed, nullptr, seedCache);
   ImageBlock image("image.jpg", "source.jpg", width, height);
   image.prepareCache(true);
   ASSERT_EQ(seed.calls, 1);
 
-  const size_t bytesBeforeReload = Storage.data("image_gray_v4.pxc").readBytes;
-  render(renderer, "image_gray_v4.pxc", width, height);
+  const size_t bytesBeforeReload = Storage.data("image_gray_v5.pxc").readBytes;
+  render(renderer, "image_gray_v5.pxc", width, height);
   EXPECT_NE(renderer.bw, stalePixels);
-  EXPECT_EQ(Storage.data("image_gray_v4.pxc").readBytes - bytesBeforeReload,
+  EXPECT_EQ(Storage.data("image_gray_v5.pxc").readBytes - bytesBeforeReload,
             4u + static_cast<size_t>((width + 3) / 4) * height);
 }
 
@@ -227,7 +227,7 @@ TEST_F(RetainedPxcCacheTest, MonochromePreflightNeverSeedsGrayOptimizerPixels) {
   image.prepareCache(false);
   EXPECT_EQ(seed.calls, 0);
   EXPECT_TRUE(image.needsDecode(false));
-  EXPECT_FALSE(Storage.exists("image_mono_v1.pxc"));
+  EXPECT_FALSE(Storage.exists("image_mono_v2.pxc"));
   image.prepareCache(true);
   EXPECT_EQ(seed.calls, 1);
   EXPECT_FALSE(image.needsDecode(true));
@@ -319,8 +319,8 @@ TEST_F(RetainedPxcCacheTest, MemoryImageFailureFallsBackToSdExtraction) {
 
 // The picture zoom keeps larger copies of an image beside the page's own cache.
 TEST_F(RetainedPxcCacheTest, ANamedCopyLeavesTheImagesOwnCacheAlone) {
-  Storage.put("/book.x/img_1_gray_v4.pxc", cache(40, 20));
-  Storage.put("/book.x/zoom2_gray_v4.pxc", cache(80, 40));
+  Storage.put("/book.x/img_1_gray_v5.pxc", cache(40, 20));
+  Storage.put("/book.x/zoom2_gray_v5.pxc", cache(80, 40));
   ImageBlock page("/book.x/img_1.jpg", "", 40, 20);
   ImageBlock copy("/book.x/img_1.jpg", "", 80, 40);
   EXPECT_FALSE(copy.hasValidCache(true));  // the page's cache is of another size
@@ -337,7 +337,7 @@ TEST_F(RetainedPxcCacheTest, ANamedCopyLeavesTheImagesOwnCacheAlone) {
   } failing;
   testDecoder = &failing;
   EXPECT_FALSE(copy.decodeToCache(renderer));
-  Storage.remove("/book.x/img_1_gray_v4.pxc");
+  Storage.remove("/book.x/img_1_gray_v5.pxc");
   EXPECT_FALSE(copy.needsDecode(true));
   EXPECT_TRUE(page.needsDecode(true));
 }

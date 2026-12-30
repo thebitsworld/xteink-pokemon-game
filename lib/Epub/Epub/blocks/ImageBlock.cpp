@@ -53,8 +53,9 @@ size_t cacheBytesPerRow(const int width, const bool levels) {
 std::string getCachePath(const std::string& imagePath, const bool grayscale) {
   // Never resize or reinterpret already-quantized pixels. Gray revision 4
   // invalidates old resized optimizer pixels; mono stores only 0/3 endpoints.
+  // xteink-pokemon: gray 5 and mono 2: JPEG pictures are averaged and error-diffused.
   const size_t dotPos = imagePath.rfind('.');
-  const char* suffix = cacheHasLevels(grayscale) ? "_g16_v1.pxc" : grayscale ? "_gray_v4.pxc" : "_mono_v1.pxc";
+  const char* suffix = cacheHasLevels(grayscale) ? "_g16_v1.pxc" : grayscale ? "_gray_v5.pxc" : "_mono_v2.pxc";
   return (dotPos != std::string::npos ? imagePath.substr(0, dotPos) : imagePath) + suffix;
 }
 
