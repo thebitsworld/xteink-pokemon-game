@@ -299,6 +299,10 @@ class Epub {
     uint32_t uncompressedSize = 0;
     uint32_t localHeaderOffset = 0;
   };
+  // The picture a cover page or an SVG shows, as a path in the book; empty when there is none.
+  std::string findCoverImageIn(const std::string& documentHref) const;
+  // The cover to decode: a cover that is an SVG around one picture gives that picture (PLAN 248), any other itself.
+  std::string coverPictureHref(const std::string& coverHref) const;
   CoverFormat coverFormatOf(const std::string& coverImageHref, const StoredCover* known = nullptr) const;
   std::string getCachedCoverImagePath(const std::string& coverImageHref) const;
   bool ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath,
