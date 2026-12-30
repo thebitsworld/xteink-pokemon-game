@@ -14,7 +14,7 @@ Chủ chọn làm hết các mục dưới đây (2026-12-29), giao theo team; m
 mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đợt 1-5 và mục 212 đã vào main (xem "Đã xong"), chỉ còn thử trên máy.
 
 - Đợt 6-8 (229-242) đã phát hành ở v2.21.0, chỉ còn thử trên máy.
-- **Đợt 9 (sửa lỗi, 243-250, nhóm P4):** đã gộp vào main 2026-12-30 (chủ duyệt), chưa phát hành, chưa đẩy lên GitHub: `fix/card-and-network` (243, 244, 249),
+- **Đợt 9 (sửa lỗi, 243-250, nhóm P4):** đã gộp vào main 2026-12-30 (chủ duyệt), đã đẩy lên GitHub, chưa phát hành: `fix/card-and-network` (243, 244, 249),
   `fix/book-content` (245-248), `feat/reader-display` (250, 253 của đợt 10), `fix/host-tests-new-gcc` (test build được với GCC 14).
   Kiểm ở 36f87eca4: 3.333 test không lỗi, 17 đường giả lập (thêm `--file-moves`), 3.695 lần mất điện giả lập
   không hỏng thẻ (trước: 177), bốn firmware build được (flash X3 97,1%, X4 Pro 97,7%, X4 Classic 94,6%, Plus 91,2%). Chưa thử trên máy thật.
