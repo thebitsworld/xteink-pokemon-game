@@ -35,6 +35,9 @@
   chapter is laid out again once after the update.
 - **No page begins with a blank line** in books that separate paragraphs with empty ones.
 - **Books whose cover is an SVG around a picture** have a cover.
+- **After Sync Book from the Library**: the search screen comes back with its words, sorting and selected book. Synced from the
+  Library tab, the reader no longer opens the Library instead of Home after later quick restarts.
+- **Swiping up from the bottom edge in Folders and File Transfer** goes to Home, as everywhere outside a book, not to the Library.
 - **Letters too close together in some pairs** (kerning): fixed for TTF / OTF fonts. Card fonts made before keep it until they
   are made again.
 
