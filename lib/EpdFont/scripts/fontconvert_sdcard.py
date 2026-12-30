@@ -819,12 +819,13 @@ def style_sections_total_size(sections):
 
 def generate_cpfont_multistyle(style_fonts, size, intervals, output_path,
                                force_autohint=False, fallback_style_fonts=None,
-                               fallback_style_intervals=None, darken_aa=False):
+                               fallback_style_intervals=None, darken_aa=False, revision=0):
     """Generate a multi-style v4 .cpfont file.
 
     style_fonts: dict of {style_id: fontfile_path} e.g. {0: "Regular.ttf", 2: "Italic.ttf"}
     fallback_style_fonts: optional dict of {style_id: [fallback_fontfile_path]}
     fallback_style_intervals: optional dict of {style_id: [allowed ranges]}
+    revision: see --revision
     """
     MAGIC = b"CPFONT\x00\x00"
     HEADER_SIZE = 32
@@ -863,8 +864,9 @@ def generate_cpfont_multistyle(style_fonts, size, intervals, output_path,
         current_offset += style_sections_total_size(packed_sections[style_id])
 
     # Build global header
-    # V4 header: magic(8) + version(2) + flags(2) + styleCount(1) + reserved(19) = 32
-    header = struct.pack("<8sHHB19s", MAGIC, CPFONT_VERSION, flags, style_count, bytes(19))
+    # V4 header: magic(8) + version(2) + flags(2) + styleCount(1) + revision(1) + reserved(18) = 32.
+    # The firmware does not read the revision, but its font id hashes the whole header.
+    header = struct.pack("<8sHHBB18s", MAGIC, CPFONT_VERSION, flags, style_count, revision, bytes(18))
     assert len(header) == HEADER_SIZE
 
     # Build style TOC entries
@@ -901,6 +903,7 @@ def generate_cpfont_multistyle(style_fonts, size, intervals, output_path,
         for style_id in sorted(packed_sections.keys()):
             for section in packed_sections[style_id]:
                 f.write(section)
+        f.write(bytes(revision))  # changes the file size, see --revision
         total_file_size = f.tell()
 
     # Print summary
@@ -943,6 +946,11 @@ def main():
                         help="Force FreeType auto-hinter instead of native font hinting.")
     parser.add_argument("--darken-aa", dest="darken_aa", action="store_true",
                         help="Use darker 2-bit anti-aliasing thresholds, matching the built-in reader fonts.")
+    parser.add_argument("--revision", type=int, default=0, choices=range(256), metavar="0-255",
+                        help="Raise it when published files change but may keep their size and tables (kerning "
+                             "values only): it changes the header, so readers lay out cached chapters again, and "
+                             "adds that many bytes at the end, so Manage Fonts, which compares sizes, offers the "
+                             "update.")
     parser.add_argument("-o", "--output", dest="output",
                         help="Output file path (for single-size mode).")
     parser.add_argument("--output-dir", dest="output_dir",
@@ -1092,7 +1100,8 @@ def main():
             force_autohint=args.force_autohint,
             fallback_style_fonts=fallback_style_fonts,
             fallback_style_intervals=fallback_style_intervals,
-            darken_aa=args.darken_aa)
+            darken_aa=args.darken_aa,
+            revision=args.revision)
     print(f"\nTotal: {len(sizes)} files, {total_size / 1024 / 1024:.2f} MB", file=sys.stderr)
 
 

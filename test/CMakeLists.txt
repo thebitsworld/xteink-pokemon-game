@@ -300,6 +300,8 @@ add_subdirectory(book_list_facts)
 
 add_test(NAME GposKerningTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_gpos_kerning.py)
+add_test(NAME SdFontRevisionTest
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_sd_font_revision.py)
 add_test(NAME LanguageBundleTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_language_bundle.py)
 add_test(NAME ReaderRestartStatsRegression
