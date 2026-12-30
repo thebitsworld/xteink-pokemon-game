@@ -21,6 +21,8 @@ mục ở nhóm P3. Thứ tự do Claude đề xuất, đổi được. Các đ�
   Còn của 250: tạo và đăng lại các font .cpfont (cần chủ đồng ý).
 - **Đợt 10 (251-257):** 253 xong cùng đợt 9. Xong phần code và đã qua xem lại, **chờ chủ duyệt gộp** (gộp thử ở `trial/batch-10`): 254 (`feat/toc-folding`),
   255 (`feat/word-hold-actions`), 256 (`feat/bluetooth-typing`), 257 (`feat/resume-downloads`). Bỏ sau khi thử: 251, 252 (xem "Đã bỏ").
+  Kiểm bản gộp ở 21dd588a8: 3.481 test không lỗi, 21 đường giả lập, bốn firmware build được (flash X3 97,4%, X4 Pro 98,0%, X4 Classic 94,9%,
+  Plus 91,4%). Chưa thử trên máy thật.
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
