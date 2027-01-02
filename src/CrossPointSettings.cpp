@@ -682,13 +682,10 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       return;
     }
 
-    // Missing keys in older exports restore the original status font size and
-    // bidirectional tilt behavior, even if this session changed them.
+    // Missing keys in older exports restore bidirectional tilt behavior, even if this session changed it.
     // Sensitivity also restores Normal for older exports and invalid values.
-    const uint8_t fieldDefault = info.valuePtr == &CrossPointSettings::displayStatusBarTextSize ||
-                                         info.valuePtr == &CrossPointSettings::tiltNextPageOnly
-                                     ? 0
-                                     : this->*(info.valuePtr);
+    const uint8_t fieldDefault =
+        info.valuePtr == &CrossPointSettings::tiltNextPageOnly ? 0 : this->*(info.valuePtr);
     const uint8_t importDefault = info.valuePtr == &CrossPointSettings::tiltSensitivity
                                       ? static_cast<uint8_t>(TiltSensitivity::NORMAL)
                                       : fieldDefault;

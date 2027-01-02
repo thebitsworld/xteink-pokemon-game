@@ -119,8 +119,7 @@ Reader Menu's **Settings** tab, then **Status Bars**.
 - Each bar can show a progress bar for the book or chapter, and you can hide a
   bar without losing the items you chose for it.
 - **Status Bar Text Size** can be **Small**, **Medium**, or **Large** for the
-  reader bars, with a separate size for the global header strip shown on other
-  screens.
+  reader bars.
 - **Battery** can be **Icon + %**, **Icon Only**, or **% Only**, set separately
   for the top bar, the bottom bar, and the global strip.
 - XTC books use their own **XTC Status Bar** option.

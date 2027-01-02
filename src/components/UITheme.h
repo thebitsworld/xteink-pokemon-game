@@ -52,9 +52,7 @@ class UITheme {
                                        bool allowLegacyFallback = true);
   static UIIcon getFileIcon(const std::string& filename);
   static int getStatusBarHeight(const GfxRenderer& renderer);
-  static int getDisplayStatusBarFontId();
   static int getDisplayStatusBarTextHeight(const GfxRenderer& renderer);
-  static int getDisplayStatusBarHeightIncrease();
   static int getReaderStatusBarFontId();
   static int getReaderStatusBarTextHeight(const GfxRenderer& renderer);
   static int getProgressBarHeight();
@@ -74,10 +72,10 @@ class UITheme {
   static int getHeaderTop(const GfxRenderer& renderer, int areaTop);
 
  private:
-  // Global text-size changes select an immutable variant, rather than rewriting
+  // With and without key hints (touch readers): a lookup picks one, rather than rewriting
   // shared metrics or putting a ~300-byte copy on each nested render stack.
   // Theme replacement already runs under the activity render lock.
-  std::array<ThemeMetrics, CROSSINK_APP_CAP_TOUCH ? 6 : 3> metricVariants{};
+  std::array<ThemeMetrics, CROSSINK_APP_CAP_TOUCH ? 2 : 1> metricVariants{};
   void rebuildMetricVariants();
   const ThemeMetrics* currentMetrics;
   std::unique_ptr<BaseTheme> currentTheme;

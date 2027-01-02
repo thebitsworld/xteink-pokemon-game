@@ -14,7 +14,7 @@
 <header class="site-header"><div class="inner">
   <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Firmware cho máy đọc sách</small></span></a>
   <nav class="nav" aria-label="Điều hướng chính">
-    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khoá USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khóa USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
   </nav>
   <div class="lang-switch" aria-label="Ngôn ngữ"><span aria-current="true">Tiếng Việt</span><a href="en/flash.html" hreflang="en" lang="en">English</a></div>
   <button class="theme-toggle" type="button" aria-label="Bật/tắt giao diện tối">☾</button>
@@ -33,12 +33,12 @@
   <section class="step-card">
     <h2><span class="num">1</span>Máy đọc của bạn</h2>
     <div class="choices">
-      <label class="choice"><input type="radio" name="device" value="x3-x4"><span><strong>Xteink X3 hoặc X4</strong><small>Nút bấm, ESP32-C3. Nhiều máy X3 bị khoá USB.</small></span></label>
+      <label class="choice"><input type="radio" name="device" value="x3-x4"><span><strong>Xteink X3 hoặc X4</strong><small>Nút bấm, ESP32-C3. Nhiều máy X3 bị khóa USB.</small></span></label>
       <label class="choice"><input type="radio" name="device" value="x4-pro"><span><strong>Xteink X4 Pro</strong><small>Màn hình cảm ứng và đèn nền, ESP32-S3.</small></span></label>
       <label class="choice"><input type="radio" name="device" value="x4-classic"><span><strong>Xteink X4 Classic</strong><small>Chỉ có nút bấm, ESP32-S3. Bản dựng mới, chưa được thử nhiều.</small></span></label>
       <label class="choice"><input type="radio" name="device" value="metalio-plus"><span><strong>Metalio E-Ink4 Plus</strong><small>Cảm ứng 4,7", ESP32-S31.</small></span></label>
     </div>
-    <p class="muted" style="margin-bottom:0">Không chắc có được không? Máy bị khoá nạp qua USB sẽ hoàn toàn không nhận firmware qua cáp: xem <a href="locked.html">Máy bị khoá USB</a>.</p>
+    <p class="muted" style="margin-bottom:0">Không chắc có được không? Máy bị khóa nạp qua USB sẽ hoàn toàn không nhận firmware qua cáp: xem <a href="locked.html">Máy bị khóa USB</a>.</p>
   </section>
 
   <section class="step-card">
@@ -75,7 +75,7 @@
 
   <section class="step-card" id="backup-step">
     <h2><span class="num">4</span>Sao lưu</h2>
-    <label class="check"><input type="checkbox" id="do-backup" checked><span><strong>Sao lưu toàn bộ flash trước</strong> (mặc định bật với Metalio Plus, tuỳ chọn với máy Xteink). Trước khi ghi bất cứ thứ gì, trang sẽ đọc bộ nhớ của máy đọc ra một tệp trên máy tính này. Việc này có thể mất tới khoảng 25 phút, và tệp có dung lượng bằng cả bộ nhớ flash (16 MB).</span></label>
+    <label class="check"><input type="checkbox" id="do-backup" checked><span><strong>Sao lưu toàn bộ flash trước</strong> (mặc định bật với Metalio Plus, tùy chọn với máy Xteink). Trước khi ghi bất cứ thứ gì, trang sẽ đọc bộ nhớ của máy đọc ra một tệp trên máy tính này. Việc này có thể mất tới khoảng 25 phút, và tệp có dung lượng bằng cả bộ nhớ flash (16 MB).</span></label>
     <p class="muted" id="backup-plus-note">Trên Metalio Plus, thông số hiệu chỉnh màn hình từ nhà máy (VCOM) nằm trong chip Bluetooth chứ không nằm trong flash, nên cài từ đầu không làm mất gì máy cần. (Chip của một số máy không có bản ghi này; nếu bạn đã đo hoặc nhập giá trị trong <b>Cài đặt → Hiển thị → Hiệu chỉnh màn hình → VCOM màn hình</b>, hãy làm lại sau khi cài từ đầu.) Bản sao lưu là cách duy nhất để quay về <b>firmware gốc của Metalio</b>: Metalio không cho tải firmware này.</p>
     <div class="notice warn" id="no-backup-ack" hidden>
       <label class="check" style="margin:0"><input type="checkbox"><span>Tôi cài <b>không sao lưu</b>. Tôi hiểu rằng firmware đang có trên máy sẽ không thể lấy lại từ trang này, và tôi tự chịu trách nhiệm về điều đó.</span></label>
@@ -94,12 +94,12 @@
       Nếu máy khởi động lại đúng lúc đang đọc thẻ SD, thẻ có thể không phản hồi nữa cho tới khi bạn rút ra cắm lại. Hãy đưa máy về màn hình chính trước. Nếu máy vào chế độ chờ, cổng USB sẽ biến mất: đánh thức máy rồi bấm nút lần nữa.
     </div>
     <div class="notice warn" id="full-ack" hidden>
-      <label class="check" style="margin:0"><input type="checkbox"><span>Cài từ đầu sẽ thay firmware đang có trên máy, cả bootloader và bảng phân vùng, đồng thời xoá mật khẩu Wi-Fi và cài đặt. Sách trên thẻ SD không bị đụng tới.</span></label>
+      <label class="check" style="margin:0"><input type="checkbox"><span>Cài từ đầu sẽ thay firmware đang có trên máy, cả bootloader và bảng phân vùng, đồng thời xóa mật khẩu Wi-Fi và cài đặt. Sách trên thẻ SD không bị đụng tới.</span></label>
     </div>
     <label class="check"><input type="checkbox" id="all-ports"><span class="muted">Hiện mọi cổng serial, không chỉ cổng của Espressif</span></label>
     <div class="buttons"><button class="btn accent" id="go" type="button" disabled>Kết nối</button></div>
     <div class="notice" id="status" hidden></div>
-    <div class="notice warn" id="locked-hint" hidden>Máy đọc này từ chối ghi qua USB. Xem <a href="locked.html">Máy bị khoá USB</a> để cài bằng thẻ SD.</div>
+    <div class="notice warn" id="locked-hint" hidden>Máy đọc này từ chối ghi qua USB. Xem <a href="locked.html">Máy bị khóa USB</a> để cài bằng thẻ SD.</div>
     <div id="progress" hidden>
       <div class="progress-head"><span id="progress-label"></span><span id="progress-pct"></span></div>
       <div class="bar"><div id="progress-bar"></div></div>
@@ -117,7 +117,7 @@
     <li><b>Thử cáp khác và cổng USB khác</b>, cắm thẳng vào máy tính thay vì qua hub.</li>
     <li><b>X4 Pro / X4 Classic đang ở chế độ Ổ USB</b> sẽ hiện ra như một ổ đĩa, không phải cổng serial: hãy tháo ổ (eject) trước.</li>
     <li><b>Linux:</b> thêm tài khoản của bạn vào nhóm <code>dialout</code> (hoặc <code>uucp</code> trên Arch) rồi đăng nhập lại.</li>
-    <li><b>Máy Xteink vẫn không hiện?</b> Có thể máy bị khoá USB: trên máy bị khoá, cổng không xuất hiện, hoặc có xuất hiện nhưng trang dừng lại với thông báo bảo mật. Khi đó hãy <a href="locked.html">cài bằng thẻ SD</a>.</li>
+    <li><b>Máy Xteink vẫn không hiện?</b> Có thể máy bị khóa USB: trên máy bị khóa, cổng không xuất hiện, hoặc có xuất hiện nhưng trang dừng lại với thông báo bảo mật. Khi đó hãy <a href="locked.html">cài bằng thẻ SD</a>.</li>
   </ul>
   <h3 id="port-recovery">Khôi phục cổng USB khi máy treo</h3>
   <ol>

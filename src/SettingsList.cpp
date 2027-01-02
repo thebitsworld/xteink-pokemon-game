@@ -786,9 +786,6 @@ constexpr SettingDef BASE_SETTINGS[] = {
     {.name = StrId::STR_STATUS_BAR_TEXT_SIZE, .type = SettingType::ENUM, .category = StrId::STR_STATUS_BARS,
      .field = &CrossPointSettings::statusBarTextSize,
      .labels = {StrId::STR_SMALL, StrId::STR_MEDIUM, StrId::STR_LARGE}, .key = "statusBarTextSize"},
-    {.name = StrId::STR_STATUS_BAR_TEXT_SIZE, .type = SettingType::ENUM, .category = StrId::STR_CAT_DISPLAY,
-     .field = &CrossPointSettings::displayStatusBarTextSize,
-     .labels = {StrId::STR_SMALL, StrId::STR_MEDIUM, StrId::STR_LARGE}, .key = "displayStatusBarTextSize"},
     // Clock detail entries live under System > Device in the device UI.
     // Range 0..104 = quarter-hour steps from UTC-12:00 to UTC+14:00, biased by 48.
     value(StrId::STR_CLOCK_UTC_OFFSET, &CrossPointSettings::clockUtcOffsetQ, {0, 104, 1}, "clockUtcOffsetQ",

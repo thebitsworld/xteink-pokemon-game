@@ -538,6 +538,8 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
                                   heap.maxAllocHeap)) {
     if (toneMapper.begin(ctx.srcWidth, ctx.srcHeight, ctx.dstWidth, ctx.dstHeight, config.finalMonochrome ? 2 : 4,
                          mappedPngRow, &ctx)) {
+      // xteink-pokemon: the tones of JPEG pictures (JpegDiffusion.h) and of the matrix.
+      toneMapper.setTones(config.finalMonochrome ? 8 : 29, config.finalMonochrome ? 272 : 322);
       ctx.toneMapper = &toneMapper;
     } else {
       LOG_ERR("PNG", "Tone mapper OOM; using nearest-neighbor scaling");
