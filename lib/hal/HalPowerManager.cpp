@@ -45,9 +45,10 @@ void HalPowerManager::setChargeWake(const bool on) { s_chargeWake = on; }
 // only while USB holds the unit up. Deep sleep would then have no wake source (the power key is on the expander,
 // input.power is -1) and the rails would stay up, so it stays awake with the panel already off instead: Power
 // restarts the firmware, and once the charger reports no input it powers off again. A charger read that fails
-// counts as input present: never cut on a glitch. A reminder due `alarmMs` from now (0: none) restarts it as Power does.
-// Returns only for one the standby waits for (`standbyRings`), once the cable is gone: how much of `alarmMs` is left.
-static uint64_t plusHoldWhileUsbPowered(const uint64_t alarmMs, const bool standbyRings) {
+// counts as input present: never cut on a glitch. A reminder due at `alarmAtUs` by the RTC clock (0: none) restarts it as Power does.
+// Returns only when the cable is gone and the standby waits for the reminder: within a day, or without a power-off
+// (`offS` 0), as charging_layout::standbyRingsFor().
+static void plusHoldWhileUsbPowered(const uint64_t alarmAtUs, const uint32_t offS) {
   namespace plus = freeink::metalio_plus;
   const auto powerDown = [] { return !(plus::readButtons() & plus::pinMask(plus::PIN_POWER_KEY)); };
   const auto inputPresent = [] {
@@ -57,18 +58,17 @@ static uint64_t plusHoldWhileUsbPowered(const uint64_t alarmMs, const bool stand
            plus::vbusStatFromStatus1(status) != plus::CHARGER_VBUS_STAT_OTG);  // 7: our own boost (USB-C audio)
   };
   LOG_INF("PWR", "Plus: USB holds the unit up; awake with the panel off until Power or unplug");
-  const uint64_t startUs = esp_rtc_get_time_us();
   while (powerDown()) delay(20);  // the press that asked for sleep
   for (;;) {
-    const uint64_t goneMs = (esp_rtc_get_time_us() - startUs) / 1000ULL;
-    if (alarmMs != 0 && goneMs >= alarmMs) esp_restart();
+    const uint64_t nowUs = esp_rtc_get_time_us();
+    if (alarmAtUs != 0 && nowUs >= alarmAtUs) esp_restart();
     for (int i = 0; i < 100; ++i) {  // 2 s between charger reads
       if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_reset();
       if (powerDown()) esp_restart();
       delay(20);
     }
     if (inputPresent()) continue;
-    if (standbyRings) return alarmMs - goneMs;  // never 0; goneMs is from before the 2 s
+    if (alarmAtUs != 0 && (offS == 0 || alarmAtUs - nowUs <= 24ULL * 3600 * 1000000ULL)) return;
     plus::powerOff();  // returns only if the cable came back
   }
 }
@@ -902,6 +902,8 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
     standby = alarmSoon;
     s_plusStandbyPowerOffS = 1;
   }
+  const uint64_t alarmAtUs =
+      s_plusStandbyAlarmMs != 0 ? esp_rtc_get_time_us() + s_plusStandbyAlarmMs * 1000ULL : 0;
   for (;;) {
     if (standby && !plusUsbInputPresent()) {
       if (s_plusDeepStandby) plusDeepStandbySleep(true);  // returns only when it cannot park
@@ -909,10 +911,11 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
     }
     g_plusStandby.lastErr = 0x0FF0;  // the boot log tells a reset during the power-off pulses by this mark
     freeink::metalio_plus::powerOff();
-    // On a cable. As charging_layout::standbyRingsFor().
-    const bool rings = s_plusStandbyAlarmMs != 0 &&
-                       (s_plusStandbyAlarmMs <= 24ULL * 3600 * 1000 || s_plusStandbyPowerOffS == 0);
-    s_plusStandbyAlarmMs = plusHoldWhileUsbPowered(s_plusStandbyAlarmMs, rings);
+    plusHoldWhileUsbPowered(alarmAtUs, s_plusStandbyPowerOffS);  // on a cable
+    // The standby takes over, with what is left to the reminder.
+    const uint64_t nowUs = esp_rtc_get_time_us();
+    s_plusStandbyAlarmMs = alarmAtUs > nowUs ? (alarmAtUs - nowUs) / 1000ULL + 1 : 1;
+    standby = true;
   }
 #endif
 
