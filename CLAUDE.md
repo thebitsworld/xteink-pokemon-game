@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2027-01-02, v2.21.0 released, batches 9 to 12 and PRs 6, 7 merged in main, unreleased)
+## Where things stand (2027-01-02, v2.21.0 released, batches 9 to 13 and PRs 6, 7 merged in main, unreleased)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -36,8 +36,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     C:/Users/VuTQ/firmware-builds/batch-12-941800275 (flash X3 97.6%, X4 Pro 98.2%, X4 Classic 95.1%, Plus 91.8%).
     Section cache 166 / 0xB6; every chapter and picture is prepared again once.
     `CROSSINK_VOICE_RECORDER` (Plus only), smoke route `--voice-recorder`, `scripts/dev/voice_recorder_shots.sh`. On no real reader.
-  - **Batch 13 (2027-01-02): GitHub PRs 6 and 7 with our fixes merged in main (19086bd85) and pushed; 265-270 done and reviewed.** Branches
-    `fix/plus-sound-and-sleep`, `feat/batch-13-small`, `fix/fonts-publish-retry`; PLAN "Việc đã chọn" says whether they are in main yet.
+  - **Batch 13 (2027-01-02): GitHub PRs 6 and 7 with our fixes and 265-270, done and reviewed, merged in main (140fe677e) and pushed, not released.** Branches
+    `fix/plus-sound-and-sleep`, `feat/batch-13-small`, `fix/fonts-publish-retry`.
     Checked at 5384a4880 (`trial/batch-13`): 3549 host tests, 31 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-13-5384a4880 (flash X3 97.6%, X4 Pro 98.2%, X4 Classic 95.1%, Plus 91.9%). On no real reader.
     Simulators do not build from 12a623f6e to aa4d80a64. An outside PR is merged as its own commit plus fix commits: GitHub then marks it merged.
