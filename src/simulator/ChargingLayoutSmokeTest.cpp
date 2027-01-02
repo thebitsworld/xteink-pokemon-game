@@ -55,12 +55,17 @@ struct ChargingLayoutSmokeTest {
     return charging_layout::run(renderer, 24576);
   }
 
-  // What the card holds after a crash while `book` was laid out.
-  static void crashIn(const std::string& book) {
+  // What the card holds after `times` crashes in a row while `book` was laid out.
+  static void crashIn(const std::string& book, const int times) {
     charging_layout::Tries tries;
     HalFile file = Storage.open(book.c_str(), O_RDONLY);
     require(static_cast<bool>(file), "the book is missing");
     tries.book = charging_layout::bookKey(book.c_str(), file.fileSize64(), file.modificationTime(), AppVersion::gitSha());
+    for (int i = 1; i < times; ++i) {
+      const uint32_t key = tries.book;
+      tries.settleBook();
+      tries.book = key;
+    }
     HalFile mark = Storage.open("/.crosspoint/charge-layout-tries.bin", O_WRONLY | O_CREAT | O_TRUNC);
     require(mark && mark.write(reinterpret_cast<const uint8_t*>(&tries), sizeof(tries)) == sizeof(tries) && mark.close(),
             "the mark was not written");
@@ -88,10 +93,18 @@ struct ChargingLayoutSmokeTest {
     for (const auto& file : partial)
       require(file.first.size() > 4 && file.first.substr(file.first.size() - 4) == ".bin", "a stop left a loose file");
 
-    // A crash in this book leaves its mark on the card: the next layout passes it by, until the book changes.
-    require(run() == charging_layout::End::Done, "it did not finish");
-    crashIn(book);
+    // One crash in this book and it is tried again; after two the next layouts pass it by, until the book changes.
+    crashIn(book, 1);
+    require(run() == charging_layout::End::Done && chapters().size() == CHAPTERS, "one crash left the book out");
     for (const auto& file : chapters()) std::filesystem::remove(file.first);
+    // A mark that cannot be written is the card's fault, and the book is not touched.
+    const std::filesystem::path marks =
+        std::filesystem::path(std::getenv("CROSSPOINT_SIM_SD")) / ".crosspoint/charge-layout-tries.bin";
+    std::filesystem::remove(marks);
+    std::filesystem::create_directory(marks);
+    require(run() == charging_layout::End::CardFailed && chapters().empty(), "a card failure was not reported");
+    std::filesystem::remove(marks);
+    crashIn(book, 2);
     for (int i = 0; i < 2; ++i) {
       charging_layout::forgetTries();  // as on the way to sleep
       require(run() == charging_layout::End::Done && chapters().empty(), "a book that crashed was laid out again");

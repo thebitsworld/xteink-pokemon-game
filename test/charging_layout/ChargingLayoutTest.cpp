@@ -112,29 +112,42 @@ TEST(ChargeBoot, TriesRunOut) {
   EXPECT_FALSE(tries.another());
 }
 
-TEST(ChargingLayout, ABookThatCrashedIsLeftOutAndTheRestGoesOn) {
+TEST(ChargingLayout, ABookThatCrashedTwiceIsLeftOutAndTheRestGoesOn) {
   Tries tries;
+  const auto unfinished = [&](const uint32_t key) {
+    tries.book = key;
+    tries.settleBook();
+  };
   tries.settleBook();
-  EXPECT_EQ(tries.leftOutCount, 0);
-  tries.book = 11;  // came to its end
-  tries.book = 22;  // the reader crashed here
-  tries.settleBook();
+  EXPECT_EQ(tries.bookCount, 0);
+  unfinished(22);  // the battery gave way, say
   EXPECT_EQ(tries.book, 0u);
+  EXPECT_FALSE(tries.leavesOut(22));
+  unfinished(11);
+  unfinished(22);
+  EXPECT_TRUE(tries.leavesOut(22));
+  EXPECT_FALSE(tries.leavesOut(11));
+  tries.settleBook();
+  EXPECT_FALSE(tries.leavesOut(11));
+  // Done in between: counted afresh.
+  tries.finished(11);
+  tries.finished(33);  // never counted
+  unfinished(11);
   EXPECT_FALSE(tries.leavesOut(11));
   EXPECT_TRUE(tries.leavesOut(22));
-  tries.settleBook();
-  EXPECT_EQ(tries.leftOutCount, 1);
+  for (int i = 0; i < 300; ++i) unfinished(22);
+  EXPECT_TRUE(tries.leavesOut(22));
   // The starts by a charger are counted apart.
   EXPECT_TRUE(tries.another());
   // Full: the oldest goes.
-  for (uint32_t key = 100; key < 100u + Tries::MAX_LEFT_OUT; ++key) {
-    tries.book = key;
-    tries.settleBook();
+  for (uint32_t key = 100; key < 100u + Tries::MAX_BOOKS; ++key) {
+    unfinished(key);
+    unfinished(key);
   }
   EXPECT_TRUE(tries.valid());
   EXPECT_FALSE(tries.leavesOut(22));
   EXPECT_TRUE(tries.leavesOut(100));
-  EXPECT_TRUE(tries.leavesOut(99u + Tries::MAX_LEFT_OUT));
+  EXPECT_TRUE(tries.leavesOut(99u + Tries::MAX_BOOKS));
 }
 
 TEST(ChargingLayout, AChangedBookOrFirmwareIsTriedAgain) {
@@ -147,7 +160,7 @@ TEST(ChargingLayout, AChangedBookOrFirmwareIsTriedAgain) {
 }
 
 TEST(ChargeBoot, WaitsForAChargerAgainOnlyWithWorkLeft) {
-  for (const End end : {End::NotRun, End::Unplugged}) EXPECT_TRUE(watchAgain(end));
+  for (const End end : {End::NotRun, End::Unplugged, End::CardFailed}) EXPECT_TRUE(watchAgain(end));
   for (const End end : {End::Done, End::TimedOut, End::Woken, End::Stuck, End::StuckWoken}) EXPECT_FALSE(watchAgain(end));
 }
 

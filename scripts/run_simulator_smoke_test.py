@@ -349,7 +349,7 @@ def write_long_chapter_book(target: Path, chapters: int = 1) -> None:
                           f"<head><title>c</title></head><body>{''.join(body)}</body></html>")
 
 
-TRIES_BYTES = 88  # sizeof(Tries), ChargingLayoutPolicy.h
+TRIES_BYTES = 108  # sizeof(Tries), ChargingLayoutPolicy.h
 
 
 def check_charge_boot(program: Path, args: argparse.Namespace) -> str | None:

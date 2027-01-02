@@ -38,6 +38,7 @@ struct Job {
   uint32_t books = 0;    // looked at
   uint32_t skipped = 0;  // given up on
   uint32_t leftOut = 0;  // crashed earlier
+  bool cardFailed = false;
   EpubReaderActivity::BookLayoutCount count;
 };
 Job job;
@@ -83,18 +84,22 @@ void layOutBooks() {
     if (job.stop.load()) break;
     const uint32_t key = keyOf(path);
     if (tries.leavesOut(key)) {
-      LOG_INF(TAG, "Left out, it crashed or hung before: %s", path.c_str());
+      LOG_INF(TAG, "Left out, it crashed or hung twice: %s", path.c_str());
       ++job.leftOut;
       continue;
     }
     // On the card before the book is touched: a crash leaves it there.
     tries.book = key;
-    if (!writeTries(tries)) break;
+    if (!writeTries(tries)) {
+      job.cardFailed = true;
+      return;
+    }
     ++job.books;
     LOG_INF(TAG, "Book %u of %u: %s", static_cast<unsigned>(job.books), static_cast<unsigned>(books.size()),
             path.c_str());
     if (EpubReaderActivity::layOutBook(path, *job.renderer, options, job.count)) {
       failedInARow = 0;
+      if (!job.stop.load()) tries.finished(key);
       continue;
     }
     ++job.skipped;
@@ -103,7 +108,7 @@ void layOutBooks() {
   }
   if (tries.book != 0) {
     tries.book = 0;
-    writeTries(tries);
+    job.cardFailed = !writeTries(tries);
   }
 }
 
@@ -123,6 +128,8 @@ const char* endName(const End end) {
       return "woken";
     case End::TimedOut:
       return "time limit or reminder";
+    case End::CardFailed:
+      return "card failure";
     default:
       return "-";
   }
@@ -207,6 +214,7 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger,
   job.stop = false;
   job.finished = false;
   job.books = job.skipped = job.leftOut = 0;
+  job.cardFailed = false;
   job.count = {};
   const uint32_t startMs = millis();
   const auto orientation = renderer.getOrientation();
@@ -243,6 +251,7 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger,
       return end == End::Woken ? End::StuckWoken : End::Stuck;
     }
   }
+  if (end == End::Done && job.cardFailed) end = End::CardFailed;
   renderer.setOrientation(orientation);
   const uint32_t endMs = millis();
   logRun(trigger, end, endMs - startMs, job.stop.load() ? endMs - stopAtMs : 0);
