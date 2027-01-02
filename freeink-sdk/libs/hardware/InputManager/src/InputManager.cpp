@@ -497,6 +497,7 @@ uint8_t InputManager::serviceBufferedTouch() {
     replayBufferedFrame = true;
     pollFt6336u(sample.atMs);
     replayBufferedFrame = false;
+    classifyTouchLongPress(sample.atMs);
     if (touchPressedEvent || touchReleasedEvent || touchLongPressEvent || touchHomeKeyEvent || touchHomeKeyTapEvent ||
         touchHomeKeyLongEvent || multiTouchSwipeEvent || multiTouchRotationEvent || multiTouchPinchEvent ||
         coverKeys != previousCoverKeys) {
@@ -1038,8 +1039,9 @@ void InputManager::normalizeTouchPoint(const uint16_t x, const uint16_t y, float
 bool InputManager::wasTouchTap(float& nx, float& ny) const {
 #if FREEINK_CAP_TOUCH
   if (!touchReleasedEvent || touchSuppressed || touchMultiContactSequence) return false;
-#if FREEINK_DEVICE_METALIO_PLUS
-  if (!plusContactConfirmed) return false;
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  // xteink-pokemon: polled from the loop (no queue) a quick tap is one sample: nothing to confirm it with.
+  if (touchQueue && !plusContactConfirmed) return false;
 #endif
   // Hold/long-press detection uses the tighter 28 px stationary slop, but a
   // released tap remains valid until motion reaches the 60 px swipe threshold.
@@ -1080,6 +1082,9 @@ bool InputManager::isTouchTapCandidate(float& nx, float& ny, unsigned long& held
   if (!touchPressed || touchMovedBeyondTapSlop || touchSuppressed || touchMultiContactSequence) return false;
   normalizeTouchPoint(touchDownPoint.x, touchDownPoint.y, nx, ny);
   heldMs = millis() - touchDownPoint.timestamp;
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (touchQueue) heldMs = touchPoint.timestamp - touchDownPoint.timestamp;  // xteink-pokemon: the samples' clock
+#endif
   return true;
 #else
   (void)nx;
@@ -1126,8 +1131,8 @@ bool InputManager::wasTouchActivity() const {
 bool InputManager::wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const {
 #if FREEINK_CAP_TOUCH
   if (!touchReleasedEvent || touchSuppressed || touchMultiContactSequence) return false;
-#if FREEINK_DEVICE_METALIO_PLUS
-  if (!plusContactConfirmed) return false;
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (touchQueue && !plusContactConfirmed) return false;
 #endif
   // A flick: travelled past a distance threshold within a time window. Distance
   // is measured in native px; the dominant axis is left to the app (after
@@ -1669,11 +1674,25 @@ void InputManager::beginTouch() {
 #endif
 }
 
+// Long-press classification, beside the tap/swipe machinery it shares state
+// with. Fires once per contact, while the finger is still down.
+void InputManager::classifyTouchLongPress(const unsigned long now) {
+  if (touchPressed && !touchMultiContactSequence && !touchMovedBeyondTapSlop && !touchLongPressFired &&
+      !touchSuppressed && now - touchDownPoint.timestamp >= TOUCH_LONG_PRESS_MS) {
+    touchLongPressFired = true;
+    touchLongPressEvent = true;
+  }
+}
+
 uint8_t InputManager::serviceTouch() {
 #if FREEINK_CAP_TOUCH
   if (!touchDataEnabled) {
     return 0;
   }
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  // xteink-pokemon: replayed samples keep their own clock, a tap read late by a busy loop is not a long press.
+  if (touchQueue) return serviceBufferedTouch();
+#endif
   const unsigned long now = millis();
   const auto& t = BoardConfig::ACTIVE.touch;
 
@@ -1687,11 +1706,6 @@ uint8_t InputManager::serviceTouch() {
     resetMultiTouchGesture();
   }
 
-#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
-  if (touchQueue)
-    serviceBufferedTouch();
-  else
-#endif
   switch (t.controller) {
 #if FREEINK_TOUCH_CST816S
     case BoardConfig::TouchController::Cst816s:
@@ -1734,13 +1748,7 @@ uint8_t InputManager::serviceTouch() {
       break;  // driver compiled out: beginTouch() reported it and left touch disabled
   }
 
-  // Long-press classification, beside the tap/swipe machinery it shares state
-  // with. Fires once per contact, while the finger is still down.
-  if (touchPressed && !touchMultiContactSequence && !touchMovedBeyondTapSlop && !touchLongPressFired &&
-      !touchSuppressed && now - touchDownPoint.timestamp >= TOUCH_LONG_PRESS_MS) {
-    touchLongPressFired = true;
-    touchLongPressEvent = true;
-  }
+  classifyTouchLongPress(now);
 
 #if FREEINK_TOUCH_CST816S
   if (t.controller == BoardConfig::TouchController::Cst816s) return cstVirtualButtons;
