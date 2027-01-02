@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-30, v2.21.0 released, batches 9 to 12 merged in main, unreleased)
+## Where things stand (2027-01-02, v2.21.0 released, batches 9 to 12 and PRs 6, 7 merged in main, unreleased)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -34,12 +34,17 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   - **Batch 12 (2026-12-31): 128, 134, 250, 260, 261, 262, 264 done and reviewed, merged in main (778260f58) and pushed, not released.**
     Branches in PLAN "Đã xong". Checked at 941800275 (`trial/batch-12`): 3538 host tests, 29 smoke routes, four firmwares in
     C:/Users/VuTQ/firmware-builds/batch-12-941800275 (flash X3 97.6%, X4 Pro 98.2%, X4 Classic 95.1%, Plus 91.8%).
-    Section cache 166 / 0xB6; every chapter and picture is prepared again once. The rebuilt card fonts are not published (owner's yes needed).
+    Section cache 166 / 0xB6; every chapter and picture is prepared again once.
     `CROSSINK_VOICE_RECORDER` (Plus only), smoke route `--voice-recorder`, `scripts/dev/voice_recorder_shots.sh`. On no real reader.
+  - **Batch 13 (2027-01-02): GitHub PRs 6 and 7 with our fixes merged in main (19086bd85) and pushed; 265-270 done and reviewed.** Branches
+    `fix/plus-sound-and-sleep`, `feat/batch-13-small`, `fix/fonts-publish-retry`; PLAN "Việc đã chọn" says whether they are in main yet.
+    Checked at 5384a4880 (`trial/batch-13`): 3549 host tests, 31 smoke routes, four firmwares in
+    C:/Users/VuTQ/firmware-builds/batch-13-5384a4880 (flash X3 97.6%, X4 Pro 98.2%, X4 Classic 95.1%, Plus 91.9%). On no real reader.
+    Simulators do not build from 12a623f6e to aa4d80a64. An outside PR is merged as its own commit plus fix commits: GitHub then marks it merged.
   - PLAN 219: smoke routes are reliable again; a failing one is a fault to look at, not to run again.
   - A new screen that uses Wi-Fi goes into `src/sync/WifiScreens.h` (a host test fails otherwise). Desk's network job never turns Wi-Fi off.
   - SdFat patch 0007 (SPI waits, failed reads): an SdFat upgrade needs its hash in `scripts/patch_sdfat.py` reviewed.
-  - 250: republishing the card fonts needs the owner's yes.
+  - 250: the rebuilt card fonts were published on 2027-01-02. A font run that fails half way leaves the release half replaced: run it again.
   - `src/simulator/FileMoveSmokeTest.cpp` (route `--file-moves`): fails on main's handlers, passes with 244.
   - A read-only view of PLAN.md and git for the PC: `node scripts/dev/board/server.mjs`, http://127.0.0.1:8790 (`PLAN n` in commit subjects
     sets an item's state). It is not the owner's progress page: see "Standing conventions".
