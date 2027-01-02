@@ -244,6 +244,18 @@ inline bool ensureBooted() {
   static bool ready = false;
   std::lock_guard<std::recursive_mutex> guard(i2cLock());
   if (ready) return true;
+  // A restart can stop a touch read half way (InputManager samples from a task of its own), and a chip that keeps its
+  // power then holds SDA low: clock the rest of its byte out.
+  pinMode(I2C_SDA, INPUT_PULLUP);
+  if (digitalRead(I2C_SDA) == LOW) {
+    pinMode(I2C_SCL, OUTPUT_OPEN_DRAIN);
+    for (int i = 0; i < 9 && digitalRead(I2C_SDA) == LOW; ++i) {
+      digitalWrite(I2C_SCL, LOW);
+      delayMicroseconds(5);
+      digitalWrite(I2C_SCL, HIGH);
+      delayMicroseconds(5);
+    }
+  }
   if (!Wire.begin(I2C_SDA, I2C_SCL, I2C_HZ)) return false;
   Wire.setTimeOut(20);
   bool found = false;

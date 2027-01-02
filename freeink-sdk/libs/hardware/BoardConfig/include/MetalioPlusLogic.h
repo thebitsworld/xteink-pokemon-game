@@ -11,6 +11,39 @@
 namespace freeink {
 namespace metalio_plus {
 
+struct Ft6336Contact {
+  uint16_t x;
+  uint16_t y;
+  uint8_t id;
+  uint8_t event;
+  bool active;
+};
+
+inline uint8_t ft6336ReportedContacts(const uint8_t* frame, const size_t length) {
+  return frame && length >= 3 ? frame[2] & 0x0F : 0;
+}
+
+inline bool ft6336ContactAt(const uint8_t* frame, const size_t length, const uint8_t index, Ft6336Contact& contact) {
+  const size_t offset = 3u + static_cast<size_t>(index) * 6u;
+  if (!frame || index >= 2 || index >= ft6336ReportedContacts(frame, length) || length < offset + 4u) return false;
+  const uint8_t* record = frame + offset;
+  contact.event = (record[0] >> 6) & 0x03;
+  contact.x = (static_cast<uint16_t>(record[0] & 0x0F) << 8) | record[1];
+  contact.y = (static_cast<uint16_t>(record[2] & 0x0F) << 8) | record[3];
+  contact.id = record[2] >> 4;
+  contact.active = contact.event != 1;
+  return true;
+}
+
+inline uint8_t ft6336ActiveContacts(const uint8_t* frame, const size_t length) {
+  uint8_t active = 0;
+  Ft6336Contact contact{};
+  for (uint8_t index = 0; index < 2; ++index) {
+    if (ft6336ContactAt(frame, length, index, contact) && contact.active) ++active;
+  }
+  return active;
+}
+
 // --- Cover keys ---------------------------------------------------------------
 // The FT6336U reports the printed keys below the panel as points beyond the panel's raw Y range, around X 100 / 200 /
 // 300 (vendor config.h: Y~1600 +-30). xteink-pokemon: units differ - Mikeung/metalio-4plus-firmware measured the key
