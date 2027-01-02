@@ -14,6 +14,7 @@
 #include <HalDisplay.h>
 #include <HalPowerManager.h>
 #include <WiFi.h>
+#include <I2cBusLock.h>
 #include <Wire.h>
 #include <Rtc.h>
 #include <driver/gpio.h>
@@ -104,6 +105,7 @@ void holdPins(const bool hold) {
 
 #ifndef SIMULATOR
 bool readReg16(const uint8_t addr, const uint8_t reg, uint16_t& out) {
+  const freeink::I2cBusLock busLock;  // the Metalio Plus reads touch on this bus from another task
   Wire.beginTransmission(addr);
   Wire.write(reg);
   if (Wire.endTransmission(false) != 0) return false;

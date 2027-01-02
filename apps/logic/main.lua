@@ -48,7 +48,7 @@ local S = {
     saved = {},     -- saved[kind] = { level, ms } of a saved puzzle in progress
     since = 0,      -- millis when the current stretch of play began
     -- Cursors, kept here so they outlive the screen modules.
-    cr = 0, cc = 0, sel = nil, pen = 1,
+    cr = 0, cc = 0, sel = nil, pen = 1, slitherMode = nil, akariMode = nil,
 }
 
 local screen, screenName = nil, nil
@@ -57,7 +57,7 @@ local genDrawn = false
 local function rand(n) return math.random(1, n) end
 
 function S.resetCursor()
-    S.cr, S.cc, S.sel, S.pen, S.note = 0, 0, nil, 1, nil
+    S.cr, S.cc, S.sel, S.pen, S.note, S.slitherMode, S.akariMode = 0, 0, nil, 1, nil, nil, nil
 end
 
 function S.formatTime(ms)

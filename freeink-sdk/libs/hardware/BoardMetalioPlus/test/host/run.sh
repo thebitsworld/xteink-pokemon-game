@@ -5,6 +5,9 @@ set -eu
 cd "$(dirname "$0")"
 BUILD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/freeink-plus-power.XXXXXX")
 trap 'rm -rf "$BUILD_DIR"' EXIT
+c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DFREEINK_DEVICE_METALIO_PLUS=1 \
+  -I../../../BoardConfig/include test_ft6336_frame.cpp -o "$BUILD_DIR/test_ft6336_frame"
+"$BUILD_DIR/test_ft6336_frame"
 c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DFREEINK_DEVICE_METALIO_PLUS=1 "$@" \
   -Istubs -I../../include -I../../../BoardConfig/include -I../../../../display/EpdiyLcd/include \
   test_power_sequence.cpp -o "$BUILD_DIR/test_power_sequence"

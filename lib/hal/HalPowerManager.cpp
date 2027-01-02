@@ -390,6 +390,7 @@ static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 
   };
   const auto intPin = static_cast<gpio_num_t>(plus::EXPANDER_INT_GPIO);
 
+  gpio.prepareForDeepSleep();  // a boot back into the standby comes here directly
   if (firstEntry) Frontlight.setOn(false);  // a boot back into the standby has not started the light
   plusSdPins(true, false);
   plus::panelBusHoldLow();
@@ -607,6 +608,7 @@ uint32_t HalPowerManager::plusWakeHeldMs() {
 
 void HalPowerManager::plusDeskTick(const uint32_t ms) {
   if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
+  gpio.prepareForDeepSleep();  // ends the touch sampling, as in startDeepSleep
   // xteink-pokemon: light sleep between ticks. Deep-sleep ticks (v2.5.1) ended in an ESP_RST_PWR_GLITCH reset whenever
   // the chip slept more than ~30 s (owner's logs 2026-12-07: resume-r14 every minute once the stray wakes were gone;
   // 24 s was fine), so Desk redrew each minute with a clean. Most of v2.5.0's drain was the radio rail and the stray
@@ -665,6 +667,7 @@ bool plusUsbRouteToOtg() {
 }
 
 [[noreturn]] void plusUsbRouteToSerialAndRestart() {
+  gpio.prepareForDeepSleep();  // this restart runs no shutdown handler: no touch read may be cut by it
   tud_disconnect();
   delay(250);  // the PC sees the drive leave before the serial port comes back
   plusUsbSwitchToSerial();
@@ -879,7 +882,7 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
 #if FREEINK_DEVICE_METALIO_PLUS
   // xteink-pokemon: the Plus powers off rather than sleeps; Power cold-boots it. Keep the serial port up: on a
   // cable it stays awake in the USB hold, where end() would drop the port.
-  (void)gpio;
+  gpio.prepareForDeepSleep();  // ends the touch sampling: no transfer may be running when the chip sleeps
   // On battery: light-sleep standby, which restarts into the book on Power and powers off after a long standby.
   // "Standby before power off: Immediately" skips the standby, unless a reminder is due within a day: then the
   // standby waits for it and powers off right after its first slice once the reminder is past.

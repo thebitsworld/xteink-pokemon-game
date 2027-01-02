@@ -8,23 +8,35 @@ local B = {}
 function B.top() return S.m.top_padding + S.m.header_height + 8 end
 
 -- The Menu button (touch only), right of the status line.
-function B.menuRect() return S.w - 16 - 96, B.top(), 96, 44 end
+function B.menuRect() return S.w - 16 - 96, B.top(), 96, 56 end
 
 -- The board's room under the status line, above a line of help: x, y, w, h.
 function B.boardRoom()
-    local y = B.top() + 56
+    local y = B.top() + (S.touch and 68 or 56) -- clear of the Menu button
     return 8, y, S.w - 16, S.h - S.m.button_hints_height - 8 - 40 - y
 end
 
--- Header and status line.
-function B.drawTop(status)
+-- A button of the status line; `on`: switched on, drawn inverted.
+function B.drawButton(x, y, w, h, label, on)
+    if on then smudge.rounded_rect(x, y, w, h, 6, true, true) else smudge.rounded_rect(x, y, w, h, 6, false, 2) end
+    smudge.text(x + w // 2, y + (h - smudge.line_height("ui12")) // 2, label, "ui12", "bold", "center", not on)
+end
+
+-- Header and status line. `room`: the width left of the buttons; text too wide for it goes on two lines.
+function B.drawTop(status, room)
     smudge.header(S.KINDS[S.kind].name, S.levelText(S.kind, S.level))
     local y = B.top()
-    smudge.text(16, y + 12, S.formatTime(S.elapsed()) .. "   " .. status, "ui12", "bold", "left", true)
+    local time = S.formatTime(S.elapsed())
+    local text = time .. "   " .. status
+    if room and smudge.text_width(text, "ui12", "bold") > room then
+        smudge.text(16, y + 2, time, "ui12", "bold", "left", true)
+        smudge.text(16, y + 32, status, smudge.text_width(status, "ui10") > room and "small" or "ui10", "regular", "left", true)
+    else
+        smudge.text(16, y + 12, text, "ui12", "bold", "left", true)
+    end
     if S.touch then
         local x, ry, w, h = B.menuRect()
-        smudge.rounded_rect(x, ry, w, h, 6, false, 2)
-        smudge.text(x + w // 2, ry + 12, "Menu", "ui12", "bold", "center", true)
+        B.drawButton(x, ry, w, h, "Menu", false)
     end
 end
 
