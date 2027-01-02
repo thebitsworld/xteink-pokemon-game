@@ -29,20 +29,6 @@ constexpr char kHeightPlaceholder[] = "[HEIGHT]";
 constexpr size_t kWidthPlaceholderLength = sizeof(kWidthPlaceholder) - 1;
 constexpr size_t kHeightPlaceholderLength = sizeof(kHeightPlaceholder) - 1;
 
-int displayStatusBarHeightIncrease(const uint8_t textSize) {
-  // Built-in Inter advances are 20/25/30px. Enlarged lanes add the same 4px
-  // padding as reader lanes, compared with the existing 19px Small lane.
-  // Keep metric consumers independent of renderer initialization and reader size.
-  switch (textSize) {
-    case 1:
-      return 25 + 4 - 19;
-    case 2:
-      return 30 + 4 - 19;
-    default:
-      return 0;
-  }
-}
-
 int drawCenteredTextLines(const GfxRenderer& renderer, const Rect screen, const int fontId, int y,
                           const std::vector<std::string>& lines, const bool black, const EpdFontFamily::Style style,
                           const int lineSpacing) {
@@ -91,25 +77,18 @@ void UITheme::useInkMetrics(const ThemeMetrics& metrics) {
 
 void UITheme::rebuildMetricVariants() {
   for (size_t index = 0; index < metricVariants.size(); ++index) {
-    auto& metrics = metricVariants[index];
-    metrics = *currentMetrics;
-    if (index >= 3) metrics.buttonHintsHeight = 0;
-    const int increase = displayStatusBarHeightIncrease(index % 3);
-    metrics.batteryBarHeight += increase;
-    metrics.headerHeight += increase;
-    metrics.homeTopPadding += increase;
+    metricVariants[index] = *currentMetrics;
+    if (index > 0) metricVariants[index].buttonHintsHeight = 0;
   }
 }
 
 const ThemeMetrics& UITheme::getMetrics() const {
-  const uint8_t setting = SETTINGS.displayStatusBarTextSize;
-  const size_t size = setting < 3 ? setting : 0;
 #if CROSSINK_APP_CAP_TOUCH
   // Touch initializes after static construction on some profiles. Both sets
   // already exist, so this lookup never mutates a published metric object.
-  return metricVariants[size + (gpio.hasTouch() ? 3 : 0)];
+  return metricVariants[gpio.hasTouch() ? 1 : 0];
 #else
-  return metricVariants[size];
+  return metricVariants[0];
 #endif
 }
 
@@ -244,27 +223,11 @@ UIIcon UITheme::getFileIcon(const std::string& filename) {
   return File;
 }
 
-int UITheme::getDisplayStatusBarFontId() {
-  switch (SETTINGS.displayStatusBarTextSize) {
-    case 1:
-      return UI_10_FONT_ID;
-    case 2:
-      return UI_12_FONT_ID;
-    default:
-      return SMALL_FONT_ID;
-  }
-}
-
-int UITheme::getDisplayStatusBarHeightIncrease() {
-  return displayStatusBarHeightIncrease(SETTINGS.displayStatusBarTextSize);
-}
-
 int UITheme::getDisplayStatusBarTextHeight(const GfxRenderer& renderer) {
   const int baseline = getInstance().getMetrics().statusBarVerticalMargin;
-  const int fontId = getDisplayStatusBarFontId();
-  const int lineHeight = renderer.getLineHeight(fontId);
+  const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
   // A SMALL face taller than the lane (the Plus): see getReaderStatusBarTextHeight.
-  return fontId == SMALL_FONT_ID && lineHeight <= baseline ? baseline : std::max(baseline, lineHeight + 4);
+  return lineHeight <= baseline ? baseline : std::max(baseline, lineHeight + 4);
 }
 
 int UITheme::getReaderStatusBarFontId() {
