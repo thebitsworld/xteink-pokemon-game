@@ -14,7 +14,7 @@ enum class End : uint8_t {
   NotRun,  // off, no cable, no card
   Done,    // nothing left to lay out
   Unplugged,
-  TimedOut,    // Trigger::PluggedInAsleep only
+  TimedOut,    // runLimitMs
   Woken,       // Power: the reader must start again instead of going to sleep
   Stuck,       // it did not stop in time and still holds the card and the render lock: only a restart helps
   StuckWoken,  // the same, and Power was pressed
@@ -24,6 +24,13 @@ enum class End : uint8_t {
 
 // A charger signal that never goes away must not keep the reader awake.
 constexpr uint32_t PLUGGED_IN_LIMIT_MS = 2u * 60u * 60u * 1000u;
+
+// How long a layout may run, 0: as long as it takes. A reminder due in `reminderMs` (0: none) ends any.
+constexpr uint32_t runLimitMs(const bool pluggedInAsleep, const uint64_t reminderMs) {
+  const uint32_t limit = pluggedInAsleep ? PLUGGED_IN_LIMIT_MS : 0;
+  if (reminderMs == 0 || reminderMs > UINT32_MAX / 2 || (limit != 0 && reminderMs >= limit)) return limit;
+  return static_cast<uint32_t>(reminderMs);
+}
 
 struct BootFacts {
   bool enabled = false;       // layOutWhileCharging, mirrored in NVS

@@ -1332,13 +1332,14 @@ static void preparePlusStandby([[maybe_unused]] const uint64_t reminderWakeMs) {
 #endif
 }
 
-// How long until the next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none.
+// How long until the next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none. One that came
+// due on the way to sleep, when nothing rings any more, wakes it at once.
 static uint64_t msToNextReminder() {
 #if CROSSINK_DESK && CROSSINK_REMINDERS
-  const int64_t minutes = reminders::minutesToNext();
-  if (minutes >= 0) return static_cast<uint64_t>(minutes) * 60000ULL + deskpower::msToNextMinute() + 2000;
-#endif
+  return reminders::sleepMsToNext(deskpower::msToNextMinute());
+#else
   return 0;
+#endif
 }
 
 // Enter deep sleep mode
@@ -1515,7 +1516,7 @@ void enterDeepSleep(bool fromTimeout) {
 #if FREEINK_DEVICE_METALIO_PLUS
   plus_battery_history::onSleep();  // the battery page's history: the level as the screen goes off
 #endif
-  // Counted from here on, so not before what may take long (the sync on sleep, the layout below).
+  // Counted from here on, so not before what may take long (the sync on sleep); the layout below stops for it.
   [[maybe_unused]] uint64_t reminderWakeMs = msToNextReminder();
 #if !FREEINK_DEVICE_PICCO
   // On a charger: lay out the books being read before the card goes down (PLAN 212, off by default). Nothing needs the
@@ -1525,7 +1526,8 @@ void enterDeepSleep(bool fromTimeout) {
     Frontlight.setOn(false);  // the saved preference stays
     storageSleepLock.reset();
     charging_layout::forgetTries();
-    const auto layoutEnd = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES);
+    const auto layoutEnd = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES,
+                                                charging_layout::Trigger::GoingToSleep, reminderWakeMs);
     wokenWhileCharging = layoutEnd == charging_layout::End::Woken;
 #ifndef SIMULATOR
     if (layoutEnd == charging_layout::End::Stuck || layoutEnd == charging_layout::End::StuckWoken) {
@@ -1834,7 +1836,8 @@ static void runChargeBoot(const bool afterCrash, const bool powerFailed) {
       Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, false);
       setupDisplayAndFonts(true, true, true);
       displayUp = true;
-      end = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES, charging_layout::Trigger::PluggedInAsleep);
+      end = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES, charging_layout::Trigger::PluggedInAsleep,
+                                 msToNextReminder());
       if (end == End::Stuck || end == End::StuckWoken) {
         // Without the press the mark stays: the next boot goes back to sleep.
         if (end == End::StuckWoken) {

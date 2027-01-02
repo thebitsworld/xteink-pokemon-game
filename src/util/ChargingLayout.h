@@ -22,7 +22,8 @@ enum class Trigger : uint8_t {
 // Main task, after the last thing that uses the frame buffer and before the card goes down, without the render lock
 // (the layout takes it). `stackBytes`: what laying
 // out a chapter needs (the reader's render task).
-End run(GfxRenderer& renderer, uint32_t stackBytes, Trigger trigger = Trigger::GoingToSleep);
+// `reminderMs`: the next reminder is due then, nothing rings before this ends (0: none).
+End run(GfxRenderer& renderer, uint32_t stackBytes, Trigger trigger = Trigger::GoingToSleep, uint64_t reminderMs = 0);
 
 // The tries of a sleeping reader (Tries); which books to leave out is run()'s own affair.
 // startTry: false when there have been enough, or it could not be written down.

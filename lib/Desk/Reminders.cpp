@@ -307,6 +307,14 @@ std::vector<DueReminder> dueBetween(const std::vector<Reminder>& list, const int
   return due;
 }
 
+uint64_t sleepMsToNext(const std::vector<Reminder>& list, const int64_t checkedMinute, const int64_t nowMinute,
+                       const uint32_t minuteLeftMs) {
+  if (!dueBetween(list, checkedMinute, nowMinute).empty()) return 1000;
+  int64_t at = 0;
+  if (nextDue(list, nowMinute, &at) < 0) return 0;
+  return static_cast<uint64_t>(at - nowMinute - 1) * 60000ULL + minuteLeftMs + 2000;
+}
+
 bool dropFiredOnce(std::vector<Reminder>& list, const std::vector<DueReminder>& due) {
   std::vector<int> drop;
   for (const DueReminder& d : due) {

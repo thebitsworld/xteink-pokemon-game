@@ -122,7 +122,7 @@ const char* endName(const End end) {
     case End::Woken:
       return "woken";
     case End::TimedOut:
-      return "time limit";
+      return "time limit or reminder";
     default:
       return "-";
   }
@@ -200,7 +200,7 @@ bool powerWakes(const bool shortPressWakes) {
   return false;
 }
 
-End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger) {
+End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger, const uint64_t reminderMs) {
   if (!SETTINGS.layOutWhileCharging || !Storage.ready() || !gpio.isUsbConnected()) return End::NotRun;
 
   job.renderer = &renderer;
@@ -223,6 +223,7 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger)
                    trigger == Trigger::PluggedInAsleep);
   uint32_t cableReadMs = startMs;
   uint32_t stopAtMs = 0;
+  const uint32_t limitMs = runLimitMs(trigger == Trigger::PluggedInAsleep, reminderMs);
   while (!job.finished.load()) {
     delay(20);
     gpio.update();
@@ -233,7 +234,7 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger)
     } else if (end == End::Done && now - cableReadMs >= CABLE_READ_MS) {
       cableReadMs = now;
       if (cable.gone(gpio.isUsbConnected())) end = End::Unplugged;
-      else if (trigger == Trigger::PluggedInAsleep && now - startMs >= PLUGGED_IN_LIMIT_MS) end = End::TimedOut;
+      else if (limitMs != 0 && now - startMs >= limitMs) end = End::TimedOut;
     }
     if (end == End::Done) continue;
     if (!job.stop.exchange(true)) stopAtMs = now;

@@ -66,6 +66,9 @@ struct DueReminder {
 };
 // The reminders due in (fromExcl, toIncl], in list order, each once.
 std::vector<DueReminder> dueBetween(const std::vector<Reminder>& list, int64_t fromExcl, int64_t toIncl);
+// How long the reader may sleep before a reminder: until the next one after `nowMinute`, of whose minute `minuteLeftMs`
+// are left, and 2 s more. One due since `checkedMinute` that did not ring yet: a second. 0: none.
+uint64_t sleepMsToNext(const std::vector<Reminder>& list, int64_t checkedMinute, int64_t nowMinute, uint32_t minuteLeftMs);
 // After they rang: one-off reminders among `due` are removed (repeating ones stay). True when the list changed.
 bool dropFiredOnce(std::vector<Reminder>& list, const std::vector<DueReminder>& due);
 // A one-off copy of `r` for `minutes` after `nowMinute` (Snooze).

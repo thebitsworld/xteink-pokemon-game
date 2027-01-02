@@ -166,6 +166,17 @@ TEST(ChargeBoot, AReminderTheStandbyWaitsForComesFirst) {
   EXPECT_TRUE(standbyRingsFor(24 * HOUR + 1, 0));
 }
 
+TEST(ChargingLayout, AReminderEndsIt) {
+  EXPECT_EQ(runLimitMs(false, 0), 0u);
+  EXPECT_EQ(runLimitMs(true, 0), PLUGGED_IN_LIMIT_MS);
+  EXPECT_EQ(runLimitMs(false, 90000), 90000u);
+  EXPECT_EQ(runLimitMs(true, 90000), 90000u);
+  EXPECT_EQ(runLimitMs(false, PLUGGED_IN_LIMIT_MS + 1ull), PLUGGED_IN_LIMIT_MS + 1);
+  EXPECT_EQ(runLimitMs(true, PLUGGED_IN_LIMIT_MS + 1ull), PLUGGED_IN_LIMIT_MS);
+  // Weeks away: no limit, and no overflow.
+  EXPECT_EQ(runLimitMs(false, (1ull << 32) + 5), 0u);
+}
+
 TEST(ChargeBoot, APressSinceTheBootCounts) {
   PowerWatch shortPress(true, 400, true);
   EXPECT_TRUE(shortPress.wake(true, 0));
