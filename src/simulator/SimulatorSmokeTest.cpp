@@ -8446,12 +8446,22 @@ class SimulatorSmokeTest {
       case 1: {
         const auto settings = buildSystemSettingsParentList(getSettingsList());
         if (settings.back().action != SettingAction::About) fail("About missing from System");
-        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
+        // Keys reach the categories by another route on each reader (PLAN 179): open the page and the row directly.
+        auto* settingsActivity = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
+        if (!settingsActivity) fail("Expected Settings before About");
+        settingsActivity->simulatorEnterCategory(SettingsActivity::CATEGORY_SYSTEM);
         inputScript.push_back(render("About System tab", 3));
-        for (size_t i = 0; i < settings.size(); ++i)
-          addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, static_cast<int>(settings.size())));
-        addTap(MappedInputManager::Button::Confirm);
+        aboutPhase = 15;
+        break;
+      }
+      case 15: {
+        aboutPhase = 2;
+        auto* settingsActivity = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
+        if (!settingsActivity || settingsActivity->simulatorCategoryIndex() != SettingsActivity::CATEGORY_SYSTEM)
+          fail("Settings did not open System before About");
+        // The last row; rows count from 1.
+        settingsActivity->simulatorActivateRow(
+            static_cast<int>(buildSystemSettingsParentList(getSettingsList()).size()));
         inputScript.push_back(render("About opened from Settings", 4));
         inputScript.push_back(assertActivity("About"));
         break;
@@ -8566,7 +8576,8 @@ class SimulatorSmokeTest {
         {
           RenderLock lock;
           const auto hit = about->simulatorExportButtonRect();
-          if (!renderer.isPixelBlack(hit.x + 3, hit.y + 3)) fail("About export press did not invert the action");
+          // Inside the outline, away from its rounded corners.
+          if (!renderer.isPixelBlack(hit.x + 6, hit.y + hit.height / 2)) fail("About export press did not invert the action");
           captureStatusBarScreen(("about-pressed-" + std::to_string(aboutPass)).c_str());
         }
         const auto hit = about->simulatorExportButtonRect();
@@ -8610,7 +8621,7 @@ class SimulatorSmokeTest {
         const auto hit = about->simulatorExportButtonRect();
         {
           RenderLock lock;
-          if (renderer.isPixelBlack(hit.x + 3, hit.y + 3)) fail("About drag-off did not repaint cleared feedback");
+          if (renderer.isPixelBlack(hit.x + 6, hit.y + hit.height / 2)) fail("About drag-off did not repaint cleared feedback");
         }
         inputScript = {touchDown(hit.x + hit.width / 2, hit.y + hit.height + 2),
                        touchRelease(hit.x + hit.width / 2, hit.y + hit.height + 2),
