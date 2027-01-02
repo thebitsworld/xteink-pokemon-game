@@ -20,7 +20,12 @@
 class InputManager {
  public:
   InputManager();
+  ~InputManager();
   void begin();
+  // Metalio Plus: sample raw FT6336 frames in the background; update() remains the state-machine owner.
+  bool beginBufferedTouch();
+  void endBufferedTouch();
+  void discardBufferedTouch();
   // A4: stop touch and release the shared I2C bus after all other bus users finish.
   bool prepareForDeepSleep();
   uint8_t getState();
@@ -416,6 +421,32 @@ class InputManager {
 #endif  // FREEINK_TOUCH_GT911 && FREEINK_GT911_INT_WAKE
   void beginFt6336u();
   void pollFt6336u(unsigned long now);
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  struct BufferedTouchSample {
+    uint32_t atMs;
+    uint32_t generation;
+    uint8_t data[13];
+    bool ok;
+  };
+  static constexpr unsigned TOUCH_QUEUE_LENGTH = 256;
+  QueueHandle_t touchQueue = nullptr;
+  StaticQueue_t* touchQueueControl = nullptr;
+  uint8_t* touchQueueStorage = nullptr;
+  std::atomic<bool> touchWorkerStop{false};
+  std::atomic<bool> touchWorkerRunning{false};
+  std::atomic<bool> touchQueueOverflow{false};
+  std::atomic<uint32_t> touchGeneration{0};
+  std::atomic<uint16_t> polledPlusButtons{0xFFFF};
+  uint32_t plusKeysPolledAt = 0;
+  uint32_t bufferedTouchWaitSince = 0;
+  bool bufferedTouchWaitRelease = false;
+  bool replayBufferedFrame = false;
+  bool replayBufferedFrameOk = false;
+  uint8_t replayBufferedFrameData[13] = {};
+  static void bufferedTouchTask(void* self);
+  void captureTouchSample();
+  uint8_t serviceBufferedTouch();
+#endif
 #if FREEINK_DEVICE_METALIO_PLUS
   // xteink-pokemon: Metalio Plus (from thebitsworld/reader). Cover keys the FT6336U reports below the panel;
   // returns true when the sample was a key and not a tap.
@@ -429,6 +460,9 @@ class InputManager {
   void plusTouchResetCheck(unsigned long now, bool gotData, bool finger);
   std::atomic<uint32_t> plusTouchModeFixes{0};  // successful DEVICE_MODE repairs
   bool plusTouchModeFailing = false;            // the last DEVICE_MODE repair failed (logged once)
+  bool plusContactConfirmed = false;
+  bool plusSwipeAwaitingLift = false;
+  uint8_t plusContactId = 0;
 #endif
   void beginGslx680();
   void gslInitBody();

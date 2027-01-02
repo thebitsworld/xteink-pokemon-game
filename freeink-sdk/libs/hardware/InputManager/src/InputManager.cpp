@@ -8,6 +8,9 @@
 #include <Wire.h>
 #include <I2cBusLock.h>
 #include <driver/gpio.h>
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+#include <esp_heap_caps.h>
+#endif
 #if FREEINK_TOUCH_TMA525C
 #include <Logging.h>
 #endif
@@ -288,6 +291,7 @@ bool piccoWaitInt(int8_t irq, unsigned long timeoutMs);
 #endif
 
 bool InputManager::prepareForDeepSleep() {
+  endBufferedTouch();
 #if FREEINK_DEVICE_EEGO_A4 && FREEINK_TOUCH_GSLX680
   if (const auto& t = BoardConfig::ACTIVE.touch; t.controller == BoardConfig::TouchController::Gslx680) {
     waitForTouchInit();  // a charger-only boot can sleep while the controller still boots
@@ -339,7 +343,158 @@ bool InputManager::prepareForDeepSleep() {
   return true;
 }
 
+InputManager::~InputManager() { endBufferedTouch(); }
+
+bool InputManager::beginBufferedTouch() {
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (touchQueue) return true;
+  if (_asyncTask || !touchDataEnabled || !BoardConfig::isMetalioPlus()) return false;
+  touchQueueControl = static_cast<StaticQueue_t*>(
+      heap_caps_malloc(sizeof(StaticQueue_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  touchQueueStorage = static_cast<uint8_t*>(heap_caps_malloc(
+      TOUCH_QUEUE_LENGTH * sizeof(BufferedTouchSample), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (touchQueueControl && touchQueueStorage) {
+    touchQueue = xQueueCreateStatic(TOUCH_QUEUE_LENGTH, sizeof(BufferedTouchSample), touchQueueStorage, touchQueueControl);
+  }
+  if (!touchQueue) {
+    endBufferedTouch();
+    return false;
+  }
+  touchWorkerStop = false;
+  touchQueueOverflow = false;
+  bufferedTouchWaitRelease = false;
+  plusKeysPolledAt = millis();
+  polledPlusButtons = 0xFFFF;
+  touchWorkerRunning = true;
+  if (xTaskCreate(bufferedTouchTask, "fi_plus_touch", 4096, this, 2, nullptr) != pdPASS) {
+    touchWorkerRunning = false;
+    endBufferedTouch();
+    return false;
+  }
+  return true;
+#else
+  return false;
+#endif
+}
+
+void InputManager::endBufferedTouch() {
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  touchWorkerStop = true;
+  while (touchWorkerRunning.load()) vTaskDelay(pdMS_TO_TICKS(1));
+  if (touchQueue) {
+    xQueueReset(touchQueue);
+    vQueueDelete(touchQueue);
+    touchQueue = nullptr;
+  }
+  heap_caps_free(touchQueueStorage);
+  heap_caps_free(touchQueueControl);
+  touchQueueStorage = nullptr;
+  touchQueueControl = nullptr;
+#endif
+}
+
+void InputManager::discardBufferedTouch() {
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (!touchQueue) return;
+  ++touchGeneration;
+  xQueueReset(touchQueue);
+  bufferedTouchWaitRelease = true;
+  bufferedTouchWaitSince = millis();
+  touchPressed = touchPressedEvent = touchReleasedEvent = false;
+  touchPoint = {false, 0, 0, 0};
+  touchDownPoint = touchUpPoint = {false, 0, 0, 0};
+  touchHomeKeyDown = touchHomeKeyEvent = touchHomeKeyTapEvent = touchHomeKeyLongEvent = touchHomeKeyLongFired = false;
+  touchSuppressed = touchLongPressEvent = touchLongPressFired = false;
+  coverKeys = cstVirtualButtons = 0;
+  touchSnapshot = {};
+  multiTouchSwipeEvent = multiTouchRotationEvent = multiTouchPinchEvent = false;
+  plusContactConfirmed = plusSwipeAwaitingLift = false;
+  resetMultiTouchGesture();
+#endif
+}
+
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+void InputManager::bufferedTouchTask(void* self) {
+  auto* input = static_cast<InputManager*>(self);
+  while (!input->touchWorkerStop.load()) {
+    input->captureTouchSample();
+    const uint32_t now = millis();
+    if (static_cast<int32_t>(now - input->plusKeysPolledAt) >= 50) {
+      input->plusKeysPolledAt = now;
+      input->polledPlusButtons = freeink::metalio_plus::readButtons();
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+  input->touchWorkerRunning = false;
+  vTaskDelete(nullptr);
+}
+
+void InputManager::captureTouchSample() {
+  BufferedTouchSample sample{};
+  sample.generation = touchGeneration.load();
+  {
+    std::lock_guard<std::recursive_mutex> busGuard(freeink::metalio_plus::i2cLock());
+    const uint8_t address = BoardConfig::ACTIVE.touch.i2cAddress;
+    Wire.beginTransmission(address);
+    Wire.write(static_cast<uint8_t>(0x00));
+    if (Wire.endTransmission(false) == 0) {
+      const uint8_t received = Wire.requestFrom(address, static_cast<uint8_t>(sizeof(sample.data)),
+                                                static_cast<uint8_t>(true));
+      if (received == sizeof(sample.data)) {
+        for (uint8_t& byte : sample.data) byte = Wire.read();
+        sample.ok = true;
+      } else {
+        while (Wire.available()) Wire.read();
+        freeink::metalio_plus::i2cRebuildBus(address, 0);
+      }
+    }
+  }
+  sample.atMs = millis();
+  if (xQueueSend(touchQueue, &sample, 0) != pdTRUE) touchQueueOverflow = true;
+}
+
+uint8_t InputManager::serviceBufferedTouch() {
+  if (touchQueueOverflow.exchange(false)) {
+    discardBufferedTouch();
+    return 0;
+  }
+  if (!touchPressed && !touchReleasedEvent && !bufferedTouchWaitRelease) {
+    touchSuppressed = false;
+    touchLongPressFired = false;
+    resetMultiTouchGesture();
+  }
+  BufferedTouchSample sample{};
+  for (unsigned i = 0; i < TOUCH_QUEUE_LENGTH && xQueueReceive(touchQueue, &sample, 0) == pdTRUE; ++i) {
+    if (sample.generation != touchGeneration.load()) continue;
+    if (bufferedTouchWaitRelease) {
+      if (sample.ok) {
+        bufferedTouchWaitRelease = freeink::metalio_plus::ft6336ActiveContacts(sample.data, sizeof(sample.data)) != 0;
+        bufferedTouchWaitSince = sample.atMs;
+      } else if (sample.atMs - bufferedTouchWaitSince >= 100) {
+        bufferedTouchWaitRelease = false;
+      }
+      continue;
+    }
+    const uint8_t previousCoverKeys = coverKeys;
+    std::copy(std::begin(sample.data), std::end(sample.data), std::begin(replayBufferedFrameData));
+    replayBufferedFrameOk = sample.ok;
+    replayBufferedFrame = true;
+    pollFt6336u(sample.atMs);
+    replayBufferedFrame = false;
+    if (touchPressedEvent || touchReleasedEvent || touchLongPressEvent || touchHomeKeyEvent || touchHomeKeyTapEvent ||
+        touchHomeKeyLongEvent || multiTouchSwipeEvent || multiTouchRotationEvent || multiTouchPinchEvent ||
+        coverKeys != previousCoverKeys) {
+      break;
+    }
+  }
+  return 0;
+}
+#endif
+
 void InputManager::beginAsync(const uint8_t taskPriority, const uint32_t pollMs, const uint8_t queueLen) {
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (touchQueue) return;
+#endif
   if (_asyncTask) return;  // already running
   _asyncPollMs = pollMs;
   _asyncQueue = xQueueCreate(queueLen, sizeof(uint8_t));
@@ -461,7 +616,11 @@ uint8_t InputManager::getDigitalState() const {
   // xteink-pokemon: volume keys and the power key sit on the TCA9555 (active low).
   if (BoardConfig::isMetalioPlus()) {
     namespace plus = freeink::metalio_plus;
+#if FREEINK_TOUCH_FT6336U
+    const uint16_t pins = touchQueue ? polledPlusButtons.load() : plus::readButtons();
+#else
     const uint16_t pins = plus::readButtons();
+#endif
     if (!(pins & plus::pinMask(plus::PIN_VOLUME_UP))) state |= (1 << BTN_UP);
     if (!(pins & plus::pinMask(plus::PIN_VOLUME_DOWN))) state |= (1 << BTN_DOWN);
     if (!(pins & plus::pinMask(plus::PIN_POWER_KEY))) state |= (1 << BTN_POWER);
@@ -719,6 +878,12 @@ void InputManager::updateToggleSwitch(const unsigned long now) {
 bool InputManager::isPressed(const uint8_t buttonIndex) const { return currentState & (1 << buttonIndex); }
 
 bool InputManager::isPowerButtonPhysicallyPressed() const {
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (BoardConfig::isMetalioPlus()) {
+    const uint16_t pins = touchQueue ? polledPlusButtons.load() : freeink::metalio_plus::readButtons();
+    return !(pins & freeink::metalio_plus::pinMask(freeink::metalio_plus::PIN_POWER_KEY));
+  }
+#endif
   const int8_t pin = BoardConfig::ACTIVE.input.power;
   if (pin < 0) return false;
   const int activeLevel = BoardConfig::ACTIVE.input.powerActiveHigh ? HIGH : LOW;
@@ -857,6 +1022,9 @@ void InputManager::normalizeTouchPoint(const uint16_t x, const uint16_t y, float
 bool InputManager::wasTouchTap(float& nx, float& ny) const {
 #if FREEINK_CAP_TOUCH
   if (!touchReleasedEvent || touchSuppressed || touchMultiContactSequence) return false;
+#if FREEINK_DEVICE_METALIO_PLUS
+  if (!plusContactConfirmed) return false;
+#endif
   // Hold/long-press detection uses the tighter 28 px stationary slop, but a
   // released tap remains valid until motion reaches the 60 px swipe threshold.
   // Using the stationary threshold here created a 29..59 px dead band where a
@@ -942,6 +1110,9 @@ bool InputManager::wasTouchActivity() const {
 bool InputManager::wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const {
 #if FREEINK_CAP_TOUCH
   if (!touchReleasedEvent || touchSuppressed || touchMultiContactSequence) return false;
+#if FREEINK_DEVICE_METALIO_PLUS
+  if (!plusContactConfirmed) return false;
+#endif
   // A flick: travelled past a distance threshold within a time window. Distance
   // is measured in native px; the dominant axis is left to the app (after
   // mapping to its logical frame).
@@ -1500,6 +1671,11 @@ uint8_t InputManager::serviceTouch() {
     resetMultiTouchGesture();
   }
 
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (touchQueue)
+    serviceBufferedTouch();
+  else
+#endif
   switch (t.controller) {
 #if FREEINK_TOUCH_CST816S
     case BoardConfig::TouchController::Cst816s:
@@ -3172,6 +3348,9 @@ void InputManager::beginFt6336u() {
   if (touchDataEnabled) plusEnsureTouchConfig(true, "boot"), s_plusConfigAt = millis();
 #endif
 #endif
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (BoardConfig::isMetalioPlus() && touchDataEnabled) beginBufferedTouch();
+#endif
 }
 
 // FT6336U register layout (read from reg 0x00, 7 bytes):
@@ -3191,10 +3370,16 @@ void InputManager::pollFt6336u(const unsigned long now) {
   if (irq >= 0 && digitalRead(irq) != LOW && !touchPressed) return;
 #endif
 
-  if (static_cast<int32_t>(now - touchReadAt) < 0) return;
-  touchReadAt = now + TOUCH_SAMPLE_DELAY_MS;
+  const bool replayBuffered =
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+      replayBufferedFrame;
+#else
+      false;
+#endif
+  if (!replayBuffered && static_cast<int32_t>(now - touchReadAt) < 0) return;
+  if (!replayBuffered) touchReadAt = now + TOUCH_SAMPLE_DELAY_MS;
 #if FREEINK_DEVICE_METALIO_PLUS
-  if (!touchPressed && now - s_plusConfigAt >= 30000) {
+  if (!replayBuffered && !touchPressed && now - s_plusConfigAt >= 30000) {
     s_plusConfigAt = now;
     plusEnsureTouchConfig(false, "periodic");
   }
@@ -3202,6 +3387,13 @@ void InputManager::pollFt6336u(const unsigned long now) {
 
   uint8_t data[16] = {};
   bool gotData = false;
+#if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
+  if (replayBuffered) {
+    std::copy(std::begin(replayBufferedFrameData), std::end(replayBufferedFrameData), std::begin(data));
+    gotData = replayBufferedFrameOk;
+  } else
+#endif
+  {
 #if FREEINK_DEVICE_MURPHY_M4
   uint8_t nativeFrame[11] = {};
   gotData = m4NativeRead(0x02, nativeFrame, sizeof(nativeFrame));
@@ -3240,12 +3432,31 @@ void InputManager::pollFt6336u(const unsigned long now) {
     }
   }
 #endif
+  }
+#if FREEINK_DEVICE_METALIO_PLUS
+  namespace plus = freeink::metalio_plus;
+  const auto releaseStaleContact = [&]() {
+    if (!touchPressed || now - touchPoint.timestamp <= 100) return;
+    touchPressed = false;
+    touchReleasedEvent = true;
+    lastTouchHeldDurationMs = now - touchDownPoint.timestamp;
+    touchUpPoint = touchPoint;
+    touchPoint.valid = false;
+    touchSnapshot = {};
+    touchSnapshot.idsStable = true;
+    updateMultiTouchGesture(touchSnapshot, now);
+    releaseCoverKeys(now);
+    float sx, sy, ex, ey;
+    plusSwipeAwaitingLift = wasSwipe(sx, sy, ex, ey);
+  };
+#endif
 #if FREEINK_DEVICE_METALIO_PLUS
   plusTouchResetCheck(now, gotData, gotData && (data[2] & 0x0F) != 0);
   // A sample in a non-working DEVICE_MODE: repair now (at most once a second); drop this frame.
   if (gotData && (data[0] & 0x70) && now - s_plusModeAt >= 1000) {
     s_plusModeAt = now;
     plusEnsureTouchConfig(true, "sample");
+    releaseStaleContact();
     return;
   }
 #endif
@@ -3264,7 +3475,12 @@ void InputManager::pollFt6336u(const unsigned long now) {
     }
   }
 #endif
-  if (!gotData) return;
+  if (!gotData) {
+#if FREEINK_DEVICE_METALIO_PLUS
+    releaseStaleContact();
+#endif
+    return;
+  }
   // Reject garbage frames. Pattern A: all four bytes identical (0xE6/E7/E2/01/03).
   // Pattern B: last three bytes identical but first differs (e.g. 07 03 03 03) —
   // produces rawX=1795 or rawY=771 which are impossibly out of range and generate
@@ -3279,47 +3495,81 @@ void InputManager::pollFt6336u(const unsigned long now) {
   if (s_plusGarbageRun == 100) plusEnsureTouchConfig(true, "garbage");
 #endif
   if (uniformGarbage || stuckOneGarbage) {
+#if FREEINK_DEVICE_METALIO_PLUS
+    releaseStaleContact();
+#else
     // Do not let a one-byte glitch latch the input loop into continuous reads.
     if (touchPressed && BoardConfig::ACTIVE.touch.irq >= 0 && digitalRead(BoardConfig::ACTIVE.touch.irq) != 0) {
       touchPressed = false;
       touchPoint.valid = false;
     }
+#endif
     return;
   }
 
+  const auto& t = BoardConfig::ACTIVE.touch;
   const uint8_t numPoints = data[2] & 0x0F;
+#if FREEINK_DEVICE_METALIO_PLUS
+  const uint8_t activeContacts = plus::ft6336ActiveContacts(data, sizeof(data));
+  const bool isTouching = activeContacts != 0;
+  const auto mapPlusPoint = [&](const plus::Ft6336Contact& contact) {
+    const uint16_t sx = t.swapXY ? contact.y : contact.x;
+    const uint16_t sy = t.swapXY ? contact.x : contact.y;
+    if (sx > t.rawMaxX || sy > t.rawMaxY) return TouchPoint{false, 0, 0, now};
+    TouchPoint point = {true, mapTouchAxis(sx, t.rawMinX, t.rawMaxX, t.rawMaxX - t.rawMinX),
+                        mapTouchAxis(sy, t.rawMinY, t.rawMaxY, t.rawMaxY - t.rawMinY), now};
+    if (t.flipX) point.x = static_cast<uint16_t>((t.rawMaxX - t.rawMinX) - point.x);
+    if (t.flipY) point.y = static_cast<uint16_t>((t.rawMaxY - t.rawMinY) - point.y);
+    return point;
+  };
+  if (plusSwipeAwaitingLift && isTouching) {
+    plus::Ft6336Contact resumed{};
+    if (numPoints == 1 && plus::ft6336ContactAt(data, sizeof(data), 0, resumed) && resumed.id == plusContactId &&
+        resumed.event >= 2 && (t.swapXY ? resumed.x : resumed.y) < t.rawMaxY) {
+      return;
+    }
+    plusSwipeAwaitingLift = false;
+  }
+#else
   const uint8_t eventFlag = (data[3] >> 6) & 0x03;  // 0=down, 1=up, 2=contact
   const bool isTouching = (numPoints > 0) && (eventFlag != 1);
+#endif
 #if FREEINK_DEVICE_METALIO_PLUS
   if (!isTouching) releaseCoverKeys(now);
   // xteink-pokemon: both FT6336U contacts as a multi-touch snapshot (pinch, two-finger swipes and twists), each
   // mapped like the primary point below; cover-key or off-panel points are left out.
   if (!isTouching) {
+    if (touchPressed && !touchMultiContactSequence && numPoints == 1) {
+      plus::Ft6336Contact lifted{};
+      if (plus::ft6336ContactAt(data, sizeof(data), 0, lifted) && !lifted.active && lifted.id == plusContactId) {
+        const TouchPoint endpoint = mapPlusPoint(lifted);
+        if (endpoint.valid) {
+          touchPoint = endpoint;
+          touchUpPoint = endpoint;
+          plusContactConfirmed = true;
+          const int dx = static_cast<int>(endpoint.x) - static_cast<int>(touchDownPoint.x);
+          const int dy = static_cast<int>(endpoint.y) - static_cast<int>(touchDownPoint.y);
+          if (absInt(dx) > TOUCH_TAP_SLOP_PX || absInt(dy) > TOUCH_TAP_SLOP_PX) touchMovedBeyondTapSlop = true;
+          if (absInt(dx) > TOUCH_TAP_RELEASE_SLOP_PX || absInt(dy) > TOUCH_TAP_RELEASE_SLOP_PX)
+            touchMovedBeyondTapReleaseSlop = true;
+        }
+      }
+    }
     touchSnapshot.count = 0;
     touchSnapshot.reportedCount = 0;
     touchSnapshot.idsStable = true;
     updateMultiTouchGesture(touchSnapshot, now);
   } else {
-    const auto& tc = BoardConfig::ACTIVE.touch;
     TouchSnapshot next{};
     next.idsStable = true;
-    const uint8_t reported = std::min<uint8_t>(numPoints, 2);
-    for (uint8_t i = 0; i < reported && next.count < MAX_TOUCH_CONTACTS; ++i) {
-      const uint8_t* rec = data + 3 + i * 6;
-      if (((rec[0] >> 6) & 0x03) == 1) continue;  // lifted
-      const uint16_t rx = (static_cast<uint16_t>(rec[0] & 0x0F) << 8) | rec[1];
-      const uint16_t ry = (static_cast<uint16_t>(rec[2] & 0x0F) << 8) | rec[3];
-      const uint16_t px = tc.swapXY ? ry : rx;
-      const uint16_t py = tc.swapXY ? rx : ry;
-      if (px > static_cast<uint16_t>(tc.rawMaxX) || py > static_cast<uint16_t>(tc.rawMaxY)) continue;
+    for (uint8_t i = 0; i < numPoints && i < 2 && next.count < MAX_TOUCH_CONTACTS; ++i) {
+      plus::Ft6336Contact contact{};
+      if (!plus::ft6336ContactAt(data, sizeof(data), i, contact) || !contact.active) continue;
+      const TouchPoint point = mapPlusPoint(contact);
+      if (!point.valid) continue;
       MultiTouchPoint& mp = next.points[next.count++];
-      mp.id = rec[2] >> 4;
-      mp.point.valid = true;
-      mp.point.x = mapTouchAxis(px, tc.rawMinX, tc.rawMaxX, tc.rawMaxX - tc.rawMinX);
-      mp.point.y = mapTouchAxis(py, tc.rawMinY, tc.rawMaxY, tc.rawMaxY - tc.rawMinY);
-      if (tc.flipX) mp.point.x = static_cast<uint16_t>((tc.rawMaxX - tc.rawMinX) - mp.point.x);
-      if (tc.flipY) mp.point.y = static_cast<uint16_t>((tc.rawMaxY - tc.rawMinY) - mp.point.y);
-      mp.point.timestamp = now;
+      mp.id = contact.id;
+      mp.point = point;
     }
     next.reportedCount = next.count;
     touchSnapshot = next;
@@ -3328,12 +3578,35 @@ void InputManager::pollFt6336u(const unsigned long now) {
 #endif
 
   if (isTouching) {
+#if FREEINK_DEVICE_METALIO_PLUS
+    plus::Ft6336Contact primary{};
+    if (!plus::ft6336ContactAt(data, sizeof(data), 0, primary)) return;
+    if (!primary.active) {
+      touchMovedBeyondTapSlop = touchMovedBeyondTapReleaseSlop = true;
+      if (touchPressed && !touchMultiContactSequence) touchSuppressed = true;
+      return;
+    }
+    const uint16_t rawX = primary.x;
+    const uint16_t rawY = primary.y;
+    const TouchPoint point = mapPlusPoint(primary);
+    if (touchPressed && !point.valid) {
+      touchMovedBeyondTapSlop = touchMovedBeyondTapReleaseSlop = true;
+      return;
+    }
+    if (handleCoverKey(rawX, rawY, now)) return;
+    if (!point.valid) return;
+    if (!touchPressed) {
+      plusContactId = primary.id;
+      plusContactConfirmed = false;
+    } else if (primary.id == plusContactId) {
+      plusContactConfirmed = true;
+    } else if (!touchMultiContactSequence) {
+      touchSuppressed = true;
+    }
+    touchPoint = point;
+#else
     const uint16_t rawX = (static_cast<uint16_t>(data[3] & 0x0F) << 8) | data[4];
     const uint16_t rawY = (static_cast<uint16_t>(data[5] & 0x0F) << 8) | data[6];
-#if FREEINK_DEVICE_METALIO_PLUS
-    if (handleCoverKey(rawX, rawY, now)) return;
-#endif
-    const auto& t = BoardConfig::ACTIVE.touch;
     const uint16_t sx = t.swapXY ? rawY : rawX;
     const uint16_t sy = t.swapXY ? rawX : rawY;
     // BoardConfig ranges describe the post-swap panel axes. Validate after the
@@ -3346,6 +3619,7 @@ void InputManager::pollFt6336u(const unsigned long now) {
     if (t.flipX) touchPoint.x = static_cast<uint16_t>((t.rawMaxX - t.rawMinX) - touchPoint.x);
     if (t.flipY) touchPoint.y = static_cast<uint16_t>((t.rawMaxY - t.rawMinY) - touchPoint.y);
     touchPoint.timestamp = now;
+  #endif
     if (!touchPressed) {
       touchPressedEvent = true;
       touchDownPoint = touchPoint;
@@ -3377,6 +3651,9 @@ void InputManager::pollFt6336u(const unsigned long now) {
     }
     touchPressed = false;
     touchPoint.valid = false;
+  #if FREEINK_DEVICE_METALIO_PLUS
+    plusSwipeAwaitingLift = false;
+  #endif
   }
 }
 #endif  // FREEINK_TOUCH_FT6336U

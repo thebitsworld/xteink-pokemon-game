@@ -102,6 +102,7 @@ class MappedInputManager {
 #endif
 
   void update() const;
+  void discardBufferedTouch() const { gpio.discardBufferedTouch(); }
   void suppressNextBackRelease() { releaseSuppression.suppressBack(); }
   void suppressNextConfirmRelease() { releaseSuppression.suppressConfirm(); }
   void suppressNextPowerRelease() { releaseSuppression.suppressPower(); }
