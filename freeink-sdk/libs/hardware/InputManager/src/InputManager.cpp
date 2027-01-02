@@ -364,7 +364,7 @@ bool InputManager::beginBufferedTouch() {
   touchQueueOverflow = false;
   bufferedTouchWaitRelease = false;
   plusKeysPolledAt = millis();
-  polledPlusButtons = 0xFFFF;
+  polledPlusButtons = freeink::metalio_plus::readButtons();  // xteink-pokemon: a key held at boot counts at once
   touchWorkerRunning = true;
   if (xTaskCreate(bufferedTouchTask, "fi_plus_touch", 4096, this, 2, nullptr) != pdPASS) {
     touchWorkerRunning = false;
