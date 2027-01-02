@@ -23,6 +23,7 @@
 #include "audio/SpeakerFeed.h"
 #include "platform/PlusAudio.h"
 #include "platform/PlusAutoOutput.h"
+#include "platform/PlusHeadset.h"
 #if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookPower.h"
 #endif
@@ -999,9 +1000,14 @@ void ReadAloudService::outputLoop() {
       lastPlayed = played;
       lastProgressUs = now;
     } else if (now - lastProgressUs > static_cast<int64_t>(OUTPUT_STALL_MS) * 1000) {
-      // The audio chip stopped clocking I2S.
-      setError(Error::OutputFailed);
+      // The audio chip stopped clocking I2S. With headphones that is how they go out of range: lost, as above.
+      if (plus_headset::connected() || plus_headset::waitingForSound()) {
+        plusaudio::close();
+      } else {
+        setError(Error::OutputFailed);
+      }
       lastProgressUs = now;
+      continue;
     }
 
     const uint32_t gen = generation_.load();

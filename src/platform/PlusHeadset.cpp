@@ -45,12 +45,14 @@ int s_deviceCount = 0;
 Device s_current;
 std::atomic<Link> s_link{Link::Speaker};
 std::atomic<uint32_t> s_generation{0};
+std::atomic<bool> s_dropped{false};   // the link went from Connected to Connecting, the stream still open
 std::atomic<int64_t> s_musicAtUs{0};  // when AT+PP=1 went out on this link; 0 = not on this link
 
 // Task-only state.
 bt_uart::Session* s_port = nullptr;
 int64_t s_lastModeUs = 0;    // the last mode command; the chip ignores a switch sooner than MODE_GAP_MS after it
 int64_t s_deadlineUs = 0;    // of the running scan or connect
+int64_t s_dropEndsUs = 0;    // until when a dropped link may come back under the open stream
 bool s_musicSent = false;    // AT+PP=1 toggles: once per link, a second one pauses the stream
 bool s_mode2Ack = false, s_mode1Ack = false;
 bool s_roundSpeakerStep = false;  // a round's speaker step runs: a link now is not one to play on (EchoPoint: output
@@ -66,6 +68,7 @@ int64_t s_wakeDeadlineUs = 0;   // until when the step waits for a ready headset
 // kMaxRetryRounds rounds, counted afresh after each clock seen; then back to the speaker.
 constexpr int kMaxRetryRounds = 5;
 constexpr int kRoundGapMs = 500;
+constexpr int kDropGraceMs = 1500;  // below the players' speaker::StallWatch
 std::atomic<bool> s_want{false};         // headphones wanted: failures start rounds
 std::atomic<bool> s_clockOk{false};      // the I2S clock was seen on this link
 std::atomic<int> s_round{0};             // the round running (1..kMaxRetryRounds), 0 = none
@@ -80,7 +83,12 @@ int64_t nowUs() { return esp_timer_get_time(); }
 void bump() { s_generation.fetch_add(1, std::memory_order_relaxed); }
 
 void setLink(Link link) {
-  if (s_link.exchange(link) != link) bump();
+  const Link before = s_link.exchange(link);
+  if (before == link) return;
+  // Out of range, switched off, or another headset picked: nobody hears what plays now.
+  if (before == Link::Connected && link == Link::Connecting) s_dropEndsUs = nowUs() + int64_t(kDropGraceMs) * 1000;
+  s_dropped.store(before == Link::Connected && link == Link::Connecting);
+  bump();
 }
 
 void trace(const char* dir, const char* line) {
@@ -495,6 +503,11 @@ void doConnect(const Device& device) {
 
 void checkDeadlines() {
   const Link link = s_link.load();
+  if (s_dropped.load() && nowUs() > s_dropEndsUs) {
+    ESP_LOGW(TAG, "headphones gone: the stream is closed");
+    plusaudio::releaseForModeSwitch();  // the players pause
+    s_dropped.store(false);
+  }
 
   if ((link == Link::Scanning || link == Link::Connecting) && nowUs() > s_deadlineUs) {
     if (link == Link::Scanning) {
@@ -640,6 +653,7 @@ void begin() {
 Link link() { return s_link.load(); }
 uint32_t generation() { return s_generation.load(); }
 bool connected() { return s_link.load() == Link::Connected; }
+bool dropped() { return s_dropped.load(); }
 
 Device current() {
   std::lock_guard<std::mutex> lock(s_lock);
@@ -719,6 +733,7 @@ void begin() {}
 Link link() { return Link::Speaker; }
 uint32_t generation() { return 0; }
 bool connected() { return false; }
+bool dropped() { return false; }
 Device current() { return Device{}; }
 void startScan() {}
 int devices(Device*, int) { return 0; }

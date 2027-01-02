@@ -129,6 +129,19 @@ TEST(SpeakerFeed, KeepsWhatTheSpeakerStillHas) {
   EXPECT_EQ(feed.next(next), 0u);
 }
 
+TEST(SpeakerStallWatch, OnlyAnOutputThatPlaysNothing) {
+  speaker::StallWatch watch;
+  uint32_t now = 0xFFFFFF00u;  // millis() may wrap meanwhile
+  const auto pass = [&](const size_t pending, const uint32_t ms) { return watch.stalled(pending, now += ms); };
+  for (int i = 0; i < 500; ++i) EXPECT_FALSE(pass(0, 20));  // nothing to play
+  for (size_t i = 0; i < 500; ++i) EXPECT_FALSE(pass(1000 + i % 2, 20));
+  EXPECT_FALSE(pass(1000, 20));
+  EXPECT_FALSE(pass(1000, 1900));  // a dropped link that may come back: shorter than this
+  EXPECT_TRUE(pass(1000, 100));
+  EXPECT_FALSE(pass(0, 20));  // closed
+  EXPECT_FALSE(pass(1000, 5000));
+}
+
 TEST(SpeakerFeed, WithoutABufferItTakesNothing) {
   Feed feed;
   feed.begin(nullptr, 8);

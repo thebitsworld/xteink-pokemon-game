@@ -332,6 +332,7 @@ void AudiobookEngine::taskLoop() {
     outputting = false;
   };
 
+  speaker::StallWatch stall;
   while (allocated && !quit_.load()) {
     // Read before the look at isOpen(): a stream still open then had this much to play, a closed one tells 0.
     const size_t pending = plusaudio::playPending();
@@ -341,6 +342,11 @@ void AudiobookEngine::taskLoop() {
       if (outputting && commandGen_.load() == appliedGen) rewindToHeard();  // else a seek says where
       keepOutput_ = true;
       speakerReady_ = false;
+      continue;
+    }
+    if (stall.stalled(pending, millis())) {
+      LOG_ERR("ABK", "The output plays nothing any more");
+      plusaudio::close();
       continue;
     }
 

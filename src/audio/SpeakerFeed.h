@@ -23,6 +23,26 @@ size_t writeAll(const int16_t* pcm, const size_t count, Write&& write, IsOpen&& 
   return done;
 }
 
+// An open output whose clock stopped (headphones out of range before the chip says so): it still has samples to play and
+// takes none. A player closes it then, which is to it as an output that was lost.
+class StallWatch {
+ public:
+  static constexpr uint32_t STALL_MS = 2000;
+  // On every pass, with what the speaker has to play.
+  bool stalled(const size_t pending, const uint32_t nowMs) {
+    if (pending == 0 || pending != pending_) {
+      pending_ = pending;
+      sinceMs_ = nowMs;
+      return false;
+    }
+    return nowMs - sinceMs_ >= STALL_MS;
+  }
+
+ private:
+  size_t pending_ = 0;
+  uint32_t sinceMs_ = 0;
+};
+
 // Samples on their way to the speaker, kept until they were heard: lost() makes those that were not wait again.
 // For sound that cannot be read a second time from a file.
 class Feed {

@@ -182,6 +182,7 @@ RecordingPlayer::End RecordingPlayer::feed(HalFile& file, int16_t* chunk) {
     for (int i = 0; i < 20 && plusaudio::playPending() > 0; ++i) delay(5);
     queued = false;
   };
+  speaker::StallWatch stall;
   bool ok = file.seek(dataOffset_ + sent);
   while (ok && !quit_.load()) {
     const uint32_t pending = static_cast<uint32_t>(plusaudio::playPending()) * 2;
@@ -192,6 +193,11 @@ RecordingPlayer::End RecordingPlayer::feed(HalFile& file, int16_t* chunk) {
       pause();
       if (leavePaused()) return End::Paused;
       delay(20);
+      continue;
+    }
+    if (stall.stalled(pending, millis())) {
+      LOG_ERR("REC", "The output plays nothing any more");
+      plusaudio::close();
       continue;
     }
     const uint32_t target = seekBytes_.exchange(UINT32_MAX);

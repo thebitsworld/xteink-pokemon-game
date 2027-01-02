@@ -106,7 +106,6 @@ void AiSpeaker::Stop() {
 void AiSpeaker::Task(void* arg) {
     auto* self = static_cast<AiSpeaker*>(arg);
     constexpr size_t kQueueTarget = plusaudio::kRate * 2;  // the answer screen redraws only with a second queued
-    constexpr int kDrainPasses = 300;                      // 6 s: a speaker whose clock stopped never plays out
     auto* kept = static_cast<int16_t*>(
         heap_caps_malloc((kQueueTarget + 480) * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     speaker::Feed feed;  // what the ring gave and was not heard yet
@@ -117,7 +116,8 @@ void AiSpeaker::Task(void* arg) {
     bool open = kept != nullptr && plus_auto_output::openFromTask(true, self->stop_);
     if (!open) self->failed_ = true;
     int16_t frame[480];
-    for (int drained = 0; open && !self->stop_.load();) {
+    speaker::StallWatch stall;
+    while (open && !self->stop_.load()) {
         const size_t pending = plusaudio::playPending();
         if (!plusaudio::isOpen()) {
             ESP_LOGW(TAG, "the output closed under the answer: paused");
@@ -129,6 +129,11 @@ void AiSpeaker::Task(void* arg) {
             if (!open) self->failed_ = true;
             continue;
         }
+        if (stall.stalled(pending, static_cast<uint32_t>(esp_timer_get_time() / 1000))) {
+            ESP_LOGW(TAG, "the output plays nothing any more");
+            plusaudio::close();
+            continue;
+        }
         feed.heard(pending);
         self->playing_ = pending > 0;
         if (feed.waiting() == 0) feed.push(frame, self->ring_->Pop(frame, std::min<size_t>(480, feed.room())));
@@ -138,8 +143,8 @@ void AiSpeaker::Task(void* arg) {
             const size_t sent = plusaudio::write(pcm, n, 100);
             feed.sent(sent);
             if (sent > 0) continue;
-        } else if (self->finish_.load() && feed.waiting() == 0 && self->ring_->Size() == 0) {
-            if (pending == 0 || ++drained > kDrainPasses) break;
+        } else if (self->finish_.load() && pending == 0 && feed.waiting() == 0 && self->ring_->Size() == 0) {
+            break;
         }
         vTaskDelay(pdMS_TO_TICKS(20));
     }
