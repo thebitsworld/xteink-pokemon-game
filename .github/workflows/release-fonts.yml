@@ -150,7 +150,18 @@ jobs:
             gh release create "$TAG" --repo "$FONTS_REPO" --title "SD-card fonts ($TAG)" --notes "$notes" --latest
           fi
           # Upload in batches: one gh call per file would take hours, one call for ~400 files may time out.
-          find release -type f -print0 | xargs -0 -n 40 gh release upload "$TAG" --repo "$FONTS_REPO" --clobber
+          # GitHub answers 500 now and then, which used to leave half the files replaced: a batch is tried again, and the
+          # catalogs go last, so readers never see a catalog whose fonts are not there yet.
+          upload() {
+            for try in 1 2 3 4 5; do
+              gh release upload "$TAG" --repo "$FONTS_REPO" --clobber "$@" && return 0
+              sleep $((try * 15))
+            done
+            return 1
+          }
+          mapfile -d '' files < <(find release -type f ! -name '*.json' ! -name SHA256SUMS -print0)
+          for ((i = 0; i < ${#files[@]}; i += 40)); do upload "${files[@]:i:40}"; done
+          upload release/fonts.json release/fonts-plus.json release/SHA256SUMS
 
       - name: Keep the manifests as an artifact
         if: always()
