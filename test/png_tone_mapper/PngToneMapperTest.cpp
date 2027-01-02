@@ -116,6 +116,25 @@ TEST(PngToneMapper, AlphaIsCompositedBeforeAveragingAndPlanesPreserveLevels) {
   EXPECT_EQ(lsb, 0x05);
 }
 
+TEST(PngToneMapper, TonesKeepPaperAndInkWithoutDots) {
+  const auto draw = [](freeink::ImageToneMapper& mapper, const uint8_t gray, const bool toned) {
+    Output output;
+    EXPECT_TRUE(mapper.begin(64, 64, 32, 32, 4, Output::sink, &output));
+    if (toned) mapper.setTones(29, 322);
+    const std::vector<uint8_t> row(64, gray);
+    for (int y = 0; y < 64; ++y) mapper.addSourceRow(row.data());
+    mapper.finish();
+    return output.levels;
+  };
+  freeink::ImageToneMapper mapper;
+  const std::vector<uint8_t> white(32 * 32, 3), black(32 * 32, 0);
+  EXPECT_EQ(draw(mapper, 244, true), white);
+  EXPECT_EQ(draw(mapper, 20, true), black);
+  // begin() goes back to straight tones, which leave dots in both.
+  EXPECT_NE(draw(mapper, 244, false), white);
+  EXPECT_NE(draw(mapper, 20, false), black);
+}
+
 TEST(PngToneMapper, ReplayCannotChangeQuantizersWhenHeapAdmissionChanges) {
   for (bool dithering : {false, true})
     for (bool bw : {false, true})
