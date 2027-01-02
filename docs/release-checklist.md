@@ -160,7 +160,8 @@ artwork archive (`xteink-pokemon-sd-card-assets.zip`) contains only the
 - [ ] The SDK host scripts pass when the Plus display or board code changed:
       `freeink-sdk/libs/display/EpdiyLcd/test/host/run.sh`,
       `freeink-sdk/libs/hardware/BoardConfig/test/host/run_metalio_plus.sh`,
-      `freeink-sdk/libs/hardware/BoardMetalioPlus/test/host/run.sh`.
+      `freeink-sdk/libs/hardware/BoardMetalioPlus/test/host/run.sh`,
+      `freeink-sdk/libs/hardware/InputManager/test/host/run_plus_touch.sh`.
 - [ ] Simulator smoke routes after a UI change: `--pokemon`, `--lua-apps` (X3 and X4 Pro) and
       `--home-navigation` (X3), plus the X3 base route.
 - [ ] Artwork generator and packager tests pass (path-safety, manifest, and

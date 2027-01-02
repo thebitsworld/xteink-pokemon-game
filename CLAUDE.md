@@ -310,6 +310,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     keys, cover keys, FT6336U reset/config repair), I2cBusLock.h (Plus bus lock + `i2cReadFailed` bus rebuild,
     used by Rtc/BatteryMonitor), SdmmcBlockDevice.cpp, SDCardManager.cpp, PowerManager.cpp, FrontlightManager.cpp,
     ContentProtection's WolfsslCrypto.cpp (PSA RSA keygen on mbedTLS 4).
+  - InputManager, Plus touch (2027-01-02, GitHub PR 7 after upstream's `beginBufferedTouch` for its own Plus profile): a task
+    queues an FT6336U frame every 10 ms, `update()` replays them with the samples' own times, one event a call;
+    `discardBufferedTouch` at every screen change; `HalGPIO::prepareForDeepSleep` must end it before the Plus sleeps or
+    restarts by its watchdog. `ensureBooted` clocks a held SDA free. Host test: InputManager/test/host/run_plus_touch.sh.
   - `libs/network/NimBLEIdf` (new, S31 only): NimBLE-Arduino's API subset on IDF's NimBLE host; BoardConfig.h's
     S31 `#error` for FREEINK_CAP_BLE_HID_HOST removed.
     2026-12-18: `beginOp` counts on from the last ticket without its finished bit (every GATT step after the connect
