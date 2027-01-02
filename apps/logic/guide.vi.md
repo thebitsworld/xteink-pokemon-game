@@ -60,9 +60,9 @@ Tổng nào có dãy đã điền đủ và đúng thì chuyển sang nét mản
 - Chạm Menu để mở menu.
 - Hashi: chạm một đảo rồi chạm đảo kề bên để thêm cầu; làm lại để thành hai cầu, lần thứ ba để bỏ cầu. Chạm vào khoảng nước giữa hai đảo cũng có tác dụng như vậy.
 - Lights Out: chạm vào đèn.
-- Slitherlink: chạm một cạnh để đổi lần lượt: nét, dấu chéo, trống.
+- Slitherlink: chạm một cạnh để đổi lần lượt: nét, dấu chéo, trống. Chọn Line hoặc Cross cạnh Menu để đổi dấu tương ứng giữa có và trống; chạm lại nút đang chọn để trở về cách đổi ba trạng thái.
 - Kakuro: chạm một ô, rồi chạm chữ số trên bàn phím dưới bảng; X để xóa.
-- Light Up: chạm một ô để đổi lần lượt: bóng đèn, dấu chấm, trống.
+- Light Up: chạm một ô để đổi lần lượt: bóng đèn, dấu chấm, trống. Chọn Bulb hoặc Dot cạnh Menu để đổi dấu tương ứng giữa có và trống; chạm lại nút đang chọn để trở về cách đổi ba trạng thái.
 - Giải xong, chạm màn hình để sang câu tiếp theo.
 
 ## Mẹo

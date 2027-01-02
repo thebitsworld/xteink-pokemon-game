@@ -18,6 +18,9 @@
   default): the sleep screen stays, Power opens the reader at any time, and it goes back to sleep when the books are done.
   Not tried on a reader yet.
 
+- **Logic Puzzles 1.2.0** (App Store; touch readers): Bulb and Dot beside Menu in Light Up, Line and Cross in Slitherlink, so that a tap
+  sets just that mark. Tap the button again to go through all of them as before. By houserule.
+
 - **Voice recorder** (Metalio E-INK4 Plus, Apps > Voice recorder): record with the microphone, save as WAV in `/recordings`,
   play back, rename, delete. Power or Back stops and saves; a recording cut by a power loss stays usable. Not tried on a
   reader yet.

@@ -33,7 +33,10 @@ local function layout()
     if S.touch then bh = bh - PAD - 8 end
     local s = math.min(bw // n, bh // n, 64)
     local gy = by + (bh - s * n) // 2
-    return bx + (bw - s * n) // 2, gy, s, gy + s * n + 12, by + bh + 8
+    local padY = by + bh + 8
+    local helpY = gy + s * n + 12
+    if S.touch then helpY = math.min(helpY, padY - smudge.line_height("ui10") - 2) end -- a full board: clear of the pad
+    return bx + (bw - s * n) // 2, gy, s, helpY, padY
 end
 
 -- A clue at x, y (align: "left" or "right"); state as K.runState.
