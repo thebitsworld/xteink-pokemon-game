@@ -10,7 +10,9 @@
 #include <algorithm>
 
 #include "audio/RecorderAudio.h"
+#include "audio/SpeakerFeed.h"
 #include "platform/PlusAudio.h"
+#include "platform/PlusAutoOutput.h"
 
 namespace voicerec {
 namespace {
@@ -155,7 +157,7 @@ RecordingPlayer::End RecordingPlayer::run(PlayError& error) {
     error = PlayError::File;
     return End::Failed;
   }
-  if (!openSpeaker(!keepOutput_, quit_)) {
+  if (!plus_auto_output::openFromTask(!keepOutput_, quit_)) {
     if (quit_.load()) return End::Asked;
     error = PlayError::Output;
     return End::Failed;
@@ -226,12 +228,10 @@ RecordingPlayer::End RecordingPlayer::feed(HalFile& file, int16_t* chunk) {
     ok = bytes >= 2;
     if (!ok) break;
     const size_t samples = static_cast<size_t>(bytes) / 2;
-    size_t done = 0;
-    while (done < samples && !quit_.load() && wantPlaying_.load() && seekBytes_.load() == UINT32_MAX) {
-      const size_t n = plusaudio::write(chunk + done, samples - done, 50);
-      if (n == 0 && !plusaudio::isOpen()) break;  // it returns at once then
-      done += n;
-    }
+    const size_t done = speaker::writeAll(
+        chunk, samples, [](const int16_t* pcm, const size_t n) { return plusaudio::write(pcm, n, 50); },
+        plusaudio::isOpen,
+        [this] { return !quit_.load() && wantPlaying_.load() && seekBytes_.load() == UINT32_MAX; });
     sent += static_cast<uint32_t>(done) * 2;
     queued = queued || done > 0;
     if (done < samples) ok = file.seek(dataOffset_ + sent);

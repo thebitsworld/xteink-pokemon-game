@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "audio/SpeakerFeed.h"
 #include "platform/PlusAudio.h"
 #include "platform/PlusAutoOutput.h"
 #if CROSSINK_AUDIOBOOK
@@ -164,6 +165,7 @@ struct ReadAloudService::Engine {
   vtts_text_opts options;
   vtts_text_ws* workspace;
   uint8_t receive[sizeof(MessageHeader) + SAMPLES_PER_MESSAGE * sizeof(int16_t)];  // output task
+  int16_t unheard[SPEAKER_QUEUE_SAMPLES];  // output task: what the speaker was given and has not played
 };
 
 // What the synthesis task tracks for one utterance, for the log and for aborting.
@@ -951,7 +953,9 @@ void ReadAloudService::outputLoop() {
   uint8_t* const receive = engine_->receive;
   MessageHeader header{};
   bool havePending = false;
-  size_t offset = 0;  // samples of the pending Pcm message already written
+  size_t offset = 0;  // samples of the pending Pcm message already taken
+  speaker::Feed feed;
+  feed.begin(engine_->unheard, SPEAKER_QUEUE_SAMPLES);
 
   const auto retireEvents = [&](const uint64_t played, const bool all) {
     while (eventCount > 0 && (all || events[eventHead].at <= played)) {
@@ -964,20 +968,30 @@ void ReadAloudService::outputLoop() {
   };
 
   // USB-C earbuds or the saved Bluetooth headphones when they are there (owner, 2026-12-06), else the speaker.
-  plus_auto_output::choose(true, &quit_);
   // The speaker: mode 1 on the audio chip, I2S, the amplifier. Up to ~3 s the first time after boot.
-  const bool opened = plusaudio::open();
-  if (!opened) {
+  bool opened = plus_auto_output::open(true, quit_);
+  bool closedUnderUs = false;  // the output was changed or lost
+  if (!opened && !quit_.load()) {
     LOG_ERR("TTS", "Speaker did not open");
     setError(Error::OutputFailed);  // tick() stops the session
   }
 
   while (!quit_.load()) {
-    if (!opened) {
+    if (!opened && !closedUnderUs) {
       vTaskDelay(WAIT_TICKS);
       continue;
     }
-    const size_t queued = plusaudio::playPending();
+    // Read before the look at isOpen(): a stream still open then had this much to play, a closed one tells 0.
+    size_t queued = plusaudio::playPending();
+    if (opened && !plusaudio::isOpen()) {
+      LOG_INF("TTS", "The output closed under the voice: paused");
+      queued = 0;
+      written -= feed.lost();
+      opened = ampOn = false;
+      closedUnderUs = true;
+      userPaused_ = true;
+    }
+    feed.heard(queued);
     const uint64_t played = written - queued;
     retireEvents(played, false);
     const int64_t now = nowUs();
@@ -998,6 +1012,7 @@ void ReadAloudService::outputLoop() {
         const int64_t until = nowUs() + 300 * 1000;
         while (plusaudio::playPending() > 0 && nowUs() < until) vTaskDelay(pdMS_TO_TICKS(5));
       }
+      feed.clear();
       retireEvents(0, true);
       writtenGen = gen;
       streamOn_ = false;
@@ -1013,6 +1028,24 @@ void ReadAloudService::outputLoop() {
         ampOn = false;
       }
       vTaskDelay(pdMS_TO_TICKS(10));
+      continue;
+    }
+
+    if (closedUnderUs) {  // and resumed since
+      opened = plus_auto_output::open(false, quit_);
+      closedUnderUs = false;
+      if (!opened && !quit_.load()) setError(Error::OutputFailed);
+      continue;
+    }
+
+    if (feed.waiting() > 0) {
+      const int16_t* samples = nullptr;
+      const size_t n = feed.next(samples);
+      const size_t wrote = plusaudio::write(samples, n, 0);  // the volume is plusaudio's (Settings)
+      feed.sent(wrote);
+      written += wrote;
+      ampOn = ampOn || wrote > 0;
+      if (wrote == 0) vTaskDelay(pdMS_TO_TICKS(10));
       continue;
     }
 
@@ -1071,18 +1104,14 @@ void ReadAloudService::outputLoop() {
       }
       streamOn_ = true;
     }
-    if (queued >= SPEAKER_QUEUE_SAMPLES) {
+    const size_t taken = feed.push(reinterpret_cast<const int16_t*>(receive + sizeof(MessageHeader)) + offset,
+                                   header.samples - offset);
+    if (taken == 0) {
       vTaskDelay(pdMS_TO_TICKS(10));
       continue;
     }
-    const size_t room = SPEAKER_QUEUE_SAMPLES - queued;
-    const size_t want = std::min<size_t>(header.samples - offset, room);
-    const int16_t* samples = reinterpret_cast<const int16_t*>(receive + sizeof(MessageHeader)) + offset;
-    const size_t wrote = plusaudio::write(samples, want, 0);  // the volume is plusaudio's (Settings)
-    ampOn = ampOn || wrote > 0;
-    written += wrote;
-    offset += wrote;
-    bufferedSamples_ -= static_cast<int32_t>(wrote);
+    offset += taken;
+    bufferedSamples_ -= static_cast<int32_t>(taken);
     if (offset >= header.samples) havePending = false;
   }
 

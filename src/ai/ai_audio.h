@@ -39,6 +39,8 @@ private:
  * audio path (in that task), the ring is played as it fills; Finish() plays
  * what is left then closes, Stop() drops it and closes. Not for screens that
  * also capture (the voice sessions own the audio in their own task).
+ * When the output is changed or lost it pauses (never on through the speaker by itself), and Resume() goes on with
+ * what was not heard, on the output set then.
  */
 class AiSpeaker {
 public:
@@ -50,6 +52,9 @@ public:
     bool Idle() const { return !running_.load(); }
     /** Something is being played now (for the screen). */
     bool Playing() const { return playing_.load(); }
+    /** The output closed: waiting for Resume(). */
+    bool Paused() const { return paused_.load(); }
+    void Resume() { paused_ = false; }
     /** No more will come: play out, then close (returns at once). */
     void Finish() { finish_ = true; }
     /** Stop now and wait for the task to end. */
@@ -61,5 +66,5 @@ private:
     static void Task(void* arg);
     PcmRing* ring_ = nullptr;
     void* task_ = nullptr;
-    std::atomic<bool> running_{false}, finish_{false}, stop_{false}, playing_{false}, failed_{false};
+    std::atomic<bool> running_{false}, finish_{false}, stop_{false}, playing_{false}, paused_{false}, failed_{false};
 };

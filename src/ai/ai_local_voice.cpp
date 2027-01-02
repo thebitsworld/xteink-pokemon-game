@@ -107,9 +107,13 @@ void AiLocalVoice::stop() {
 }
 
 bool AiLocalVoice::speaking() const {
-  if (!started_ || failed_) return false;
+  if (!started_ || failed_ || READ_ALOUD.isPaused()) return false;
   return !queue_.empty() || READ_ALOUD.isSynthesizingOrPlaying();
 }
+
+bool AiLocalVoice::paused() const { return started_ && !failed_ && READ_ALOUD.isActive() && READ_ALOUD.isPaused(); }
+
+void AiLocalVoice::resume() { READ_ALOUD.resume(); }
 
 bool AiLocalVoice::bufferBelow(const uint32_t ms) const { return speaking() && READ_ALOUD.speechBufferBelow(ms); }
 

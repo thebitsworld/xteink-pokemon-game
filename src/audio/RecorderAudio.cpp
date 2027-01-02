@@ -15,56 +15,13 @@
 #include "activities/audiobook/AudiobookPower.h"
 #include "audio/ReadAloudService.h"
 #include "platform/PlusAudio.h"
-#include "platform/PlusAutoOutput.h"
-#include "platform/PlusHeadset.h"
 
 namespace voicerec {
 namespace {
 constexpr uint32_t STACK_BYTES = 12 * 1024;
 constexpr int PRIORITY = 5;  // as the audiobook's
 constexpr int CORE = 0;
-constexpr uint32_t OPENER_STACK_BYTES = 6 * 1024;  // as the audiobook's
-constexpr unsigned long OUTPUT_SETTLE_MS = 15000;  // the headphones being switched to or away from
-
-struct Opener {
-  bool choose;
-  const std::atomic<bool>& quit;
-  bool ok = false;
-  std::atomic<bool> done{false};
-};
-
-void openerEntry(void* self) {
-  auto* opener = static_cast<Opener*>(self);
-  if (opener->choose) {
-    plus_auto_output::choose(true, &opener->quit);
-  } else {
-    using plus_headset::Link;
-    const auto changing = [] {
-      const Link link = plus_headset::link();
-      return link == Link::Switching || link == Link::Scanning || link == Link::Connecting;
-    };
-    const unsigned long since = millis();
-    while (changing() && !opener->quit.load() && millis() - since < OUTPUT_SETTLE_MS) delay(50);
-  }
-  opener->ok = !opener->quit.load() && plusaudio::open();
-  opener->done = true;  // the caller may drop *opener now
-  vTaskDelete(nullptr);
-}
 }  // namespace
-
-bool openSpeaker(const bool choose, const std::atomic<bool>& quit) {
-  Opener opener{choose, quit};
-  TaskHandle_t handle = nullptr;
-#ifdef SIMULATOR
-  const bool started = xTaskCreate(openerEntry, "voice_open", OPENER_STACK_BYTES, &opener, PRIORITY, &handle) == pdPASS;
-#else
-  const bool started = xTaskCreatePinnedToCore(openerEntry, "voice_open", OPENER_STACK_BYTES, &opener, PRIORITY,
-                                               &handle, CORE) == pdPASS;
-#endif
-  if (!started) return false;
-  while (!opener.done.load()) delay(10);
-  return opener.ok;
-}
 
 bool startAudioTask(void (*fn)(void*), const char* name, void* self) {
   TaskHandle_t handle = nullptr;

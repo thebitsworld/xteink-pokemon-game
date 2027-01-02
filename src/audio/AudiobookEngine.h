@@ -7,7 +7,9 @@
 // (lib/Audiobook Mp3Reader), decodes them with minimp3, downmixes, resamples to 16 kHz and changes the speed without
 // changing the pitch (PcmPipeline = Sonic, third_party/ReadAloudText) and writes the PCM to plusaudio, about a second
 // ahead. A short-lived task with an internal-RAM stack opens the speaker (up to ~3 s the first time after boot).
-// PlusAudio sends the sound to the speaker or the Bluetooth headphones by itself.
+// PlusAudio sends the sound to the speaker or the Bluetooth headphones by itself. When the output is changed or lost
+// under a playing book it pauses at what was heard last (never on through the speaker by itself); play() goes on from
+// there with the output set then.
 //
 // Elsewhere (the Plus simulator) there is no sound: the place advances with the clock at the chosen speed, so the
 // screens, the saved places and the reading credit behave as on the device.
@@ -101,6 +103,7 @@ class AudiobookEngine {
   std::atomic<bool> openerAlive_{false};
   std::atomic<bool> speakerReady_{false};
   std::atomic<bool> speakerFailed_{false};
+  std::atomic<bool> keepOutput_{false};  // the output was changed or lost: the next play() does not pick it again
   bool speakerOpened_ = false;  // we opened it (main loop)
   void* task_ = nullptr;        // TaskHandle_t
 

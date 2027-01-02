@@ -21,6 +21,7 @@
 #include <freertos/task.h>
 #include <minimp3.h>
 
+#include "audio/SpeakerFeed.h"
 #include "platform/PlusAudio.h"
 #include "platform/PlusAutoOutput.h"
 #if CROSSINK_TTS
@@ -149,6 +150,7 @@ void AudiobookEngine::end() {
   speakerReady_ = false;
   speakerFailed_ = false;
   speakerOpened_ = false;
+  keepOutput_ = false;
   task_ = nullptr;
   if (state_.load() == EngineState::Playing || state_.load() == EngineState::Starting) state_ = EngineState::Paused;
 }
@@ -156,9 +158,7 @@ void AudiobookEngine::end() {
 void AudiobookEngine::openerEntry(void* self) {
   auto* engine = static_cast<AudiobookEngine*>(self);
   // USB-C earbuds or the saved Bluetooth headphones when they are there (owner, 2026-12-06), else the speaker.
-  plus_auto_output::choose(true, &engine->quit_);
-  const bool ok = plusaudio::open();
-  if (ok) {
+  if (plus_auto_output::open(!engine->keepOutput_.load(), engine->quit_)) {
     engine->speakerReady_ = true;
   } else {
     engine->speakerFailed_ = true;
@@ -222,13 +222,18 @@ void AudiobookEngine::setSpeed(const float speed) { speed_ = speed; }
 
 void AudiobookEngine::tick() {
   if (state_.load() == EngineState::Starting) {
+    const bool opening = openerAlive_.load();  // read first: the opener clears it last
     if (speakerReady_.load()) {
       wantPlaying_ = true;
       state_ = EngineState::Playing;
     } else if (speakerFailed_.load()) {
       speakerOpened_ = false;
       fail(EngineError::Output);
+    } else if (!opening) {
+      pause();  // opened, and closed again before this look
     }
+  } else if (state_.load() == EngineState::Playing && !speakerReady_.load()) {
+    pause();  // the output closed under the task
   }
 }
 
@@ -268,9 +273,12 @@ void AudiobookEngine::taskLoop() {
   bool pipelineFinished = false;
   float appliedSpeed = speed_.load();
   int badFrames = 0;
+  Mark last{};  // the frame heard at the last look
+  bool lastKnown = false;
 
   const auto resetStream = [&] {
     markHead = markCount = 0;
+    lastKnown = false;
     outCount = 0;
     trackEnded = false;
     pipelineFinished = false;
@@ -293,10 +301,9 @@ void AudiobookEngine::taskLoop() {
     chapterMs_ = length > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(length);
     return true;
   };
-  // What the listener hears now: the newest frame whose sound has reached the speaker.
-  const auto heard = [&](uint32_t& ms, uint32_t& byte, uint32_t& frameMs) -> bool {
-    if (markCount == 0) return false;
-    const size_t pending = plusaudio::playPending();
+  // What the listener hears now: the newest frame whose sound has reached the speaker, which has `pending` to play.
+  const auto look = [&](const size_t pending) {
+    if (markCount == 0) return;
     const uint64_t heardOut = outCount > pending ? outCount - pending : 0;
     const Mark* best = &marks[markHead];
     for (size_t i = markCount; i-- > 0;) {
@@ -307,13 +314,36 @@ void AudiobookEngine::taskLoop() {
       }
     }
     const uint64_t extraOut = heardOut > best->outAt ? heardOut - best->outAt : 0;
-    ms = best->ms + static_cast<uint32_t>(static_cast<float>(extraOut) * appliedSpeed * 1000.0f / plusaudio::kRate);
-    byte = best->byte;
-    frameMs = best->ms;
-    return true;
+    positionMs_ =
+        best->ms + static_cast<uint32_t>(static_cast<float>(extraOut) * appliedSpeed * 1000.0f / plusaudio::kRate);
+    positionByte_ = best->byte;
+    last = *best;
+    lastKnown = true;
+  };
+  // Back to the frame heard last (none yet: the first one on its way), from which the sound goes on.
+  const auto rewindToHeard = [&] {
+    if (markCount > 0) {
+      const Mark at = lastKnown ? last : marks[markHead];
+      positionMs_ = at.ms;
+      positionByte_ = at.byte;
+      reader->seekToByte(at.byte, at.ms);
+    }
+    resetStream();
+    outputting = false;
   };
 
   while (allocated && !quit_.load()) {
+    // Read before the look at isOpen(): a stream still open then had this much to play, a closed one tells 0.
+    const size_t pending = plusaudio::playPending();
+    if (speakerReady_.load() && !plusaudio::isOpen()) {
+      // The output was changed or lost (PlusAudio's releaseForModeSwitch). tick() says Paused.
+      LOG_INF("ABK", "The output closed under the book: paused");
+      if (outputting && commandGen_.load() == appliedGen) rewindToHeard();  // else a seek says where
+      keepOutput_ = true;
+      speakerReady_ = false;
+      continue;
+    }
+
     // --- a seek or a chapter jump
     const uint32_t gen = commandGen_.load();
     if (gen != appliedGen) {
@@ -347,30 +377,17 @@ void AudiobookEngine::taskLoop() {
     if (!wantPlaying_.load() || !speakerReady_.load() || !trackOpen) {
       if (outputting) {
         // Stop at what was heard and restart from that frame on resume.
-        uint32_t ms = 0, byte = 0, frameMs = 0;
-        const bool known = heard(ms, byte, frameMs);
+        look(pending);
         plusaudio::playFlush();
         plusaudio::playFinish(50);
-        outputting = false;
-        if (known) {
-          positionMs_ = frameMs;
-          positionByte_ = byte;
-          reader->seekToByte(byte, frameMs);
-        }
-        resetStream();
+        rewindToHeard();
       }
       vTaskDelay(pdMS_TO_TICKS(20));
       continue;
     }
 
-    {
-      uint32_t ms = 0, byte = 0, frameMs = 0;
-      if (heard(ms, byte, frameMs)) {
-        positionMs_ = ms;
-        positionByte_ = byte;
-      }
-    }
-    if (plusaudio::playPending() >= QUEUE_TARGET) {
+    look(pending);
+    if (pending >= QUEUE_TARGET) {
       vTaskDelay(pdMS_TO_TICKS(20));
       continue;
     }
@@ -385,12 +402,11 @@ void AudiobookEngine::taskLoop() {
     // --- what the pipeline has ready goes to the speaker
     const size_t ready = pipeline->sourceRate() != 0 ? pipeline->read(out, OUT_CHUNK) : 0;
     if (ready > 0) {
-      size_t done = 0;
-      while (done < ready && !quit_.load() && commandGen_.load() == appliedGen && wantPlaying_.load()) {
-        done += plusaudio::write(out + done, ready - done, 50);
-      }
-      outCount += done;
-      outputting = outputting || done > 0;
+      outCount += speaker::writeAll(
+          out, ready, [](const int16_t* samples, const size_t n) { return plusaudio::write(samples, n, 50); },
+          plusaudio::isOpen,
+          [&] { return !quit_.load() && commandGen_.load() == appliedGen && wantPlaying_.load(); });
+      outputting = true;  // also when none went in: they are out of the pipeline
       continue;
     }
 
@@ -401,7 +417,7 @@ void AudiobookEngine::taskLoop() {
         pipelineFinished = true;
         continue;
       }
-      if (plusaudio::playPending() > 0) {
+      if (pending > 0) {
         vTaskDelay(pdMS_TO_TICKS(10));
         continue;
       }
@@ -413,7 +429,7 @@ void AudiobookEngine::taskLoop() {
         state_ = EngineState::Finished;
         LOG_INF("ABK", "Book finished");
         // Stay here until a command moves the place.
-        while (!quit_.load() && commandGen_.load() == appliedGen) vTaskDelay(pdMS_TO_TICKS(50));
+        while (!quit_.load() && commandGen_.load() == appliedGen && plusaudio::isOpen()) vTaskDelay(pdMS_TO_TICKS(50));
         continue;
       }
       if (!openChapter(static_cast<uint16_t>(ch + 1))) {

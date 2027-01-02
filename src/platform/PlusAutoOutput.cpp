@@ -96,3 +96,70 @@ void choose(bool, const std::atomic<bool>*) {}
 }  // namespace plus_auto_output
 
 #endif
+
+#if FREEINK_DEVICE_METALIO_PLUS || CROSSINK_VOICE_RECORDER  // the recorder plays in the simulator too
+
+#include <Arduino.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#include "PlusAudio.h"
+#include "PlusHeadset.h"
+
+namespace plus_auto_output {
+namespace {
+constexpr unsigned long OUTPUT_SETTLE_MS = 15000;  // the headphones being switched to or away from
+constexpr uint32_t OPENER_STACK_BYTES = 6 * 1024;  // internal RAM: NVS, UART and I2S set-up
+constexpr int OPENER_PRIORITY = 5;                 // as the players'
+
+struct Opener {
+  bool pick;
+  const std::atomic<bool>& quit;
+  bool ok = false;
+  std::atomic<bool> done{false};
+};
+
+void openerEntry(void* self) {
+  auto* opener = static_cast<Opener*>(self);
+  opener->ok = open(opener->pick, opener->quit);
+  opener->done = true;  // the caller may drop *opener now
+  vTaskDelete(nullptr);
+}
+}  // namespace
+
+bool open(const bool pick, const std::atomic<bool>& quit) {
+  if (pick) {
+    choose(true, &quit);
+  } else {
+    using plus_headset::Link;
+    const auto changing = [] {
+      const Link link = plus_headset::link();
+      return link == Link::Switching || link == Link::Scanning || link == Link::Connecting;
+    };
+    const unsigned long since = millis();
+    while (changing() && !quit.load() && millis() - since < OUTPUT_SETTLE_MS) delay(50);
+  }
+  return !quit.load() && plusaudio::open();
+}
+
+bool openFromTask(const bool pick, const std::atomic<bool>& quit) {
+  Opener opener{pick, quit};
+  TaskHandle_t handle = nullptr;
+#ifdef SIMULATOR
+  const bool started =
+      xTaskCreate(openerEntry, "audio_open", OPENER_STACK_BYTES, &opener, OPENER_PRIORITY, &handle) == pdPASS;
+#else
+  const bool started = xTaskCreatePinnedToCore(openerEntry, "audio_open", OPENER_STACK_BYTES, &opener, OPENER_PRIORITY,
+                                               &handle, 0) == pdPASS;
+#endif
+  if (!started) return false;
+  while (!opener.done.load()) {
+    if (quit.load()) plusaudio::cancelOpen();  // it may be waiting for the headphones' retry rounds
+    delay(10);
+  }
+  return opener.ok;
+}
+
+}  // namespace plus_auto_output
+
+#endif
