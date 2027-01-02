@@ -67,6 +67,8 @@
   are made again.
 - **Picking a Bluetooth device just as it reconnects by itself** keeps it connected; it could end up not working until
   connected again.
+- **Quick taps on the Metalio E-INK4 Plus** are no longer lost while the reader is busy: touch is now read in the background.
+  By houserule ([#7](https://github.com/thebitsworld/xteink-pokemon-game/pull/7)), from the upstream SDK.
 
 ## [2.21.0] - 2026-12-29
 
