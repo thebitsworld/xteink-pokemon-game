@@ -21,6 +21,11 @@ local function layout()
     return bx + (bw - s * n) // 2, gy, s, gy + s * n + 12
 end
 
+local function touchModeRect(index)
+    local x, y = B.menuRect()
+    return x - 104 * index, y, 96, 56
+end
+
 function M.draw()
     if S.cr < 0 or S.cr >= n or S.cc < 0 or S.cc >= n then S.cr, S.cc = 0, 0 end
     local lit = A.lighting(P)
@@ -31,7 +36,20 @@ function M.draw()
             if lit[i] == 0 then dark = dark + 1 end
         end
     end
-    B.drawTop("Bulbs " .. bulbs .. "   Unlit " .. dark)
+    local maxStatusWidth
+    if S.touch then
+        local toolsX = touchModeRect(2)
+        maxStatusWidth = toolsX - 24
+    end
+    B.drawTop("Bulbs " .. bulbs .. "   Unlit " .. dark, maxStatusWidth)
+    if S.touch then
+        local x, y, w, h = touchModeRect(2)
+        smudge.rounded_rect(x, y, w, h, 6, S.akariMode == "bulb", S.akariMode == "bulb" and true or 2)
+        smudge.text(x + w // 2, y + 18, "Bulb", "ui12", "bold", "center", S.akariMode ~= "bulb")
+        x, y, w, h = touchModeRect(1)
+        smudge.rounded_rect(x, y, w, h, 6, S.akariMode == "dot", S.akariMode == "dot" and true or 2)
+        smudge.text(x + w // 2, y + 18, "Dot", "ui12", "bold", "center", S.akariMode ~= "dot")
+    end
     local gx, gy, s, helpY = layout()
     local font = s >= 44 and "ui12" or "ui10"
     local lh = smudge.line_height(font)
@@ -79,7 +97,9 @@ function M.draw()
     end
     if B.drawSolved() then return end
     if S.touch then
-        B.drawHelp(helpY, "Tap a cell: bulb, dot, empty")
+        local help = S.akariMode == "bulb" and "Tap a cell: bulb or empty" or
+            (S.akariMode == "dot" and "Tap a cell: dot or empty" or "Tap a cell: bulb, dot, empty")
+        B.drawHelp(helpY, help)
         smudge.button_hints("", "", "", "")
     else
         local i = S.cr * n + S.cc + 1
@@ -88,8 +108,8 @@ function M.draw()
     end
 end
 
-local function cycle(r, c)
-    if A.cycle(P, r * n + c + 1) then B.moved() end
+local function cycle(r, c, state)
+    if A.cycle(P, r * n + c + 1, state) then B.moved() end
 end
 
 function M.button(btn)
@@ -119,10 +139,34 @@ end
 
 function M.tap(x, y)
     if B.commonTap(x, y) then return end
+    if S.touch then
+        local bx, by, bw, bh = touchModeRect(2)
+        if smudge.in_rect(x, y, bx, by, bw, bh) then
+            if S.akariMode == "bulb" then S.akariMode = nil else S.akariMode = "bulb" end
+            S.note = nil
+            smudge.request_update()
+            return
+        end
+        bx, by, bw, bh = touchModeRect(1)
+        if smudge.in_rect(x, y, bx, by, bw, bh) then
+            if S.akariMode == "dot" then S.akariMode = nil else S.akariMode = "dot" end
+            S.note = nil
+            smudge.request_update()
+            return
+        end
+    end
     local gx, gy, s = layout()
     if not smudge.in_rect(x, y, gx, gy, s * n, s * n) then return end
     S.cr, S.cc = (y - gy) // s, (x - gx) // s
-    cycle(S.cr, S.cc)
+    if S.akariMode == "bulb" then
+        local i = S.cr * n + S.cc + 1
+        cycle(S.cr, S.cc, P.cur[i] == A.BULB and A.EMPTY or A.BULB)
+    elseif S.akariMode == "dot" then
+        local i = S.cr * n + S.cc + 1
+        cycle(S.cr, S.cc, P.cur[i] == A.DOT and A.EMPTY or A.DOT)
+    else
+        cycle(S.cr, S.cc)
+    end
 end
 
 return M
