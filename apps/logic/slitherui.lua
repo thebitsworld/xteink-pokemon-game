@@ -5,7 +5,8 @@
 -- edge. Confirm switches the pen: Move only moves; Line draws a line on the
 -- edge it moves along (or rubs it out); Cross marks the edge as empty (or
 -- clears the mark). Back opens the menu. Touch (X4 Pro): tap an edge to
--- cycle it: line, cross, empty.
+-- cycle it: line, cross, empty; with Line or Cross switched on beside Menu,
+-- only between that and empty.
 
 return function(S, SL)
 local M = {}
@@ -45,11 +46,9 @@ function M.draw()
     B.drawTop(S.touch and "" or ("Pen: " .. PENS[S.pen]))
     if S.touch then
         local x, y, w, h = touchModeRect(2)
-        smudge.rounded_rect(x, y, w, h, 6, S.slitherMode == "line", S.slitherMode == "line" and true or 2)
-        smudge.text(x + w // 2, y + 18, "Line", "ui12", "bold", "center", S.slitherMode ~= "line")
+        B.drawButton(x, y, w, h, "Line", S.slitherMode == "line")
         x, y, w, h = touchModeRect(1)
-        smudge.rounded_rect(x, y, w, h, 6, S.slitherMode == "cross", S.slitherMode == "cross" and true or 2)
-        smudge.text(x + w // 2, y + 18, "Cross", "ui12", "bold", "center", S.slitherMode ~= "cross")
+        B.drawButton(x, y, w, h, "Cross", S.slitherMode == "cross")
     end
     local gx, gy, s, helpY = layout()
     local font = s >= 44 and "ui12" or "ui10"

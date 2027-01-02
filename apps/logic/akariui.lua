@@ -3,9 +3,10 @@
 --
 -- Buttons (X3/X4): the arrows move the cursor, Confirm switches the white
 -- cell under it: bulb, dot (no bulb), empty. Back opens the menu. Touch
--- (X4 Pro): tap a white cell to switch it the same way. Lit cells are
--- shaded; a bulb that sees another gets a ring, a number with too many
--- bulbs turns white.
+-- (X4 Pro): tap a white cell to switch it the same way, or with Bulb or Dot
+-- switched on beside Menu, only between that and empty. Lit cells are
+-- shaded; a bulb that sees another gets a ring, a number with too many bulbs
+-- turns white.
 
 return function(S, A)
 local M = {}
@@ -36,19 +37,12 @@ function M.draw()
             if lit[i] == 0 then dark = dark + 1 end
         end
     end
-    local maxStatusWidth
-    if S.touch then
-        local toolsX = touchModeRect(2)
-        maxStatusWidth = toolsX - 24
-    end
-    B.drawTop("Bulbs " .. bulbs .. "   Unlit " .. dark, maxStatusWidth)
+    B.drawTop("Bulbs " .. bulbs .. "   Unlit " .. dark, S.touch and touchModeRect(2) - 16 - 8 or nil)
     if S.touch then
         local x, y, w, h = touchModeRect(2)
-        smudge.rounded_rect(x, y, w, h, 6, S.akariMode == "bulb", S.akariMode == "bulb" and true or 2)
-        smudge.text(x + w // 2, y + 18, "Bulb", "ui12", "bold", "center", S.akariMode ~= "bulb")
+        B.drawButton(x, y, w, h, "Bulb", S.akariMode == "bulb")
         x, y, w, h = touchModeRect(1)
-        smudge.rounded_rect(x, y, w, h, 6, S.akariMode == "dot", S.akariMode == "dot" and true or 2)
-        smudge.text(x + w // 2, y + 18, "Dot", "ui12", "bold", "center", S.akariMode ~= "dot")
+        B.drawButton(x, y, w, h, "Dot", S.akariMode == "dot")
     end
     local gx, gy, s, helpY = layout()
     local font = s >= 44 and "ui12" or "ui10"
