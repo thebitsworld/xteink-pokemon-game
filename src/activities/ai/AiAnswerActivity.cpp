@@ -73,7 +73,11 @@ void AiAnswerActivity::onEnter() {
   startJob();
 }
 
-bool AiAnswerActivity::preventAutoSleep() { return (job && !doneSeen) || speakingNow(); }
+bool AiAnswerActivity::preventAutoSleep() {
+  // A paused voice leaves the job unfinished for as long as its sound does not fit in the queue.
+  if (voicePaused() && (!job || job->Get().textDone)) return false;
+  return (job && !doneSeen) || speakingNow();
+}
 
 bool AiAnswerActivity::speakingNow() const {
 #if CROSSINK_TTS
