@@ -14,7 +14,8 @@ Bảng gọn để chủ xem và chọn; chi tiết ở nhóm của từng mục
 
 | Trạng thái | Mục |
 |---|---|
-| Chờ chủ chọn | 265 cỡ chữ thanh trạng thái; 266 nhắc việc mất khi chạm nút nguồn nhanh (Plus); 267 lỗi âm thanh của sách nói và trợ lý (Plus); 268-270 việc nhỏ |
+| Đang làm (đợt 13) | PR 6, PR 7 trên GitHub; 265 (bỏ cài đặt), 266, 267, 268, 269, 270 |
+| Chờ chủ chọn | 271-280, học từ CrossPoint / CrossInk (nhóm P5) |
 | Chờ chủ chọn, Plus (đang gác) | 84-104 ý tưởng AI; 190 nghe nhạc; 263 app Lua đầy màn hình |
 | Code xong, chờ thử trên máy | 243-250, 253 (đợt 9); 254-257 (đợt 10); 217, 219, 228, 258 (đợt 11); 128, 134, 250, 260, 261, 262, 264 (đợt 12); các mục (máy) ở nhóm A, C, J, M; cách thử: "Thử trên máy một thể" |
 | Đăng font thẻ | 250: 16 họ font đã tạo xong, đăng lên khi chủ đồng ý |
@@ -42,6 +43,9 @@ mục ở "Đã xong". Thứ tự do Claude đề xuất, đổi được. Các 
   giữ nếu ảnh so sánh / số đo cho thấy có lợi (cả hai có lợi). 250: font đã tạo và kiểm trên máy tính, đăng lên thì hỏi chủ.
   Đã gộp vào main 2026-12-31 (778260f58, chủ duyệt) và đẩy, chưa phát hành; xem "Đã xong". Kiểm bản gộp ở 941800275: 3.538 test không lỗi, 29 đường
   giả lập, bốn firmware build được (flash X3 97,6%, X4 Pro 98,2%, X4 Classic 95,1%, Plus 91,8%). Chưa thử trên máy thật.
+
+- **Đợt 13 (chủ chọn 2027-01-02):** xem lại rồi gộp PR 6 (nút chọn dấu trong Light Up, Slitherlink) và PR 7 (cảm ứng Plus) của houserule; sửa 266, 267, 268
+  (`fix/plus-sound-and-sleep`); làm 269, 270 và bỏ cài đặt 265 (`feat/batch-13-small`). 250: chủ cho đăng font.
 
 **Tạm chưa làm:** các việc riêng khác cho Plus: 190, 263 và nhóm AI 84-104.
 
@@ -783,6 +787,34 @@ màn đầu (CI#1043, mục 233). Để sau: chia dòng Knuth-Plass (#4522, mụ
 #4993, bản nháp). Theo dõi: X3 treo ở CrossInk 2.1.0 (CI#1073, chưa rõ nguyên nhân).
 
 (243-250, 253-257 đã làm và gộp vào main 2026-12-30: xem "Đã xong". 251, 252 bỏ: xem "Đã bỏ". 250 còn tạo và đăng lại font .cpfont, chờ chủ đồng ý.)
+
+## P5. Học từ CrossPoint và CrossInk tới 2027-01-02 (chờ chủ dự án chọn)
+
+Nguồn: CrossPoint `develop` tới 2027-01-01, PR và lỗi mở từ 2026-12-27; CrossInk `development` tới 2026-12-30. Đối chiếu bằng cách đọc code; chỉ 271
+có số đo. `#số` = PR hoặc lỗi của CrossPoint, `CI#số` = lỗi của CrossInk.
+
+Sửa lỗi, nhỏ:
+
+271. [nhỏ] **Bỏ `sscanf` để lấy lại khoảng 16 KB flash trên mọi máy** (#4961): hai bản đọc số của thư viện C (có và không có số thực) chiếm 15-16 KB trong ảnh của
+     đợt 12. Gọi từ Reminders, StatsUploadActivity, BookmarkSync, BookSyncFile, SyncParked, LcpLicense, NimBLEIdf. `strtod` vẫn cần (Lua, JSON).
+272. [nhỏ] **Từ dính dấu gạch ngang dài không được ngắt** (#5045, #5046, CI#1081, CI#1083): `trimSurroundingPunctuationAndFootnote` không bỏ "–", "—" ở đầu và cuối từ,
+     dòng căn đều bị thưa. Cần tăng số cache trang.
+273. [nhỏ] **Tiêu đề luôn đậm dù sách đặt `font-weight: normal`** (#5035). Cần tăng số cache trang, làm cùng 272.
+274. [nhỏ] **Ảnh có `width: auto` vẫn bị kéo rộng theo quy tắc chung hơn** (#5020): bộ đọc CSS bỏ qua `auto`.
+275. [nhỏ] **Quay lại từ chú thích sai trang nếu đã đổi cỡ chữ** (#5009): `EpubLinkReturnState` chỉ nhớ số trang, không nhớ vị trí chữ.
+276. [nhỏ] **Tra từ tự tìm dạng khác của từ** (CI#1038): hiện máy hỏi lại mỗi lần ("parlons" thành "parler"). Thêm lựa chọn Hỏi / Luôn tìm.
+277. [nhỏ] **Kiểm lại hai lỗi chưa chắc có ở ta**: sau màn hết sách, chương mở kế tiếp nhảy tới trang cuối (#5008); vị trí gửi cho KOReader lệch khi đoạn có khoảng
+     trắng ở đầu (#5047). Viết test tái hiện trước, có lỗi mới sửa.
+
+Tính năng:
+
+278. [vừa] **Kệ Yêu thích trong Thư viện** (#4448): giữ một sách để thêm hoặc bỏ. Hợp với thẻ khoảng 10.000 sách.
+279. [vừa] **Số trang tính theo cả cuốn trên thanh trạng thái** (#5044): hiện có số trang của chương, phần trăm và số trang in của nhà xuất bản.
+280. [lớn] **Xem Thư viện theo bộ truyện, gom thành nhóm** (#4772, #4731): hiện chỉ xếp theo bộ.
+
+Không đề xuất: công thức toán MathML (#5043, khoảng 4.400 dòng, X3 và X4 Pro không đủ chỗ), nhiều người dùng chung máy (#5029, bản nháp), đọc PDF (#4997, bản nháp),
+giao diện phải sang trái (#5031). Đã có: khoá tác giả không lẫn nhau (#3856), ghi trang qua bộ đệm (#5032, phần ghi), CRC của PNG từ ROM (#4960), tìm chỗ trống
+trên thẻ từ gợi ý (#4970), dung lượng mã QR (#4868), gập mục lục, dòng trống đầu trang (#5000), cài đặt còn khi mất điện lúc lưu (#5006).
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
