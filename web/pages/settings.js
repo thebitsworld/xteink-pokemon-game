@@ -427,10 +427,7 @@ let allSettings = [];
           statusBars.display[index], 'statusBarChanged()'));
       }).join('') + statusBarRow(statusBars.labels.battery, statusBarSelect('display-battery',
         statusBars.batteryStyles.map(function(label, index) { return { value: index, label: label }; }),
-        statusBars.displayBatteryStyle, 'statusBarChanged()')) +
-      statusBarRow(statusBars.labels.textSize, statusBarSelect('display-text-size',
-        statusBars.textSizes.map(function(label, index) { return { value: index, label: label }; }),
-        statusBars.displayTextSize, 'statusBarChanged()'));
+        statusBars.displayBatteryStyle, 'statusBarChanged()'));
   }
 
   function readStatusBarForm(position) {
@@ -521,7 +518,6 @@ let allSettings = [];
             return Number(document.getElementById('display-slot-' + index).value);
           }),
           displayBatteryStyle: Number(document.getElementById('display-battery').value),
-          displayTextSize: Number(document.getElementById('display-text-size').value),
           xtcMode: Number(document.getElementById('bar-xtc-mode').value) })
       });
       if (!response.ok) throw new Error(await response.text());

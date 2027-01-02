@@ -36,6 +36,13 @@
   off, so there are fewer lines with wide gaps and, on average, fewer hyphens. Every chapter is laid out again once after
   the update.
 - **Read aloud settings** (Metalio E-INK4 Plus) show each value on the right, as the other Settings pages do.
+- **PNG pictures that are scaled down** get the tones of JPEG pictures: white paper and black areas without stray dots.
+- **A Pokémon that evolves** now says what it became ("Charmander evolved into Charmeleon!").
+
+### Removed
+
+- **Status Bar Text Size in Settings > Display**: it never changed the size of the text, only the preview and the height of the
+  page's top. The setting of the same name for the reader's status bar works and stays.
 
 ### Fixed
 
@@ -44,6 +51,7 @@
 - **A check for updates that fails** says so, not "Update failed"; a release with no file for the reader counts as no update.
 - **Wi-Fi Networks**: the title, the MAC address and the networks start at the same left edge.
 - **Vạn Quyển without the art pack**: the text of the cave page no longer runs under its buttons in landscape; what has no room there is on the Tu luyện page, now shown without the art too.
+- **Vạn Quyển on button readers**: the row of page names no longer touches the line under the title.
 - **Vietnamese texts** place tone marks one way everywhere ("hóa", "hủy", "khỏe"); the automatic voice's name is no longer cut.
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.
@@ -72,6 +80,14 @@
   connected again.
 - **Quick taps on the Metalio E-INK4 Plus** are no longer lost while the reader is busy: touch is now read in the background.
   By houserule ([#7](https://github.com/thebitsworld/xteink-pokemon-game/pull/7)), from the upstream SDK.
+- **Changing the sound output while an audiobook, read aloud or an AI answer plays** (Metalio E-INK4 Plus), or losing the
+  Bluetooth headphones for more than a moment: the sound pauses where it was and goes on from there when resumed, on the
+  output set then. It could restart the reader, or play on to nobody. A paused AI answer no longer keeps the reader awake. The voice assistant ends its conversation and says why.
+- **Reminders on a sleeping Metalio E-INK4 Plus** also ring while it is on a charger, and after it is unplugged. Pressing Power
+  just as it goes into standby wakes it instead of switching it off, and a sync or layout before sleep no longer makes a
+  reminder late or skips it: laying out books ends when one is due.
+- **Laying out books while charging**: a book that crashes the reader twice is left out from then on, until the book or the
+  firmware changes; the others go on.
 
 ## [2.21.0] - 2026-12-29
 

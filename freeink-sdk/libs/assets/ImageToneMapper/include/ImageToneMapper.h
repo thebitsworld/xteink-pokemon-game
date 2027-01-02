@@ -63,6 +63,14 @@ public:
   bool begin(int srcWidth, int srcHeight, int dstWidth, int dstHeight,
              int numLevels, RowSink sink, void *sinkCtx);
 
+  // xteink-pokemon: the averaged gray g is drawn as ((g - black) * gain) >> 8,
+  // within 0..255, so that near-black and near-white areas stay without stray
+  // dots. Call after begin(), which goes back to unchanged tones.
+  void setTones(int black, int gain) {
+    toneBlack_ = black;
+    toneGain_ = gain;
+  }
+
   // Feed one source row of exactly srcWidth 8-bit grayscale samples. Must be
   // called srcHeight times, in top-to-bottom order.
   void addSourceRow(const uint8_t *srcRow);
@@ -81,6 +89,8 @@ private:
   int dstHeight_ = 0;
   int numLevels_ = 4;
   int step_ = 85; // 255 / (numLevels - 1), the spacing between output levels
+  int toneBlack_ = 0;  // xteink-pokemon: see setTones()
+  int toneGain_ = 256; // xteink-pokemon
 
   RowSink sink_ = nullptr;
   void *sinkCtx_ = nullptr;

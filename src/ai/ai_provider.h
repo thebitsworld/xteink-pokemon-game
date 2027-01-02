@@ -91,6 +91,7 @@ class AiTextJob {
     std::string error;  // why it failed
     Phase phase = Phase::Connecting;
     bool speaking = false;
+    bool voicePaused = false;  // the sound output was changed or lost: ResumeVoice() goes on
     bool textDone = false;  // the whole answer is in (reading aloud may go on)
     AiErrorKind errorKind = AiErrorKind::kNone;  // with `error`: quota, rate, overload... (PLAN 106b)
     int version = 0;  // counted up on every change
@@ -111,6 +112,7 @@ class AiTextJob {
 #endif
   }
 #if CROSSINK_AI_SPEAK
+  void ResumeVoice() { speaker_.Resume(); }
   ~AiTextJob() { speaker_.Stop(); }
 #endif
   /** Jobs whose task still runs (Bluetooth waits for them before it starts again: bt::resumeAfterWifi). */

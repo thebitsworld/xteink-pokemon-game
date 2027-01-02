@@ -112,8 +112,55 @@ TEST(ChargeBoot, TriesRunOut) {
   EXPECT_FALSE(tries.another());
 }
 
+TEST(ChargingLayout, ABookThatCrashedTwiceIsLeftOutAndTheRestGoesOn) {
+  Tries tries;
+  const auto unfinished = [&](const uint32_t key) {
+    tries.book = key;
+    tries.settleBook();
+  };
+  tries.settleBook();
+  EXPECT_EQ(tries.bookCount, 0);
+  unfinished(22);  // the battery gave way, say
+  EXPECT_EQ(tries.book, 0u);
+  EXPECT_FALSE(tries.leavesOut(22));
+  unfinished(11);
+  unfinished(22);
+  EXPECT_TRUE(tries.leavesOut(22));
+  EXPECT_FALSE(tries.leavesOut(11));
+  tries.settleBook();
+  EXPECT_FALSE(tries.leavesOut(11));
+  // Done in between: counted afresh.
+  tries.finished(11);
+  tries.finished(33);  // never counted
+  unfinished(11);
+  EXPECT_FALSE(tries.leavesOut(11));
+  EXPECT_TRUE(tries.leavesOut(22));
+  for (int i = 0; i < 300; ++i) unfinished(22);
+  EXPECT_TRUE(tries.leavesOut(22));
+  // The starts by a charger are counted apart.
+  EXPECT_TRUE(tries.another());
+  // Full: the oldest goes.
+  for (uint32_t key = 100; key < 100u + Tries::MAX_BOOKS; ++key) {
+    unfinished(key);
+    unfinished(key);
+  }
+  EXPECT_TRUE(tries.valid());
+  EXPECT_FALSE(tries.leavesOut(22));
+  EXPECT_TRUE(tries.leavesOut(100));
+  EXPECT_TRUE(tries.leavesOut(99u + Tries::MAX_BOOKS));
+}
+
+TEST(ChargingLayout, AChangedBookOrFirmwareIsTriedAgain) {
+  const uint32_t key = bookKey("/books/a.epub", 1000, 7, "abc");
+  EXPECT_EQ(key, bookKey("/books/a.epub", 1000, 7, "abc"));
+  EXPECT_NE(key, bookKey("/books/b.epub", 1000, 7, "abc"));
+  EXPECT_NE(key, bookKey("/books/a.epub", 1001, 7, "abc"));
+  EXPECT_NE(key, bookKey("/books/a.epub", 1000, 8, "abc"));
+  EXPECT_NE(key, bookKey("/books/a.epub", 1000, 7, "abd"));
+}
+
 TEST(ChargeBoot, WaitsForAChargerAgainOnlyWithWorkLeft) {
-  for (const End end : {End::NotRun, End::Unplugged}) EXPECT_TRUE(watchAgain(end));
+  for (const End end : {End::NotRun, End::Unplugged, End::CardFailed}) EXPECT_TRUE(watchAgain(end));
   for (const End end : {End::Done, End::TimedOut, End::Woken, End::Stuck, End::StuckWoken}) EXPECT_FALSE(watchAgain(end));
 }
 
@@ -130,6 +177,17 @@ TEST(ChargeBoot, AReminderTheStandbyWaitsForComesFirst) {
   EXPECT_FALSE(standbyRingsFor(24 * HOUR + 1, 600));  // powered off long before
   EXPECT_FALSE(standbyRingsFor(24 * HOUR + 1, OFF_AT_ONCE));
   EXPECT_TRUE(standbyRingsFor(24 * HOUR + 1, 0));
+}
+
+TEST(ChargingLayout, AReminderEndsIt) {
+  EXPECT_EQ(runLimitMs(false, 0), 0u);
+  EXPECT_EQ(runLimitMs(true, 0), PLUGGED_IN_LIMIT_MS);
+  EXPECT_EQ(runLimitMs(false, 90000), 90000u);
+  EXPECT_EQ(runLimitMs(true, 90000), 90000u);
+  EXPECT_EQ(runLimitMs(false, PLUGGED_IN_LIMIT_MS + 1ull), PLUGGED_IN_LIMIT_MS + 1);
+  EXPECT_EQ(runLimitMs(true, PLUGGED_IN_LIMIT_MS + 1ull), PLUGGED_IN_LIMIT_MS);
+  // Weeks away: no limit, and no overflow.
+  EXPECT_EQ(runLimitMs(false, (1ull << 32) + 5), 0u);
 }
 
 TEST(ChargeBoot, APressSinceTheBootCounts) {

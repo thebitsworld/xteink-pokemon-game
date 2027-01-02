@@ -1346,7 +1346,7 @@ bool VanQuyenActivity::stripShown() const {
 }
 
 int VanQuyenActivity::stripHeight() const {
-  return stripShown() ? pillHeight(renderer, SMALL_FONT_ID) + STRIP_PAD + 2 : 0;
+  return stripShown() ? STRIP_GAP + pillHeight(renderer, SMALL_FONT_ID) + STRIP_PAD + 2 : 0;
 }
 
 // Key readers: the pages as a row of pills under the title, this one filled (touch readers have the tabs).
@@ -1376,7 +1376,7 @@ int VanQuyenActivity::drawPageStrip(const int top) {
     const int x1 = left + edges[i + 1] - gap;
     const bool on = pages[i] == page_;
     const std::string label = renderer.truncatedText(SMALL_FONT_ID, pageLabel(pages[i]), x1 - x0 - inner, style);
-    drawPill(renderer, SMALL_FONT_ID, x0, top, label.c_str(), on, x1 - x0, style);
+    drawPill(renderer, SMALL_FONT_ID, x0, top + STRIP_GAP, label.c_str(), on, x1 - x0, style);
   }
   renderer.drawLine(0, top + h - 2, renderer.getScreenWidth(), top + h - 2, 2, true);
   return h;

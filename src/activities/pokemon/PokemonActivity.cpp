@@ -1330,6 +1330,28 @@ void PokemonActivity::showMessage(const char* message, const Screen returnScreen
   setScreen(Screen::Message);
 }
 
+// Out of activate(), whose code grew by 1.6 KB with the record in its frame.
+[[gnu::noinline]] void PokemonActivity::finishEvolution(const pokemon::PendingEvent pending, const bool evolve) {
+  pokemon::PokemonRecord before{};
+  const bool told = evolve && service_.readRecord(pending.recordId, before) == pokemon::ServiceStatus::Ok;
+  if (service_.resolveEvolution(evolve ? pokemon::EvolutionChoice::Evolve : pokemon::EvolutionChoice::Cancel) !=
+      pokemon::ServiceStatus::Ok) {
+    showMessage(tr(STR_POKEMON_SAVE_ERROR), Screen::Event);
+    return;
+  }
+  if (!refreshSnapshot()) return;
+  const Screen next = pokemon::pendingEventFront(snapshot_.state) == nullptr ? Screen::Menu : Screen::Event;
+  if (!told) {
+    setScreen(next);
+    return;
+  }
+  char line[sizeof(message_)];
+  snprintf(line, sizeof(line), tr(STR_POKEMON_EVOLVED),
+           before.nickname[0] == '\0' ? speciesName(before.speciesId) : before.nickname.data(),
+           speciesName(pending.speciesId));
+  showMessage(line, next);
+}
+
 void PokemonActivity::finishStarter(const char* nickname) {
   const auto status = service_.createStarter(starterSpecies_, starterGender_, nickname == nullptr ? "" : nickname);
   if (status != pokemon::ServiceStatus::Ok) {
@@ -2846,13 +2868,7 @@ void PokemonActivity::activate() {
           setScreen(pokemon::pendingEventFront(snapshot_.state) == nullptr ? Screen::Menu : Screen::Event);
         }
       } else if (pending.kind == pokemon::PendingEventKind::Evolution) {
-        const auto choice = selected_ == 0 ? pokemon::EvolutionChoice::Evolve : pokemon::EvolutionChoice::Cancel;
-        if (service_.resolveEvolution(choice) != pokemon::ServiceStatus::Ok)
-          showMessage(tr(STR_POKEMON_SAVE_ERROR), Screen::Event);
-        else {
-          if (!refreshSnapshot()) return;
-          setScreen(pokemon::pendingEventFront(snapshot_.state) == nullptr ? Screen::Menu : Screen::Event);
-        }
+        finishEvolution(pending, selected_ == 0);
       } else if (pending.kind == pokemon::PendingEventKind::Trainer) {
         if (selected_ == 0) {
           if (firstUsablePartySlot() < 0) {

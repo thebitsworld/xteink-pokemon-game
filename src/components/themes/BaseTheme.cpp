@@ -355,7 +355,7 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
   const ReaderStatusBarConfig config = overrideConfig ? *overrideConfig : SETTINGS.readerStatusBar(position);
   if (config.hidden) return;
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
-  const int fontId = content.outsideReader ? UITheme::getDisplayStatusBarFontId() : UITheme::getReaderStatusBarFontId();
+  const int fontId = content.outsideReader ? SMALL_FONT_ID : UITheme::getReaderStatusBarFontId();
   const int textLaneHeight = content.outsideReader ? UITheme::getDisplayStatusBarTextHeight(renderer)
                                                    : UITheme::getReaderStatusBarTextHeight(renderer);
   const bool top = position == ReaderStatusBarPosition::Top;

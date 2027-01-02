@@ -39,7 +39,6 @@ enum BarItem {
 
 // The display (UI header) bar has three slots, then its own option rows.
 constexpr int DISPLAY_BATTERY_ROW = 3;
-constexpr int DISPLAY_TEXT_SIZE_ROW = 4;
 constexpr int ROOT_TEXT_SIZE_ROW = 3;
 
 constexpr ReaderStatusBarItem pickerItems[] = {
@@ -184,7 +183,7 @@ ReaderStatusBarPosition StatusBarSettingsActivity::selectedPosition() const {
 }
 
 void StatusBarSettingsActivity::refreshItemCount() {
-  visibleItemCount = displayContext ? DISPLAY_TEXT_SIZE_ROW + 1
+  visibleItemCount = displayContext ? DISPLAY_BATTERY_ROW + 1
                      : view == View::Root
                          ? ROOT_TEXT_SIZE_ROW + 1
                          : (SETTINGS.readerStatusBar(selectedPosition()).centered ? SEPARATOR : CENTER_ITEMS) + 1;
@@ -280,15 +279,10 @@ void StatusBarSettingsActivity::handleSelection() {
 }
 
 void StatusBarSettingsActivity::openOptionPicker() {
-  if ((displayContext && selectedIndex == DISPLAY_TEXT_SIZE_ROW) ||
-      (!displayContext && view == View::Root && selectedIndex == ROOT_TEXT_SIZE_ROW)) {
-    optionPopup.show(StrId::STR_STATUS_BAR_TEXT_SIZE, textSizeNames, 3,
-                     displayContext ? SETTINGS.displayStatusBarTextSize : SETTINGS.statusBarTextSize,
+  if (!displayContext && view == View::Root && selectedIndex == ROOT_TEXT_SIZE_ROW) {
+    optionPopup.show(StrId::STR_STATUS_BAR_TEXT_SIZE, textSizeNames, 3, SETTINGS.statusBarTextSize,
                      [this](const int selected) {
-                       if (displayContext)
-                         SETTINGS.displayStatusBarTextSize = static_cast<uint8_t>(selected);
-                       else
-                         SETTINGS.statusBarTextSize = static_cast<uint8_t>(selected);
+                       SETTINGS.statusBarTextSize = static_cast<uint8_t>(selected);
                        SETTINGS.saveToFile();
                        listNav.requestSelection(selectedIndex);
                        requestUpdate();
@@ -472,10 +466,7 @@ void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   for (int i = 0; i < visibleItemCount; ++i) {
     fui::ListItem row;
     row.actionValue = static_cast<int16_t>(i);
-    if (displayContext && i == DISPLAY_TEXT_SIZE_ROW) {
-      row.label = tr(STR_STATUS_BAR_TEXT_SIZE);
-      row.value = I18N.get(textSizeNames[std::min<uint8_t>(SETTINGS.displayStatusBarTextSize, 2)]);
-    } else if (displayContext && i == DISPLAY_BATTERY_ROW) {
+    if (displayContext && i == DISPLAY_BATTERY_ROW) {
       row.label = tr(STR_BATTERY);
       row.value = batteryStyleLabel(SETTINGS.displayStatusBar.batteryStyle);
       row.sectionHeading = tr(STR_OPTIONS);

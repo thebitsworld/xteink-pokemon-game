@@ -127,6 +127,24 @@ TEST(Reminders, DueBetweenCountsEachOnceAtItsLatest) {
   EXPECT_EQ(list[0].days, desk::kDaysAll);
 }
 
+TEST(Reminders, ASleepEndsForTheNextOne) {
+  Reminder r;
+  r.enabled = true;
+  r.hour = 7;
+  r.minute = 30;
+  r.days = 0x7F;
+  const std::vector<Reminder> list{r};
+  // 7:28, 10 s left of the minute: past 7:29 and 2 s into 7:30.
+  EXPECT_EQ(desk::sleepMsToNext(list, at(2026, 12, 7, 7, 27), at(2026, 12, 7, 7, 28), 10000), 72000u);
+  // It came due on the way to sleep, also minutes ago: at once.
+  EXPECT_EQ(desk::sleepMsToNext(list, at(2026, 12, 7, 7, 29), at(2026, 12, 7, 7, 30), 10000), 1000u);
+  EXPECT_EQ(desk::sleepMsToNext(list, at(2026, 12, 7, 7, 29), at(2026, 12, 7, 7, 45), 10000), 1000u);
+  // It rang (the minute was checked): the next day's, never again at once.
+  EXPECT_EQ(desk::sleepMsToNext(list, at(2026, 12, 7, 7, 30), at(2026, 12, 7, 7, 30), 10000),
+            1439u * 60000u + 12000u);
+  EXPECT_EQ(desk::sleepMsToNext({}, at(2026, 12, 7, 7, 29), at(2026, 12, 7, 7, 30), 10000), 0u);
+}
+
 TEST(Reminders, SnoozeCrossesMidnight) {
   Reminder r;
   r.hour = 23;

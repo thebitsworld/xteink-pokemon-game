@@ -49,6 +49,11 @@ Link link();
 uint32_t generation();
 /** Headphones connected: what PlusAudio plays goes to them. */
 bool connected();
+/**
+ * The connected headphones just went away and the chip may bring them back: PlusAudio keeps its samples meanwhile. After
+ * 1.5 s without them the stream is closed, as by a change of the output.
+ */
+bool dropped();
 /** The connected (or last tried) headset. */
 Device current();
 

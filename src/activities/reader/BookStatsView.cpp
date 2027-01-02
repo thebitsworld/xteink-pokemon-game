@@ -949,7 +949,7 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
   const int actionTotalHeight = 0;
 #endif
   const int titleY =
-      std::max(safe.y + 96 + UITheme::getDisplayStatusBarHeightIncrease(), safe.y + CompactHeader::contentTop(metrics));
+      std::max(safe.y + 96, safe.y + CompactHeader::contentTop(metrics));
   const int cardY = titleY + renderer.getLineHeight(UI_12_FONT_ID) + 12;
   const int contentBottom = safe.y + safe.height - metrics.verticalSpacing - actionTotalHeight -
                             (actionTotalHeight ? TouchActionButtons::defaultGap() : 0);

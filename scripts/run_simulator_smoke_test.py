@@ -349,6 +349,9 @@ def write_long_chapter_book(target: Path, chapters: int = 1) -> None:
                           f"<head><title>c</title></head><body>{''.join(body)}</body></html>")
 
 
+TRIES_BYTES = 108  # sizeof(Tries), ChargingLayoutPolicy.h
+
+
 def check_charge_boot(program: Path, args: argparse.Namespace) -> str | None:
     """A sleeping reader whose charger is plugged in (runChargeBoot, PLAN 260): one process for each boot. The fault found."""
     with tempfile.TemporaryDirectory(prefix="crossink-sim-charge-boot-") as temp_dir_name:
@@ -393,9 +396,9 @@ def check_charge_boot(program: Path, args: argparse.Namespace) -> str | None:
             out = boot(CROSSINK_SIMULATOR_CHARGE_BOOT="crashed")
             if "Back to sleep" not in out or chapters():
                 return "it laid books out after a crash"
-            tries.write_bytes(bytes([1, 1]))
+            tries.write_bytes(bytes([1, 1]) + bytes(TRIES_BYTES - 2))
             boot(CROSSINK_SIMULATOR_CHARGE_BOOT="cable")
-            tries.write_bytes(bytes([5, 0]))
+            tries.write_bytes(bytes([5, 0]) + bytes(TRIES_BYTES - 2))
             boot(CROSSINK_SIMULATOR_CHARGE_BOOT="cable")
             if chapters():
                 return "it went on after a try that did not end, or after too many"
@@ -406,7 +409,7 @@ def check_charge_boot(program: Path, args: argparse.Namespace) -> str | None:
             done = chapters()
             if "Back to sleep" not in out or len(done) != 4:
                 return f"{len(done)} chapters of 4"
-            if tries.read_bytes() != bytes([1, 0]):
+            if tries.read_bytes() != bytes([1, 0]) + bytes(TRIES_BYTES - 2):
                 return "the try was not closed"
             if state.read_bytes() != before or (data / "crossink-settings.json").read_bytes() != settings:
                 return "the reader's state or settings changed"

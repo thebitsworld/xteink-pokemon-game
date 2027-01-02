@@ -417,7 +417,8 @@ AiTextJob::Snapshot AiTextJob::Get() const {
   std::lock_guard<std::mutex> lock(mu_);
   Snapshot s = snap_;
 #if CROSSINK_AI_SPEAK
-  s.speaking = !speaker_.Idle() && (speaker_.Playing() || ring_.Size() > 0);
+  s.voicePaused = !speaker_.Idle() && speaker_.Paused();
+  s.speaking = !speaker_.Idle() && !s.voicePaused && (speaker_.Playing() || ring_.Size() > 0);
 #endif
   return s;
 }

@@ -206,10 +206,9 @@ struct EpubReaderCompletionSmokeTest {
       if (!statusAnchor && reader.section->pageCount > 1) reader.section->currentPage = 1;
       if (!statusAnchor) statusAnchor = reader.section->getVisibleTextOffsetForPage(reader.section->currentPage);
       if (!statusAnchor) return false;
-      SETTINGS.displayStatusBarTextSize = 2;
     }
     reader.endGlobalSettingsEdit();
-    if (reader.section.get() != original) return false;  // Global font cannot repaginate the book.
+    if (reader.section.get() != original) return false;  // No change: the book keeps its pages.
     if (firstEdit) {
       // Two settings changes before the chapter can rebuild must retain the
       // first content anchor even while there is no current Section.
@@ -1233,28 +1232,6 @@ struct StatusBarFeatureSmokeTest {
       }
     }
 
-    for (uint8_t size = 0; size < 3; ++size) {
-      SETTINGS.displayStatusBarTextSize = 0;
-      const auto readerSize = SETTINGS.statusBarTextSize;
-      StatusBarSettingsActivity editor(renderer, mappedInputManager, false, false, true);
-      editor.onEnter();
-      editor.render(std::move(lock));
-      for (int i = 0; i < 4; ++i) {
-        mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        editor.loop();
-        mappedInputManager.simulatorClearInputFrame();
-        editor.render(std::move(lock));
-      }
-      if (editor.selectedIndex != 4 || !editor.simulatorSelectedRowVisible) return false;
-      if (!open(editor)) return false;
-      if (!choose(editor, size, lock) || SETTINGS.displayStatusBarTextSize != size ||
-          SETTINGS.statusBarTextSize != readerSize)
-        return false;
-      editor.render(std::move(lock));
-      editor.render(std::move(lock));
-      capture("global-size-editor-" + std::to_string(size));
-      editor.onExit();
-    }
     // Battery styles are per bar: changing one must leave the others untouched.
     const auto displayBattery = SETTINGS.displayStatusBar.batteryStyle;
     const auto readerTopBattery = SETTINGS.topReaderStatusBar.batteryStyle;
@@ -5604,77 +5581,70 @@ class SimulatorSmokeTest {
           const auto stem =
               "theme-" + std::to_string(theme) + "-o-" + std::to_string(orientation) + "-ui-" + std::to_string(uiScale);
           const int statusLane = inkTheme(renderer).statusH - inkTheme(renderer).statusTop;
-          for (uint8_t size = 0; size < 3; ++size) {
-            SETTINGS.displayStatusBarTextSize = size;
-            const auto& metrics = UITheme::getInstance().getMetrics();
-            const auto name = stem + "-global-" + std::to_string(size);
-            if (UITheme::getDisplayStatusBarTextHeight(renderer) >
-                statusLane + UITheme::getDisplayStatusBarHeightIncrease())
-              fail("Global metric enlargement is smaller than the measured font lane");
-            const int readerHeight = UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer);
-            renderer.clearScreen();
-            GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                           longTitle);
-            capture(name + "-full");
+          const auto& metrics = UITheme::getInstance().getMetrics();
+          const auto& name = stem;
+          if (UITheme::getDisplayStatusBarTextHeight(renderer) > statusLane)
+            fail("The global status line is smaller than the measured font lane");
+          renderer.clearScreen();
+          GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                         longTitle);
+          capture(name + "-full");
+          renderer.clearScreen();
+          if (mappedInputManager.hasTouchHardware())
+            TouchHeaderBackButton::drawCompact(renderer, longTitle, false, true);
+          else
+            CompactHeader::drawTitle(renderer, longTitle, true);
+          capture(name + "-compact");
+          // The first content row is outlined to make overlap visible in the captures.
+          renderer.clearScreen();
+          if (mappedInputManager.hasTouchHardware())
+            TouchHeaderBackButton::drawCompact(renderer, longTitle, false, true);
+          else
+            CompactHeader::drawTitle(renderer, longTitle, true);
+          const int contentTop = CompactHeader::contentTop(metrics);
+          renderer.drawRect(0, contentTop, renderer.getScreenWidth(), 38);
+          capture(name + "-content");
+          const auto headerHash = [&](const uint8_t readerSize) {
+            SETTINGS.statusBarTextSize = readerSize;
             renderer.clearScreen();
             if (mappedInputManager.hasTouchHardware())
               TouchHeaderBackButton::drawCompact(renderer, longTitle, false, true);
             else
               CompactHeader::drawTitle(renderer, longTitle, true);
-            capture(name + "-compact");
-            // The first content row is outlined to make overlap visible in the captures.
+            return hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
+          };
+          // The header shows the clock, whose minute can change between two drawings: only a difference that is
+          // still there the second time comes from the text size.
+          for (uint8_t readerSize = 1; readerSize < 3; ++readerSize) {
+            if (headerHash(0) != headerHash(readerSize) && headerHash(0) != headerHash(readerSize))
+              fail("Reader text size changed global header pixels");
+          }
+          SETTINGS.statusBarTextSize = 0;
+          if (mappedInputManager.hasTouchHardware()) {
+            const auto header = TouchHeaderBackButton::compactHeaderRect(renderer);
+            const auto target = TouchHeaderBackButton::layout(header);
+            // The target is the row under the status line: as tall as its button, clear of the line, in the header.
+            if (target.touchRect.height < inkUiTheme().controlH ||
+                target.touchRect.y < header.y + inkUiTheme().statusH || target.iconRect.y < target.touchRect.y ||
+                target.touchRect.y + target.touchRect.height > header.y + header.height)
+              fail("The global status strip broke the Back/search action target");
+          }
+          if (uiScale == CrossPointSettings::UI_SCALE_LARGE) {
             renderer.clearScreen();
-            if (mappedInputManager.hasTouchHardware())
-              TouchHeaderBackButton::drawCompact(renderer, longTitle, false, true);
-            else
-              CompactHeader::drawTitle(renderer, longTitle, true);
-            const int contentTop = CompactHeader::contentTop(metrics);
-            renderer.drawRect(0, contentTop, renderer.getScreenWidth(), 38);
-            capture(name + "-content");
-            const auto headerHash = [&](const uint8_t readerSize) {
-              SETTINGS.statusBarTextSize = readerSize;
-              renderer.clearScreen();
-              if (mappedInputManager.hasTouchHardware())
-                TouchHeaderBackButton::drawCompact(renderer, longTitle, false, true);
-              else
-                CompactHeader::drawTitle(renderer, longTitle, true);
-              return hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
-            };
-            // The header shows the clock, whose minute can change between two drawings: only a difference that is
-            // still there the second time comes from the text size.
-            for (uint8_t readerSize = 1; readerSize < 3; ++readerSize) {
-              if (headerHash(0) != headerHash(readerSize) && headerHash(0) != headerHash(readerSize))
-                fail("Reader text size changed global header pixels");
+            const GlobalReadingStats stats{};
+            renderGlobalStatsPage(renderer, &mappedInputManager, tr(STR_READING_STATS), stats, true, false);
+            capture(name + "-stats");
+            const BookReadingStats bookStats{};
+            renderPerBookStatsPage(renderer, &mappedInputManager, longTitle, bookStats, 75, false, 0, true, true,
+                                   true);
+            capture(name + "-book-stats");
+            if (!halClock.isAvailable()) {
+              renderNoRtcCombinedStatsPage(renderer, &mappedInputManager, longTitle, bookStats, 75, false, 0, stats,
+                                           &stats, true);
+              capture(name + "-combined-stats");
             }
-            SETTINGS.statusBarTextSize = 0;
-            if (readerHeight != UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer))
-              fail("Global text size changed the reader's reserved space");
-            if (mappedInputManager.hasTouchHardware()) {
-              const auto header = TouchHeaderBackButton::compactHeaderRect(renderer);
-              const auto target = TouchHeaderBackButton::layout(header);
-              // The target is the row under the status line: as tall as its button, clear of the line, in the header.
-              if (target.touchRect.height < inkUiTheme().controlH ||
-                  target.touchRect.y < header.y + inkUiTheme().statusH || target.iconRect.y < target.touchRect.y ||
-                  target.touchRect.y + target.touchRect.height > header.y + header.height)
-                fail("Enlarged global status strip broke the Back/search action target");
-            }
-            if (uiScale == CrossPointSettings::UI_SCALE_LARGE) {
-              renderer.clearScreen();
-              const GlobalReadingStats stats{};
-              renderGlobalStatsPage(renderer, &mappedInputManager, tr(STR_READING_STATS), stats, true, false);
-              capture(name + "-stats");
-              const BookReadingStats bookStats{};
-              renderPerBookStatsPage(renderer, &mappedInputManager, longTitle, bookStats, 75, false, 0, true, true,
-                                     true);
-              capture(name + "-book-stats");
-              if (!halClock.isAvailable()) {
-                renderNoRtcCombinedStatsPage(renderer, &mappedInputManager, longTitle, bookStats, 75, false, 0, stats,
-                                             &stats, true);
-                capture(name + "-combined-stats");
-              }
-              renderEditBookDatesPage(renderer, &mappedInputManager, longTitle, bookStats, 0, true);
-              capture(name + "-edit-dates");
-            }
+            renderEditBookDatesPage(renderer, &mappedInputManager, longTitle, bookStats, 0, true);
+            capture(name + "-edit-dates");
           }
         }
       }
@@ -5690,19 +5660,15 @@ class SimulatorSmokeTest {
                                      GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise}) {
         renderer.setOrientation(orientation);
         const int statusLane = inkTheme(renderer).statusH - inkTheme(renderer).statusTop;
-        for (const uint8_t size : {0, 2}) {
-          SETTINGS.displayStatusBarTextSize = size;
-          if (UITheme::getDisplayStatusBarTextHeight(renderer) >
-              statusLane + UITheme::getDisplayStatusBarHeightIncrease())
-            fail("Localized status text exceeds the global font lane");
-          renderer.clearScreen();
-          if (mappedInputManager.hasTouchHardware())
-            TouchHeaderBackButton::drawCompact(renderer, tr(STR_STATUS_BAR_TEXT_SIZE), false, true);
-          else
-            CompactHeader::drawTitle(renderer, tr(STR_STATUS_BAR_TEXT_SIZE), true);
-          capture("localized-lang-" + std::to_string(static_cast<int>(language)) + "-theme-" + std::to_string(theme) +
-                  "-o-" + std::to_string(orientation) + "-global-" + std::to_string(size));
-        }
+        if (UITheme::getDisplayStatusBarTextHeight(renderer) > statusLane)
+          fail("Localized status text exceeds the global font lane");
+        renderer.clearScreen();
+        if (mappedInputManager.hasTouchHardware())
+          TouchHeaderBackButton::drawCompact(renderer, tr(STR_STATUS_BAR_TEXT_SIZE), false, true);
+        else
+          CompactHeader::drawTitle(renderer, tr(STR_STATUS_BAR_TEXT_SIZE), true);
+        capture("localized-lang-" + std::to_string(static_cast<int>(language)) + "-theme-" + std::to_string(theme) +
+                "-o-" + std::to_string(orientation));
       }
     }
 
@@ -5724,12 +5690,11 @@ class SimulatorSmokeTest {
           if (!SETTINGS.saveToFile()) fail("Cannot persist status bar feature settings");
           SETTINGS.topReaderStatusBar.hidden = false;
           SETTINGS.bottomReaderStatusBar.hidden = false;
-          SETTINGS.displayStatusBarTextSize = 0;
           if (!SETTINGS.loadFromFile()) fail("Cannot reload status bar feature settings");
           if (SETTINGS.topReaderStatusBar.hidden != bool(mask & 1) ||
               SETTINGS.bottomReaderStatusBar.hidden != bool(mask & 2) ||
               SETTINGS.topReaderStatusBar.slots != topSlots || SETTINGS.bottomReaderStatusBar.slots != bottomSlots ||
-              SETTINGS.statusBarTextSize != size || SETTINGS.displayStatusBarTextSize != 2)
+              SETTINGS.statusBarTextSize != size)
             fail("Independent visibility/sizes/slots failed disk persistence");
           if ((mask & 1) && ReaderUtils::getTopStatusBarReservedHeight(renderer))
             fail("Hidden top still reserves reader space");
@@ -5766,14 +5731,16 @@ class SimulatorSmokeTest {
     renderer.setOrientation(GfxRenderer::Portrait);
     if (!StatusBarFeatureSmokeTest::txt(lock, capture)) fail("TXT hide/show offset or reopen failed");
     if (!StatusBarFeatureSmokeTest::xtc(lock, capture)) fail("XTC bitmap hide/show failed");
-    JsonDocument invalid;
-    SETTINGS.toJson(invalid);
-    invalid["displayStatusBarTextSize"] = 99;
-    SETTINGS.fromJson(invalid.as<JsonVariantConst>());
-    if (SETTINGS.displayStatusBarTextSize != 0) fail("Invalid global status size accepted");
-    invalid.remove("displayStatusBarTextSize");
-    SETTINGS.fromJson(invalid.as<JsonVariantConst>());
-    if (SETTINGS.displayStatusBarTextSize != 0) fail("Old settings did not default global size to Small");
+    // Settings files of older versions hold the size of the global strip's text, which is gone (PLAN 265).
+    JsonDocument older;
+    SETTINGS.toJson(older);
+    const auto sizeBefore = SETTINGS.statusBarTextSize;
+    older["displayStatusBarTextSize"] = 2;
+    SETTINGS.fromJson(older.as<JsonVariantConst>());
+    JsonDocument rewritten;
+    SETTINGS.toJson(rewritten);
+    if (SETTINGS.statusBarTextSize != sizeBefore || !rewritten["displayStatusBarTextSize"].isUnbound())
+      fail("An older settings file's global text size was not ignored");
     SETTINGS.fromJson(original.as<JsonVariantConst>());
     renderer.setOrientation(originalOrientation);
     UITheme::getInstance().reload();
@@ -8479,12 +8446,22 @@ class SimulatorSmokeTest {
       case 1: {
         const auto settings = buildSystemSettingsParentList(getSettingsList());
         if (settings.back().action != SettingAction::About) fail("About missing from System");
-        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
+        // Keys reach the categories by another route on each reader (PLAN 179): open the page and the row directly.
+        auto* settingsActivity = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
+        if (!settingsActivity) fail("Expected Settings before About");
+        settingsActivity->simulatorEnterCategory(SettingsActivity::CATEGORY_SYSTEM);
         inputScript.push_back(render("About System tab", 3));
-        for (size_t i = 0; i < settings.size(); ++i)
-          addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, static_cast<int>(settings.size())));
-        addTap(MappedInputManager::Button::Confirm);
+        aboutPhase = 15;
+        break;
+      }
+      case 15: {
+        aboutPhase = 2;
+        auto* settingsActivity = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
+        if (!settingsActivity || settingsActivity->simulatorCategoryIndex() != SettingsActivity::CATEGORY_SYSTEM)
+          fail("Settings did not open System before About");
+        // The last row; rows count from 1.
+        settingsActivity->simulatorActivateRow(
+            static_cast<int>(buildSystemSettingsParentList(getSettingsList()).size()));
         inputScript.push_back(render("About opened from Settings", 4));
         inputScript.push_back(assertActivity("About"));
         break;
@@ -8599,7 +8576,8 @@ class SimulatorSmokeTest {
         {
           RenderLock lock;
           const auto hit = about->simulatorExportButtonRect();
-          if (!renderer.isPixelBlack(hit.x + 3, hit.y + 3)) fail("About export press did not invert the action");
+          // Inside the outline, away from its rounded corners.
+          if (!renderer.isPixelBlack(hit.x + 6, hit.y + hit.height / 2)) fail("About export press did not invert the action");
           captureStatusBarScreen(("about-pressed-" + std::to_string(aboutPass)).c_str());
         }
         const auto hit = about->simulatorExportButtonRect();
@@ -8643,7 +8621,7 @@ class SimulatorSmokeTest {
         const auto hit = about->simulatorExportButtonRect();
         {
           RenderLock lock;
-          if (renderer.isPixelBlack(hit.x + 3, hit.y + 3)) fail("About drag-off did not repaint cleared feedback");
+          if (renderer.isPixelBlack(hit.x + 6, hit.y + hit.height / 2)) fail("About drag-off did not repaint cleared feedback");
         }
         inputScript = {touchDown(hit.x + hit.width / 2, hit.y + hit.height + 2),
                        touchRelease(hit.x + hit.width / 2, hit.y + hit.height + 2),
@@ -11220,14 +11198,13 @@ class SimulatorSmokeTest {
                                              CrossPointSettings::MINIMAL,       CrossPointSettings::COVER_GRID,
                                              CrossPointSettings::LYRA,          CrossPointSettings::CLASSIC,
                                              CrossPointSettings::ROUNDEDRAFF,   CrossPointSettings::LYRA_CAROUSEL,
-                                             CrossPointSettings::LYRA_CAROUSEL, CrossPointSettings::LYRA_CAROUSEL};
+                                             CrossPointSettings::LYRA_CAROUSEL};
         // Change the global values while the real Settings child is open, then
         // return through its real drawer callback. Compare with a fresh Home.
         {
           RenderLock lock;
           SETTINGS.uiTheme = themes[homeThemePass];
           if (homeThemePass == 8) SETTINGS.uiScale = CrossPointSettings::UI_SCALE_LARGE;
-          if (homeThemePass == 9) SETTINGS.displayStatusBarTextSize = 2;
           UITheme::getInstance().reload();
         }
         inputScript = {press(MappedInputManager::Button::Back), release(MappedInputManager::Button::Back),
@@ -11256,8 +11233,8 @@ class SimulatorSmokeTest {
           if (hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize()) != homeThemeScreenHash)
             fail("Home after drawer theme change differs from fresh Home (pass %u)", homeThemePass);
         }
-        LOG_INF("SMOKE", "Home theme/scale/status-size return matches fresh render (pass %u)", homeThemePass);
-        if (++homeThemePass == 10) {
+        LOG_INF("SMOKE", "Home theme/scale return matches fresh render (pass %u)", homeThemePass);
+        if (++homeThemePass == 9) {
           LOG_INF("SMOKE", "Simulator smoke test passed");
           std::_Exit(0);
         }

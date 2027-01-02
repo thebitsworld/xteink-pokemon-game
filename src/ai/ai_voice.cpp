@@ -878,6 +878,10 @@ void AiVoice::Run() {
                   (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA));
         }
 #endif
+        if (!plusaudio::isOpen()) {  // changed or lost: neither the microphone nor the voice work any more
+            sh.Fail(AiText("The sound output changed: try again", "Nơi phát âm thanh vừa đổi: hãy thử lại"));
+            break;
+        }
         const bool want = sh.talk.load();
         if (want && !talking) { // the button went down: talk over anything playing
             sh.ring.Clear();

@@ -44,6 +44,7 @@ bool ImageToneMapper::begin(int srcWidth, int srcHeight, int dstWidth,
   dstHeight_ = dstHeight;
   numLevels_ = numLevels;
   step_ = 255 / (numLevels - 1);
+  setTones(0, 256); // xteink-pokemon
   sink_ = sink;
   sinkCtx_ = sinkCtx;
   curSrcY_ = 0;
@@ -147,7 +148,9 @@ void ImageToneMapper::finalizeRow(int dstY) {
   //    index offset so the x-1 and x+1 spills at the edges stay in bounds.
   const int maxLevel = numLevels_ - 1;
   for (int dx = 0; dx < dstWidth_; ++dx) {
-    int v = gray8_[dx] + errCur_[dx + 1];
+    // xteink-pokemon: setTones()
+    int v = ((gray8_[dx] - toneBlack_) * toneGain_) >> 8;
+    v = (v < 0 ? 0 : v > 255 ? 255 : v) + errCur_[dx + 1];
     if (v < 0)
       v = 0;
     if (v > 255)

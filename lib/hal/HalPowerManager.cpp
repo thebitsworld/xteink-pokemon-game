@@ -45,8 +45,10 @@ void HalPowerManager::setChargeWake(const bool on) { s_chargeWake = on; }
 // only while USB holds the unit up. Deep sleep would then have no wake source (the power key is on the expander,
 // input.power is -1) and the rails would stay up, so it stays awake with the panel already off instead: Power
 // restarts the firmware, and once the charger reports no input it powers off again. A charger read that fails
-// counts as input present: never cut on a glitch.
-[[noreturn]] static void plusHoldWhileUsbPowered() {
+// counts as input present: never cut on a glitch. A reminder due at `alarmAtUs` by the RTC clock (0: none) restarts it as Power does.
+// Returns only when the cable is gone and the standby waits for the reminder: within a day, or without a power-off
+// (`offS` 0), as charging_layout::standbyRingsFor().
+static void plusHoldWhileUsbPowered(const uint64_t alarmAtUs, const uint32_t offS) {
   namespace plus = freeink::metalio_plus;
   const auto powerDown = [] { return !(plus::readButtons() & plus::pinMask(plus::PIN_POWER_KEY)); };
   const auto inputPresent = [] {
@@ -58,12 +60,16 @@ void HalPowerManager::setChargeWake(const bool on) { s_chargeWake = on; }
   LOG_INF("PWR", "Plus: USB holds the unit up; awake with the panel off until Power or unplug");
   while (powerDown()) delay(20);  // the press that asked for sleep
   for (;;) {
+    const uint64_t nowUs = esp_rtc_get_time_us();
+    if (alarmAtUs != 0 && nowUs >= alarmAtUs) esp_restart();
     for (int i = 0; i < 100; ++i) {  // 2 s between charger reads
       if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_reset();
       if (powerDown()) esp_restart();
       delay(20);
     }
-    if (!inputPresent()) plus::powerOff();  // returns only if the cable came back
+    if (inputPresent()) continue;
+    if (alarmAtUs != 0 && (offS == 0 || alarmAtUs - nowUs <= 24ULL * 3600 * 1000000ULL)) return;
+    plus::powerOff();  // returns only if the cable came back
   }
 }
 
@@ -249,10 +255,27 @@ static void plusStandby(const uint32_t tickMs = 0) {
   plus::panelBusHoldLow();
   delay(120);  // the TPS65185 needs >= 100 ms in SLEEP (datasheet 8.4)
   for (unsigned long t = millis(); powerDown() && millis() - t < 5000;) delay(20);  // the press that asked for sleep
+  const bool pressOver = !powerDown();
   if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
 
   uint32_t asleepS = 0;
   bool railCut = false;
+  // Back to the firmware's own boot: P5 up for the touch controller, the keys as inputs again, and the press
+  // released first, so the restarted firmware does not read it as a new Power press. Desk's tick judges a short
+  // press from a long one by the time measured here (its own wait sees the key already up).
+  const auto restart = [&](const uint32_t result) {
+    const bool power = result == 1;
+    g_plusStandby.result = result;
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
+    if (railCut) plusRadioRail(true);
+    plusWakeExpander();
+    plusUsbSwitchToSerial();
+    const unsigned long heldStart = millis();
+    while (power && powerDown() && millis() - heldStart < 5000) delay(20);
+    g_plusStandby.heldMs = power ? static_cast<uint32_t>(millis() - heldStart) : 0;
+    plusSystemRestart();
+  };
   g_plusStandby = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0, 0};
   const uint64_t tickStartUs = esp_rtc_get_time_us();
   for (;;) {
@@ -261,8 +284,12 @@ static void plusStandby(const uint32_t tickMs = 0) {
       break;
     }
     delay(10);
-    if (powerDown()) {  // pressed while parking: wake now (the restart below)
-      if (tickMs != 0) g_plusStandby.result = 1;  // a Desk tick: the press is Desk's (plusDeskTick measures it)
+    if (powerDown()) {  // pressed while parking, also between two slices
+      if (tickMs != 0) {
+        g_plusStandby.result = 1;  // a Desk tick: the press is Desk's (plusDeskTick measures it)
+      } else if (pressOver) {
+        restart(1);  // a wake: powering off here lost a reminder the standby waits for
+      }
       break;
     }
     bool intHigh = false;
@@ -334,21 +361,7 @@ static void plusStandby(const uint32_t tickMs = 0) {
                           esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
                           esp_rtc_get_time_us() - tickStartUs + 50000ULL >= alarmUs;
     const bool charger = s_chargeWake && tickMs == 0 && !power && !alarmDue && plusChargerFound();
-    if (power || tickDone || alarmDue || charger) {
-      g_plusStandby.result = power ? 1 : alarmDue ? 5 : charger ? 6 : 4;
-      // Back to the firmware's own boot: P5 up for the touch controller, the keys as inputs again, and the press
-      // released first, so the restarted firmware does not read it as a new Power press. Desk's tick judges a short
-      // press from a long one by the time measured here (its own wait sees the key already up).
-      esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
-      if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
-      if (railCut) plusRadioRail(true);
-      plusWakeExpander();
-      plusUsbSwitchToSerial();
-      const unsigned long heldStart = millis();
-      while (power && powerDown() && millis() - heldStart < 5000) delay(20);
-      g_plusStandby.heldMs = power ? static_cast<uint32_t>(millis() - heldStart) : 0;
-      plusSystemRestart();
-    }
+    if (power || tickDone || alarmDue || charger) restart(power ? 1 : alarmDue ? 5 : charger ? 6 : 4);
     asleepS += sleptS;
     // Not before a reminder due within a day: the unit would be off when it comes.
     const bool alarmAhead = alarmUs != 0 && alarmUs <= 24ULL * 3600 * 1000000ULL;
@@ -892,13 +905,21 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
     standby = alarmSoon;
     s_plusStandbyPowerOffS = 1;
   }
-  if (standby && !plusUsbInputPresent()) {
-    if (s_plusDeepStandby) plusDeepStandbySleep(true);  // returns only when it cannot park
-    else plusStandby();
+  const uint64_t alarmAtUs =
+      s_plusStandbyAlarmMs != 0 ? esp_rtc_get_time_us() + s_plusStandbyAlarmMs * 1000ULL : 0;
+  for (;;) {
+    if (standby && !plusUsbInputPresent()) {
+      if (s_plusDeepStandby) plusDeepStandbySleep(true);  // returns only when it cannot park
+      else plusStandby();
+    }
+    g_plusStandby.lastErr = 0x0FF0;  // the boot log tells a reset during the power-off pulses by this mark
+    freeink::metalio_plus::powerOff();
+    plusHoldWhileUsbPowered(alarmAtUs, s_plusStandbyPowerOffS);  // on a cable
+    // The standby takes over, with what is left to the reminder.
+    const uint64_t nowUs = esp_rtc_get_time_us();
+    s_plusStandbyAlarmMs = alarmAtUs > nowUs ? (alarmAtUs - nowUs) / 1000ULL + 1 : 1;
+    standby = true;
   }
-  g_plusStandby.lastErr = 0x0FF0;  // the boot log tells a reset during the power-off pulses by this mark
-  freeink::metalio_plus::powerOff();
-  plusHoldWhileUsbPowered();
 #endif
 
 #ifdef ENABLE_SERIAL_LOG

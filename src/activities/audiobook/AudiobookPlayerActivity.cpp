@@ -127,8 +127,8 @@ void AudiobookPlayerActivity::activate(const int control) {
       book.cycleSleepTimer();
       break;
     case Output:
-      // Settings > System > Device > Sound output, over the player: the same screen and switching code. The engine
-      // follows plusaudio's route, so the book keeps playing while the output changes.
+      // Settings > System > Device > Sound output, over the player: the same screen and switching code. Going to or
+      // from Bluetooth headphones pauses the book (AudiobookEngine); with USB-C earbuds it goes on.
       startActivityForResult(std::make_unique<PlusHeadsetActivity>(renderer, mappedInput),
                              [this](const ActivityResult&) { requestUpdate(); });
       return;

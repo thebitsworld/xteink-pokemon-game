@@ -50,7 +50,7 @@ class AiAnswerActivity final : public Activity {
 
  private:
   enum class Speak : uint8_t { None, Service, Reader };
-  enum class Action : uint8_t { None, AskAgain, AskOther };
+  enum class Action : uint8_t { None, AskAgain, AskOther, ResumeVoice };
 
   std::string title;
   std::string question;
@@ -66,6 +66,8 @@ class AiAnswerActivity final : public Activity {
   AiVendor askedVendor = AiVendor::kCount;  // who this answer is from
   std::string askedModel;
   std::string actionLabel;
+  Action actionBefore = Action::None;  // what Action::ResumeVoice stands in for, and its label
+  std::string labelBefore;
   std::string cacheKey;     // where the answer is kept on the card ("" = not kept)
   bool fromCache = false;   // the page shows a kept answer
   Speak speak = Speak::None;
@@ -96,6 +98,8 @@ class AiAnswerActivity final : public Activity {
   void chooseSpeak(AiVendor vendor);
   void stopSpeaking();
   bool speakingNow() const;
+  bool voicePaused() const;
+  void offerResume();
   void offerOtherVendor(AiVendor failed);
   void runAction();
   void openPicker();
