@@ -13,7 +13,7 @@
 <header class="site-header"><div class="inner">
   <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Firmware cho máy đọc sách</small></span></a>
   <nav class="nav" aria-label="Điều hướng chính">
-    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khoá USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khóa USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
   </nav>
   <div class="lang-switch" aria-label="Ngôn ngữ"><span aria-current="true">Tiếng Việt</span><a href="en/install.html" hreflang="en" lang="en">English</a></div>
   <button class="theme-toggle" type="button" aria-label="Bật/tắt giao diện tối">☾</button>
@@ -36,15 +36,15 @@
   <div class="doc-body">
     <p class="eyebrow">Cài firmware</p>
     <h1>Cài đặt firmware</h1>
-    <p class="lead">Có ba cách. Dùng cách nào tuỳ vào máy đọc của bạn và firmware đang chạy trên máy.</p>
+    <p class="lead">Có ba cách. Dùng cách nào tùy vào máy đọc của bạn và firmware đang chạy trên máy.</p>
 
     <h2 id="choose">Chọn cách cài</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Máy của bạn đang chạy…</th><th>Hãy dùng</th></tr></thead>
       <tbody>
         <tr><td>Firmware gốc của Xteink, nạp qua USB được</td><td><a href="flash.html">Nạp qua web</a></td></tr>
-        <tr><td>Firmware gốc của Xteink, nhưng USB bị khoá (hay gặp ở máy X3 bán tại Trung Quốc)</td><td><a href="locked.html">Máy bị khoá USB</a></td></tr>
-        <tr><td>CrossPoint, CrossInk hoặc một phiên bản cũ của firmware này</td><td><a href="#sd-card">Thẻ SD</a> hoặc <a href="#wifi">Wi-Fi</a> (dùng được cả cho máy bị khoá), hoặc <a href="flash.html">nạp qua web</a></td></tr>
+        <tr><td>Firmware gốc của Xteink, nhưng USB bị khóa (hay gặp ở máy X3 bán tại Trung Quốc)</td><td><a href="locked.html">Máy bị khóa USB</a></td></tr>
+        <tr><td>CrossPoint, CrossInk hoặc một phiên bản cũ của firmware này</td><td><a href="#sd-card">Thẻ SD</a> hoặc <a href="#wifi">Wi-Fi</a> (dùng được cả cho máy bị khóa), hoặc <a href="flash.html">nạp qua web</a></td></tr>
         <tr><td>Firmware gốc của Metalio hoặc một firmware khác cho Plus</td><td><a href="flash.html?device=metalio-plus">Nạp qua web → Cài từ đầu</a></td></tr>
         <tr><td>Chính firmware này, trên Metalio Plus</td><td><a href="flash.html?device=metalio-plus">Nạp qua web → Cập nhật</a> hoặc <a href="#wifi">Wi-Fi</a></td></tr>
       </tbody>
@@ -54,7 +54,7 @@
     <h2 id="xteink-x3-x4">Xteink X3 / X4</h2>
     <ol class="steps">
       <li>Thử <a href="flash.html?device=x3-x4">nạp qua web</a> trước: chọn <b>Xteink X3 hoặc X4</b>, <b>Cài mới hoặc cập nhật</b>, <b>Bản phát hành mới nhất</b>.</li>
-      <li>Nếu máy không có trong danh sách của trình duyệt, hoặc trang báo máy bị khoá, hãy làm theo <a href="locked.html">cách cho máy bị khoá USB</a>.</li>
+      <li>Nếu máy không có trong danh sách của trình duyệt, hoặc trang báo máy bị khóa, hãy làm theo <a href="locked.html">cách cho máy bị khóa USB</a>.</li>
       <li>Khi firmware này đã chạy, các lần cập nhật sau làm qua <a href="#wifi">Wi-Fi</a> hoặc <a href="#sd-card">thẻ SD</a>; không cần cáp nữa.</li>
       <li>Chép <a href="#artwork">hình ảnh Pokémon</a> vào thẻ SD một lần.</li>
     </ol>
@@ -72,12 +72,12 @@
     <h2 id="metalio-plus">Metalio E-Ink4 Plus</h2>
     <p>Máy Plus chỉ cài được qua cáp. <a href="flash.html?device=metalio-plus">Trang nạp qua web</a> có các lựa chọn:</p>
     <div class="grid">
-      <div class="card"><h3>Cài từ đầu</h3><p>Từ firmware gốc của Metalio hoặc bất kỳ firmware nào khác. Ghi mới bootloader, bảng phân vùng và ứng dụng, đồng thời xoá mật khẩu Wi-Fi và cài đặt cũ. Dùng cho lần cài đầu tiên.</p></div>
+      <div class="card"><h3>Cài từ đầu</h3><p>Từ firmware gốc của Metalio hoặc bất kỳ firmware nào khác. Ghi mới bootloader, bảng phân vùng và ứng dụng, đồng thời xóa mật khẩu Wi-Fi và cài đặt cũ. Dùng cho lần cài đầu tiên.</p></div>
       <div class="card"><h3>Cập nhật</h3><p>Cho máy Plus đang chạy firmware này. Chỉ ghi phần ứng dụng, giữ nguyên cài đặt. Cập nhật qua <a href="#wifi">Wi-Fi</a> cũng được.</p></div>
       <div class="card"><h3>Sao lưu / Khôi phục</h3><p>Lưu toàn bộ 16 MB flash ra một tệp, hoặc ghi tệp đó trở lại đúng máy đã tạo ra nó (kiểm tra theo địa chỉ MAC).</p></div>
     </div>
     <h3>Về bản sao lưu</h3>
-    <p>Thông số hiệu chỉnh màn hình (VCOM) được nhà máy ghi vào chip Bluetooth của Plus, không phải vào flash. Vì vậy cài từ đầu không làm mất gì máy cần để hiển thị đẹp, và bản sao lưu là tuỳ chọn. Chip của một số máy không có bản ghi này: trên những máy đó, <b>Cài đặt → Hiển thị → Hiệu chỉnh màn hình → VCOM màn hình</b> sẽ đo giá trị (hoặc nhận con số in trên nhãn của tấm màn hình) và lưu lại.</p>
+    <p>Thông số hiệu chỉnh màn hình (VCOM) được nhà máy ghi vào chip Bluetooth của Plus, không phải vào flash. Vì vậy cài từ đầu không làm mất gì máy cần để hiển thị đẹp, và bản sao lưu là tùy chọn. Chip của một số máy không có bản ghi này: trên những máy đó, <b>Cài đặt → Hiển thị → Hiệu chỉnh màn hình → VCOM màn hình</b> sẽ đo giá trị (hoặc nhận con số in trên nhãn của tấm màn hình) và lưu lại.</p>
     <p>Nhưng bản sao lưu là cách <b>duy nhất</b> để quay về firmware gốc của Metalio: Metalio không cho tải firmware này. Nếu bỏ qua, bạn chấp nhận rằng không thể quay về firmware gốc từ trang này. Hãy cất tệp <code>.bin</code> cùng tệp <code>.sha256</code> đi kèm ở nơi an toàn.</p>
     <h3>Trước khi nạp</h3>
     <ul>
@@ -87,11 +87,11 @@
     </ul>
 
     <h2 id="sd-card">Từ thẻ SD</h2>
-    <p>Cho máy đang chạy firmware này, CrossInk hoặc CrossPoint. Cách này dùng được cả với máy bị khoá USB.</p>
+    <p>Cho máy đang chạy firmware này, CrossInk hoặc CrossPoint. Cách này dùng được cả với máy bị khóa USB.</p>
     <ol class="steps">
       <li>Tải tệp <code>.bin</code> cho dòng máy của bạn (xem <a href="#downloads">Tải về</a>).</li>
       <li>Đặt tệp vào <b>thư mục gốc</b> (root) của thẻ SD. Tắt máy rồi dùng đầu đọc thẻ, hoặc trên X4 Pro, X4 Classic, Metalio Plus thì dùng <b>Ổ USB</b>, hoặc gửi tệp bằng <b>Chuyển tệp</b> từ trình duyệt.</li>
-      <li>Không định dạng (format) thẻ và không xoá hay thay thư mục nào: sách, cài đặt và save Pokémon của bạn nằm ở đó.</li>
+      <li>Không định dạng (format) thẻ và không xóa hay thay thư mục nào: sách, cài đặt và save Pokémon của bạn nằm ở đó.</li>
       <li>Trên máy đọc, mở <b>Cài đặt → Hệ thống → Cập nhật → Cập nhật chương trình cơ sở thẻ SD</b> (trên CrossInk hoặc CrossPoint: <b>Cài đặt → Hệ thống → Cập nhật chương trình cơ sở thẻ SD</b>), chọn tệp và xác nhận.</li>
       <li>Sau đó chỉ để lại đúng một tệp firmware <code>.bin</code> trên thẻ, để không bao giờ chọn nhầm bản cũ.</li>
     </ol>
@@ -120,7 +120,7 @@
     <ul>
       <li><b>Máy nào có bản sao lưu:</b> trang nạp qua web → <b>Khôi phục bản sao lưu</b> (Metalio Plus), hoặc ghi bản sao lưu bằng esptool tại địa chỉ <code>0x0</code>.</li>
       <li><b>Máy Xteink:</b> CrossPoint và CrossInk cài giống hệt firmware này: từ thẻ SD, hoặc bằng <a href="https://crosspointreader.com/#flash-tools">trang nạp của CrossPoint</a>, nơi cũng có firmware gốc của Xteink.</li>
-      <li><b>Máy bị khoá USB</b> chỉ nhận firmware qua thẻ SD hoặc Wi-Fi khi đã chạy một firmware bên thứ ba. Chỉ chuyển sang firmware có cập nhật qua thẻ SD hoặc Wi-Fi, nếu không bạn có thể không còn đường quay lại. Xem <a href="locked.html">Máy bị khoá USB</a>.</li>
+      <li><b>Máy bị khóa USB</b> chỉ nhận firmware qua thẻ SD hoặc Wi-Fi khi đã chạy một firmware bên thứ ba. Chỉ chuyển sang firmware có cập nhật qua thẻ SD hoặc Wi-Fi, nếu không bạn có thể không còn đường quay lại. Xem <a href="locked.html">Máy bị khóa USB</a>.</li>
     </ul>
 
     <h2 id="downloads">Tải về</h2>
