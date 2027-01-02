@@ -434,6 +434,7 @@ class InputManager {
   uint8_t* touchQueueStorage = nullptr;
   std::atomic<bool> touchWorkerStop{false};
   std::atomic<bool> touchWorkerRunning{false};
+  std::atomic<bool> touchWorkerPaused{false};  // xteink-pokemon: while the touch chip is being reset
   std::atomic<bool> touchQueueOverflow{false};
   std::atomic<uint32_t> touchGeneration{0};
   std::atomic<uint16_t> polledPlusButtons{0xFFFF};

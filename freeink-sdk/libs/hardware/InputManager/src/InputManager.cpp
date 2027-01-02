@@ -413,11 +413,25 @@ void InputManager::discardBufferedTouch() {
 #endif
 }
 
+#if FREEINK_TOUCH_FT6336U
+// Pattern A: all four bytes identical (0xE6/E7/E2/01/03).
+// Pattern B: last three bytes identical but first differs (e.g. 07 03 03 03) —
+// produces rawX=1795 or rawY=771 which are impossibly out of range and generate
+// phantom touches at the corner of the screen.
+static bool ft6336GarbageFrame(const uint8_t* data) {
+  const bool uniformGarbage =
+      (data[3] == data[4] && data[3] == data[5] && data[3] == data[6]) || (data[4] == data[5] && data[4] == data[6]);
+  const int oneCount = (data[3] == 0x01) + (data[4] == 0x01) + (data[5] == 0x01) + (data[6] == 0x01);
+  const bool stuckOneGarbage = data[0] == 0x01 && data[1] == 0x01 && (data[2] & 0x0F) == 0x01 && oneCount >= 3;
+  return uniformGarbage || stuckOneGarbage;
+}
+#endif
+
 #if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
 void InputManager::bufferedTouchTask(void* self) {
   auto* input = static_cast<InputManager*>(self);
   while (!input->touchWorkerStop.load()) {
-    input->captureTouchSample();
+    if (!input->touchWorkerPaused.load()) input->captureTouchSample();
     const uint32_t now = millis();
     if (static_cast<int32_t>(now - input->plusKeysPolledAt) >= 50) {
       input->plusKeysPolledAt = now;
@@ -466,7 +480,9 @@ uint8_t InputManager::serviceBufferedTouch() {
   BufferedTouchSample sample{};
   for (unsigned i = 0; i < TOUCH_QUEUE_LENGTH && xQueueReceive(touchQueue, &sample, 0) == pdTRUE; ++i) {
     if (sample.generation != touchGeneration.load()) continue;
-    if (bufferedTouchWaitRelease) {
+    // xteink-pokemon: a chip stuck on garbage contacts never "lifts": its frames go on to the repair in pollFt6336u.
+    const bool garbageContact = sample.ok && (sample.data[2] & 0x0F) != 0 && ft6336GarbageFrame(sample.data);
+    if (bufferedTouchWaitRelease && !garbageContact) {
       if (sample.ok) {
         bufferedTouchWaitRelease = freeink::metalio_plus::ft6336ActiveContacts(sample.data, sizeof(sample.data)) != 0;
         bufferedTouchWaitSince = sample.atMs;
@@ -3195,8 +3211,18 @@ void InputManager::plusTouchResetCheck(const unsigned long now, const bool gotDa
   const bool busy = !lock.try_lock();  // held by an e-ink push or a power-up
   if (!busy) lock.unlock();
   if (!s_plusReset.shouldReset(static_cast<uint32_t>(now), busy)) return;
+#if FREEINK_TOUCH_FT6336U
+  // xteink-pokemon: no sampling while the chip restarts: every failed read would rebuild the shared bus, and count
+  // towards the next reset.
+  touchWorkerPaused = true;
+#endif
   const bool pulsed = plusPulseTouchReset(BoardConfig::ACTIVE.touch.i2cAddress);
   const int back = plusEnsureTouchConfig(true, "reset");
+#if FREEINK_TOUCH_FT6336U
+  ++touchGeneration;
+  if (touchQueue) xQueueReset(touchQueue);
+  touchWorkerPaused = false;
+#endif
   s_plusReset.record(static_cast<uint32_t>(now));
   s_plusGarbageRun = 0;
   esp_rom_printf("[touch] Plus reset n=%u pulsed=%d config=%d\n", static_cast<unsigned>(s_plusReset.total), pulsed, back);
@@ -3379,7 +3405,8 @@ void InputManager::pollFt6336u(const unsigned long now) {
   if (!replayBuffered && static_cast<int32_t>(now - touchReadAt) < 0) return;
   if (!replayBuffered) touchReadAt = now + TOUCH_SAMPLE_DELAY_MS;
 #if FREEINK_DEVICE_METALIO_PLUS
-  if (!replayBuffered && !touchPressed && now - s_plusConfigAt >= 30000) {
+  // xteink-pokemon: replayed samples too, or the queue would end these checks.
+  if (!touchPressed && now - s_plusConfigAt >= 30000) {
     s_plusConfigAt = now;
     plusEnsureTouchConfig(false, "periodic");
   }
@@ -3481,20 +3508,13 @@ void InputManager::pollFt6336u(const unsigned long now) {
 #endif
     return;
   }
-  // Reject garbage frames. Pattern A: all four bytes identical (0xE6/E7/E2/01/03).
-  // Pattern B: last three bytes identical but first differs (e.g. 07 03 03 03) —
-  // produces rawX=1795 or rawY=771 which are impossibly out of range and generate
-  // phantom touches at the corner of the screen.
-  const bool uniformGarbage =
-      (data[3] == data[4] && data[3] == data[5] && data[3] == data[6]) || (data[4] == data[5] && data[4] == data[6]);
-  const int oneCount = (data[3] == 0x01) + (data[4] == 0x01) + (data[5] == 0x01) + (data[6] == 0x01);
-  const bool stuckOneGarbage = data[0] == 0x01 && data[1] == 0x01 && (data[2] & 0x0F) == 0x01 && oneCount >= 3;
+  const bool garbage = ft6336GarbageFrame(data);
 #if FREEINK_DEVICE_METALIO_PLUS
   // A chip stuck on garbage (brown-out, ESD): check its registers once per run of 100.
-  s_plusGarbageRun = (uniformGarbage || stuckOneGarbage) && data[2] != 0 ? s_plusGarbageRun + 1 : 0;
+  s_plusGarbageRun = garbage && data[2] != 0 ? s_plusGarbageRun + 1 : 0;
   if (s_plusGarbageRun == 100) plusEnsureTouchConfig(true, "garbage");
 #endif
-  if (uniformGarbage || stuckOneGarbage) {
+  if (garbage) {
 #if FREEINK_DEVICE_METALIO_PLUS
     releaseStaleContact();
 #else
