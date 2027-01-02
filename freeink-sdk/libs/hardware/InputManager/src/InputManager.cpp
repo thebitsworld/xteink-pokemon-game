@@ -393,9 +393,9 @@ void InputManager::endBufferedTouch() {
 #endif
 }
 
-void InputManager::discardBufferedTouch() {
+bool InputManager::discardBufferedTouch() {
 #if FREEINK_DEVICE_METALIO_PLUS && FREEINK_TOUCH_FT6336U
-  if (!touchQueue) return;
+  if (!touchQueue) return false;
   ++touchGeneration;
   xQueueReset(touchQueue);
   bufferedTouchWaitRelease = true;
@@ -410,6 +410,9 @@ void InputManager::discardBufferedTouch() {
   multiTouchSwipeEvent = multiTouchRotationEvent = multiTouchPinchEvent = false;
   plusContactConfirmed = plusSwipeAwaitingLift = false;
   resetMultiTouchGesture();
+  return true;
+#else
+  return false;
 #endif
 }
 

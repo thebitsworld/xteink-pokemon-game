@@ -25,7 +25,7 @@ class InputManager {
   // Metalio Plus: sample raw FT6336 frames in the background; update() remains the state-machine owner.
   bool beginBufferedTouch();
   void endBufferedTouch();
-  void discardBufferedTouch();
+  bool discardBufferedTouch();  // false: nothing is buffered here
   // A4: stop touch and release the shared I2C bus after all other bus users finish.
   bool prepareForDeepSleep();
   uint8_t getState();

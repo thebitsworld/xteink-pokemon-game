@@ -189,7 +189,7 @@ uint32_t HalGPIO::buttonSampleTime() const { return InputWake::capturing() ? but
 bool HalGPIO::hasPendingButtonInput() const { return InputWake::hasPendingButtons() || inputMgr.isDebouncePending(); }
 
 bool HalGPIO::prepareForDeepSleep() { return inputMgr.prepareForDeepSleep(); }
-void HalGPIO::discardBufferedTouch() { inputMgr.discardBufferedTouch(); }
+bool HalGPIO::discardBufferedTouch() { return inputMgr.discardBufferedTouch(); }
 
 bool HalGPIO::hasToggleSwitch() const { return inputMgr.hasToggleSwitch(); }
 

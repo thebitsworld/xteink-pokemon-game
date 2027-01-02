@@ -102,7 +102,14 @@ class MappedInputManager {
 #endif
 
   void update() const;
-  void discardBufferedTouch() const { gpio.discardBufferedTouch(); }
+  // Metalio Plus: touches not handled yet belong to the screen that closes. The finger still down, if any, does
+  // nothing until it lifts, so a tap suppression waiting for that lift is over too.
+  void discardBufferedTouch() const {
+    [[maybe_unused]] const bool discarded = gpio.discardBufferedTouch();
+#if CROSSINK_APP_CAP_TOUCH
+    if (discarded) suppressTouchTap = false;
+#endif
+  }
   void suppressNextBackRelease() { releaseSuppression.suppressBack(); }
   void suppressNextConfirmRelease() { releaseSuppression.suppressConfirm(); }
   void suppressNextPowerRelease() { releaseSuppression.suppressPower(); }

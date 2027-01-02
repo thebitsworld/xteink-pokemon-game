@@ -718,6 +718,7 @@ void ActivityManager::processPendingActivities() {
 
       // Destroy the current activity
       exitActivity(lock);
+      mappedInput.discardBufferedTouch();
       pendingAction = PendingAction::None;
 
       if (stackActivities.empty()) {
@@ -1068,6 +1069,7 @@ void ActivityManager::enterCurrentActivity() {
   tab_screens::screenEntered(currentActivity->name.c_str());
   const uint32_t startedAt = millis();
   currentActivity->onEnter();
+  mappedInput.discardBufferedTouch();  // taps made while it opened were aimed at the screen before
   const uint32_t enterMs = millis() - startedAt;
   if (enterMs >= 50) LOG_INF("ACT", "Entered %s: onEnter %lu ms", currentActivity->name.c_str(), static_cast<unsigned long>(enterMs));
   RenderLock lock;
