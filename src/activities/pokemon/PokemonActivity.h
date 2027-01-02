@@ -125,6 +125,7 @@ class PokemonActivity final : public Activity {
   // audit-round6.md item 2.6.
   void openNickname(uint32_t recordId, bool starter, Screen cancelScreen,
                     bool routeSuccessThroughPendingEvent = true);
+  void finishEvolution(pokemon::PendingEvent pending, bool evolve);
   void finishStarter(const char* nickname);
   void showMessage(const char* message, Screen returnScreen);
   void buildUi(freeink::ui::FreeInkApp<24, 8>::ScreenType& screen);
