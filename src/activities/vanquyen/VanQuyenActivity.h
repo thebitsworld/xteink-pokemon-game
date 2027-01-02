@@ -175,6 +175,7 @@ class VanQuyenActivity final : public Activity {
   bool stripShown() const;
   int stripHeight() const;
   int drawPageStrip(int top);
+  static constexpr int STRIP_GAP = 6;  // clear of the line under the title
   static constexpr int STRIP_PAD = 8;
   void drawHints();
   // "Kiếp 2 · Tán Tiên" after a chuyển thế; false (nothing written) in the first life.
