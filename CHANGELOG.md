@@ -67,6 +67,14 @@
   are made again.
 - **Picking a Bluetooth device just as it reconnects by itself** keeps it connected; it could end up not working until
   connected again.
+- **Changing the sound output while an audiobook, read aloud or an AI answer plays** (Metalio E-INK4 Plus), or losing the
+  Bluetooth headphones: the sound pauses where it was and goes on from there when resumed, on the output set then. It could
+  restart the reader. The voice assistant ends its conversation and says why.
+- **Reminders on a sleeping Metalio E-INK4 Plus** also ring while it is on a charger, and after it is unplugged. Pressing Power
+  just as it goes into standby wakes it instead of switching it off, and a long sync or layout before sleep no longer makes a
+  reminder late.
+- **Laying out books while charging**: a book that crashes the reader is left out the next time, until the book or the firmware
+  changes; the others go on.
 
 ## [2.21.0] - 2026-12-29
 
