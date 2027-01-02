@@ -102,6 +102,12 @@ int64_t minutesToNext() {
   return at - now - 1;  // the rest of this minute counts apart (deskpower::msToNextMinute)
 }
 
+uint64_t sleepMsToNext(const uint32_t minuteLeftMs) {
+  int64_t now = 0;
+  if (!nowLocalMinute(&now)) return 0;
+  return desk::sleepMsToNext(list(), std::max(lastChecked(now), now - kLookBackMinutes), now, minuteLeftMs);
+}
+
 bool takeDue(std::vector<Due>* out) {
   // Once a second is plenty.
   if (millis() - s_lastPollMs < 1000) return false;

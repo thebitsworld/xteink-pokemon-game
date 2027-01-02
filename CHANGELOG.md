@@ -72,6 +72,14 @@
   connected again.
 - **Quick taps on the Metalio E-INK4 Plus** are no longer lost while the reader is busy: touch is now read in the background.
   By houserule ([#7](https://github.com/thebitsworld/xteink-pokemon-game/pull/7)), from the upstream SDK.
+- **Changing the sound output while an audiobook, read aloud or an AI answer plays** (Metalio E-INK4 Plus), or losing the
+  Bluetooth headphones for more than a moment: the sound pauses where it was and goes on from there when resumed, on the
+  output set then. It could restart the reader, or play on to nobody. A paused AI answer no longer keeps the reader awake. The voice assistant ends its conversation and says why.
+- **Reminders on a sleeping Metalio E-INK4 Plus** also ring while it is on a charger, and after it is unplugged. Pressing Power
+  just as it goes into standby wakes it instead of switching it off, and a sync or layout before sleep no longer makes a
+  reminder late or skips it: laying out books ends when one is due.
+- **Laying out books while charging**: a book that crashes the reader twice is left out from then on, until the book or the
+  firmware changes; the others go on.
 
 ## [2.21.0] - 2026-12-29
 

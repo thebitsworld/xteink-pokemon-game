@@ -8,7 +8,9 @@
 // Ownership: the main loop calls every method except the status getters, which any task may call. While a session
 // is open two FreeRTOS tasks run. The synthesis task takes queued utterances, turns text into speech, runs it through
 // the speed pipeline and puts 16 kHz PCM in a message buffer. The output task opens the speaker, takes the PCM out
-// and keeps a short queue (about 0.4 s) in plusaudio, so playing() follows what is heard.
+// and keeps a short queue (about 0.4 s) in plusaudio, so playing() follows what is heard. When the output is changed or
+// lost it pauses the session (never on through the speaker by itself); resume() goes on with what was not heard, on the
+// output set then.
 //
 // The caller (the reader) owns the text and the position. It keeps a few utterances queued and reads playing() to
 // follow the sentence being spoken. After a jump it calls flush() and queues the new text; ids from an older

@@ -303,7 +303,8 @@ void TakeCapture(int frames) {
 // The next `frames` of the play queue into s_tx_buf (silence where it runs short); returns the samples taken.
 size_t FillTx(int frames) {
     if (s_flush.exchange(false)) s_play.drop();
-    const size_t n = s_play.pop(s_mono, frames);
+    // xteink-pokemon: headphones that dropped out get silence; the samples wait for them, or for the stream's end.
+    const size_t n = s_tx_paced.load() && plus_headset::dropped() ? 0 : s_play.pop(s_mono, frames);
     const int32_t gain = static_cast<int32_t>(std::lround(std::pow(s_volume.load() / 100.0, 2) * 65536.0));
     // xteink-pokemon: with USB-C earbuds in use the speaker gets silence and the samples go to USB, the I2S clock
     // still pacing this loop (and the microphone).

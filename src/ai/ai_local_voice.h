@@ -28,6 +28,9 @@ class AiLocalVoice {
   void stop();
   /** Loading, speaking or with sentences still to speak. */
   bool speaking() const;
+  /** The sound output was changed or lost: resume() goes on from there. */
+  bool paused() const;
+  void resume();
   /** Less than `ms` of speech is ready while more is coming (the screen waits with a refresh then). */
   bool bufferBelow(uint32_t ms) const;
   /** Why it stopped or never started ("" while fine). */

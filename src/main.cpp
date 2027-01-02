@@ -1311,7 +1311,7 @@ void mirrorWakeSettingsToNvs() {
 static void setChargeWake([[maybe_unused]] const bool on, [[maybe_unused]] const uint64_t reminderWakeMs = 0) {
 #ifndef SIMULATOR
 #if FREEINK_DEVICE_METALIO_PLUS
-  // On a cable the Plus stays awake with the panel off afterwards, and that wait knows no reminder.
+  // Not beside a reminder: the boot for the books may take hours, in which nothing rings.
   HalPowerManager::setChargeWake(
       on && !charging_layout::standbyRingsFor(reminderWakeMs, SETTINGS.plusStandbyPowerOffSeconds()));
 #else
@@ -1332,13 +1332,14 @@ static void preparePlusStandby([[maybe_unused]] const uint64_t reminderWakeMs) {
 #endif
 }
 
-// How long until the next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none.
+// How long until the next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none. One that came
+// due on the way to sleep, when nothing rings any more, wakes it at once.
 static uint64_t msToNextReminder() {
 #if CROSSINK_DESK && CROSSINK_REMINDERS
-  const int64_t minutes = reminders::minutesToNext();
-  if (minutes >= 0) return static_cast<uint64_t>(minutes) * 60000ULL + deskpower::msToNextMinute() + 2000;
-#endif
+  return reminders::sleepMsToNext(deskpower::msToNextMinute());
+#else
   return 0;
+#endif
 }
 
 // Enter deep sleep mode
@@ -1446,7 +1447,6 @@ void enterDeepSleep(bool fromTimeout) {
   autosync::stop();                  // and a sync that a book started
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
-  const uint64_t reminderWakeMs = msToNextReminder();
   // Read by the Game Boy activity's onExit() (run by goToSleep() below), which
   // then saves the game for the next wake.
   APP_STATE.lastSleepFromGameBoy = activityManager.isGameBoyActivity();
@@ -1516,6 +1516,8 @@ void enterDeepSleep(bool fromTimeout) {
 #if FREEINK_DEVICE_METALIO_PLUS
   plus_battery_history::onSleep();  // the battery page's history: the level as the screen goes off
 #endif
+  // Counted from here on, so not before what may take long (the sync on sleep); the layout below stops for it.
+  [[maybe_unused]] uint64_t reminderWakeMs = msToNextReminder();
 #if !FREEINK_DEVICE_PICCO
   // On a charger: lay out the books being read before the card goes down (PLAN 212, off by default). Nothing needs the
   // frame buffer from here on.
@@ -1524,15 +1526,17 @@ void enterDeepSleep(bool fromTimeout) {
     Frontlight.setOn(false);  // the saved preference stays
     storageSleepLock.reset();
     charging_layout::forgetTries();
-    const auto layoutEnd = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES);
+    const auto layoutEnd = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES,
+                                                charging_layout::Trigger::GoingToSleep, reminderWakeMs);
     wokenWhileCharging = layoutEnd == charging_layout::End::Woken;
-    setChargeWake(charging_layout::watchAgain(layoutEnd), reminderWakeMs);
 #ifndef SIMULATOR
     if (layoutEnd == charging_layout::End::Stuck || layoutEnd == charging_layout::End::StuckWoken) {
       usbSleepWakeToken.arm();
       ESP.restart();
     }
 #endif
+    reminderWakeMs = msToNextReminder();
+    setChargeWake(charging_layout::watchAgain(layoutEnd), reminderWakeMs);
     if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
   }
 #endif
@@ -1832,7 +1836,8 @@ static void runChargeBoot(const bool afterCrash, const bool powerFailed) {
       Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, false);
       setupDisplayAndFonts(true, true, true);
       displayUp = true;
-      end = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES, charging_layout::Trigger::PluggedInAsleep);
+      end = charging_layout::run(renderer, READER_RENDER_TASK_STACK_BYTES, charging_layout::Trigger::PluggedInAsleep,
+                                 msToNextReminder());
       if (end == End::Stuck || end == End::StuckWoken) {
         // Without the press the mark stays: the next boot goes back to sleep.
         if (end == End::StuckWoken) {
@@ -2025,8 +2030,9 @@ void setup() {
     if (!x3ChargeBoot && !pressed) {
       LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
       power_wake_log::noteSleepAgain(millis());
-      // Not on the Plus: the card is not up, so a reminder that must come first is not known here.
-      setChargeWake(chargeLayoutOn && !FREEINK_DEVICE_METALIO_PLUS);
+      // Never the Plus, which could not arm a reminder here (the card is not up): its Power key is no pin, so the check
+      // above always says yes, and its standby sorts out its own wakes with the reminder still armed (HalPowerManager).
+      setChargeWake(chargeLayoutOn);
       powerManager.startDeepSleep(gpio);
     }
   }

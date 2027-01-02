@@ -15,6 +15,7 @@
 #include <freertos/idf_additions.h>
 #include <freertos/task.h>
 
+#include "audio/SpeakerFeed.h"
 #include "platform/PlusAudio.h"
 #include "platform/PlusAutoOutput.h"
 #if CROSSINK_AUDIOBOOK
@@ -81,6 +82,7 @@ bool AiSpeaker::Start(PcmRing* ring) {
     ring_ = ring;
     finish_ = false;
     stop_ = false;
+    paused_ = false;
     failed_ = false;
     running_ = true;
     TaskHandle_t t = nullptr;
@@ -103,37 +105,55 @@ void AiSpeaker::Stop() {
 
 void AiSpeaker::Task(void* arg) {
     auto* self = static_cast<AiSpeaker*>(arg);
+    constexpr size_t kQueueTarget = plusaudio::kRate * 2;  // the answer screen redraws only with a second queued
+    auto* kept = static_cast<int16_t*>(
+        heap_caps_malloc((kQueueTarget + 480) * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    speaker::Feed feed;  // what the ring gave and was not heard yet
+    feed.begin(kept, kQueueTarget + 480);
     // xteink-pokemon: USB-C earbuds or the saved Bluetooth headphones when they are there, else the speaker; at the
-    // start, while the first sentence is still being fetched (the ring holds 90 s).
-    plus_auto_output::choose(true, &self->stop_);
-    bool open = false;
+    // start, while the first sentence is still being fetched (the ring holds 90 s). Not in this task: its stack is in
+    // PSRAM, and the saved headphones are in NVS.
+    bool open = kept != nullptr && plus_auto_output::openFromTask(true, self->stop_);
+    if (!open) self->failed_ = true;
     int16_t frame[480];
-    while (!self->stop_.load()) {
-        const size_t queued = self->ring_->Size();
-        if (queued == 0) {
-            if (self->finish_.load()) break;
-            self->playing_ = open && plusaudio::playPending() > 0;
-            vTaskDelay(pdMS_TO_TICKS(20));
+    speaker::StallWatch stall;
+    while (open && !self->stop_.load()) {
+        const size_t pending = plusaudio::playPending();
+        if (!plusaudio::isOpen()) {
+            ESP_LOGW(TAG, "the output closed under the answer: paused");
+            feed.lost();
+            self->playing_ = false;
+            self->paused_ = true;
+            while (self->paused_.load() && !self->stop_.load()) vTaskDelay(pdMS_TO_TICKS(20));
+            open = plus_auto_output::openFromTask(false, self->stop_);
+            if (!open) self->failed_ = true;
             continue;
         }
-        if (!open) {
-            if (!plusaudio::open()) {
-                ESP_LOGW(TAG, "audio path did not open");
-                self->failed_ = true;
-                break;
-            }
-            open = true;
+        if (stall.stalled(pending, static_cast<uint32_t>(esp_timer_get_time() / 1000))) {
+            ESP_LOGW(TAG, "the output plays nothing any more");
+            plusaudio::close();
+            continue;
         }
-        const size_t n = self->ring_->Pop(frame, sizeof(frame) / sizeof(frame[0]));
-        size_t sent = 0;
-        while (sent < n && !self->stop_.load()) sent += plusaudio::write(frame + sent, n - sent, 100);
-        self->playing_ = true;
+        feed.heard(pending);
+        self->playing_ = pending > 0;
+        if (feed.waiting() == 0) feed.push(frame, self->ring_->Pop(frame, std::min<size_t>(480, feed.room())));
+        const int16_t* pcm = nullptr;
+        const size_t n = pending < kQueueTarget ? feed.next(pcm) : 0;
+        if (n > 0) {
+            const size_t sent = plusaudio::write(pcm, n, 100);
+            feed.sent(sent);
+            if (sent > 0) continue;
+        } else if (self->finish_.load() && pending == 0 && feed.waiting() == 0 && self->ring_->Size() == 0) {
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
     }
     if (open) {
         if (self->stop_.load()) plusaudio::playFlush();
-        plusaudio::playFinish(self->stop_.load() ? 200 : 3000);
+        plusaudio::playFinish(200);
         plusaudio::close();
     }
+    heap_caps_free(kept);
     self->playing_ = false;
     self->running_ = false;
     vTaskSuspend(nullptr); // deleted by Stop()

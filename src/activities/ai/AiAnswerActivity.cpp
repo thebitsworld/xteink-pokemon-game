@@ -73,13 +73,40 @@ void AiAnswerActivity::onEnter() {
   startJob();
 }
 
-bool AiAnswerActivity::preventAutoSleep() { return (job && !doneSeen) || speakingNow(); }
+bool AiAnswerActivity::preventAutoSleep() {
+  // A paused voice leaves the job unfinished for as long as its sound does not fit in the queue.
+  if (voicePaused() && (!job || job->Get().textDone)) return false;
+  return (job && !doneSeen) || speakingNow();
+}
 
 bool AiAnswerActivity::speakingNow() const {
 #if CROSSINK_TTS
   if (localVoice.speaking()) return true;
 #endif
   return job && job->Get().speaking;
+}
+
+bool AiAnswerActivity::voicePaused() const {
+#if CROSSINK_TTS
+  if (localVoice.paused()) return true;
+#endif
+  return job && job->Get().voicePaused;
+}
+
+// The voice paused because the sound output was changed or lost: a button goes on, in the place of the action.
+void AiAnswerActivity::offerResume() {
+  const bool paused = voicePaused();
+  if (paused == (action == Action::ResumeVoice)) return;
+  if (paused) {
+    actionBefore = action;
+    labelBefore = actionLabel;
+    action = Action::ResumeVoice;
+    actionLabel = tr(STR_AI_RESUME_VOICE);
+  } else {
+    action = actionBefore;
+    actionLabel = labelBefore;
+  }
+  requestUpdate();
 }
 
 void AiAnswerActivity::stopSpeaking() {
@@ -213,6 +240,14 @@ void AiAnswerActivity::runAction() {
     case Action::AskOther:
       startJob(false, otherVendor);
       break;
+    case Action::ResumeVoice:
+#if CROSSINK_TTS
+      if (localVoice.paused()) localVoice.resume();
+#endif
+#if CROSSINK_AI_SPEAK
+      if (job) job->ResumeVoice();
+#endif
+      break;
     case Action::None:
       break;
   }
@@ -334,6 +369,7 @@ void AiAnswerActivity::loop() {
 #if CROSSINK_TTS
   localVoice.tick();
 #endif
+  offerResume();
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
       TouchHeaderBackButton::wasTapped(mappedInput, header)) {
     finish();

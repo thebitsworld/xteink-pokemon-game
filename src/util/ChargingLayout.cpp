@@ -1,5 +1,6 @@
 #include "ChargingLayout.h"
 
+#include <AppVersion.h>
 #include <Arduino.h>
 #include <Epub/Section.h>
 #include <FsHelpers.h>
@@ -36,9 +37,35 @@ struct Job {
   std::atomic<bool> finished{false};
   uint32_t books = 0;    // looked at
   uint32_t skipped = 0;  // given up on
+  uint32_t leftOut = 0;  // crashed earlier
+  bool cardFailed = false;
   EpubReaderActivity::BookLayoutCount count;
 };
 Job job;
+
+bool writeTries(const Tries& tries) {
+  HalFile file = Storage.open(TRIES_PATH, O_WRONLY | O_CREAT | O_TRUNC);
+  if (!file) return false;
+  const bool written = file.write(reinterpret_cast<const uint8_t*>(&tries), sizeof(tries)) == sizeof(tries);
+  const bool synced = file.sync();
+  return file.close() && written && synced;
+}
+
+Tries readTries() {
+  Tries tries;
+  if (!Storage.exists(TRIES_PATH)) return tries;
+  HalFile file = Storage.open(TRIES_PATH, O_RDONLY);
+  if (!file || file.read(&tries, sizeof(tries)) != static_cast<int>(sizeof(tries)) || !tries.valid()) {
+    tries = {};
+    tries.running = 1;  // cut short while it was written: as a try that never ended
+  }
+  return tries;
+}
+
+uint32_t keyOf(const std::string& path) {
+  HalFile file = Storage.open(path.c_str(), O_RDONLY);
+  return bookKey(path.c_str(), file ? file.fileSize64() : 0, file ? file.modificationTime() : 0, AppVersion::gitSha());
+}
 
 void layOutBooks() {
   // Fonts and layout work under the render lock, which belongs to a task: this one's, never the caller's.
@@ -50,19 +77,38 @@ void layOutBooks() {
   const auto books = booksInOrder(APP_STATE.openEpubPath, RECENT_BOOKS.getBooks(), wanted);
   SectionBuildOptions options;
   options.shouldCancel = [](void*) { return job.stop.load(std::memory_order_relaxed); };
+  Tries tries = readTries();
+  tries.settleBook();
   uint32_t failedInARow = 0;
   for (const auto& path : books) {
-    if (job.stop.load()) return;
+    if (job.stop.load()) break;
+    const uint32_t key = keyOf(path);
+    if (tries.leavesOut(key)) {
+      LOG_INF(TAG, "Left out, it crashed or hung twice: %s", path.c_str());
+      ++job.leftOut;
+      continue;
+    }
+    // On the card before the book is touched: a crash leaves it there.
+    tries.book = key;
+    if (!writeTries(tries)) {
+      job.cardFailed = true;
+      return;
+    }
     ++job.books;
     LOG_INF(TAG, "Book %u of %u: %s", static_cast<unsigned>(job.books), static_cast<unsigned>(books.size()),
             path.c_str());
     if (EpubReaderActivity::layOutBook(path, *job.renderer, options, job.count)) {
       failedInARow = 0;
+      if (!job.stop.load()) tries.finished(key);
       continue;
     }
     ++job.skipped;
     // Two books that fail one after the other point to the card or the memory, not to the books.
-    if (++failedInARow >= 2) return;
+    if (++failedInARow >= 2) break;
+  }
+  if (tries.book != 0) {
+    tries.book = 0;
+    job.cardFailed = !writeTries(tries);
   }
 }
 
@@ -81,40 +127,19 @@ const char* endName(const End end) {
     case End::Woken:
       return "woken";
     case End::TimedOut:
-      return "time limit";
+      return "time limit or reminder";
+    case End::CardFailed:
+      return "card failure";
     default:
       return "-";
   }
 }
 
-bool writeTries(const Tries& tries) {
-  HalFile file = Storage.open(TRIES_PATH, O_WRONLY | O_CREAT | O_TRUNC);
-  if (!file) return false;
-  const uint8_t bytes[2] = {tries.count, tries.running};
-  const bool written = file.write(bytes, sizeof(bytes)) == sizeof(bytes);
-  const bool synced = file.sync();
-  return file.close() && written && synced;
-}
-
-Tries readTries() {
-  Tries tries;
-  if (!Storage.exists(TRIES_PATH)) return tries;
-  HalFile file = Storage.open(TRIES_PATH, O_RDONLY);
-  uint8_t bytes[2] = {};
-  if (!file || file.read(bytes, sizeof(bytes)) != static_cast<int>(sizeof(bytes))) {
-    tries.running = 1;  // cut short while it was written: as a try that never ended
-    return tries;
-  }
-  tries.count = bytes[0];
-  tries.running = bytes[1];
-  return tries;
-}
-
 void logRun(const Trigger trigger, const End end, const uint32_t ms, const uint32_t stopMs) {
   char line[220];
-  snprintf(line, sizeof(line), "%s%s: %lus, books %u (gave up %u), chapters %u new %u ready %u failed, %u pages, stop %lums",
+  snprintf(line, sizeof(line), "%s%s: %lus, books %u (gave up %u, left out %u), chapters %u new %u ready %u failed, %u pages, stop %lums",
            trigger == Trigger::PluggedInAsleep ? "plugged in asleep, " : "", endName(end), static_cast<unsigned long>(ms / 1000), static_cast<unsigned>(job.books),
-           static_cast<unsigned>(job.skipped), static_cast<unsigned>(job.count.built),
+           static_cast<unsigned>(job.skipped), static_cast<unsigned>(job.leftOut), static_cast<unsigned>(job.count.built),
            static_cast<unsigned>(job.count.ready), static_cast<unsigned>(job.count.failed),
            static_cast<unsigned>(job.count.pages), static_cast<unsigned long>(stopMs));
   note(line);
@@ -154,7 +179,11 @@ void endTry() {
 }
 
 void forgetTries() {
-  if (Storage.ready() && Storage.exists(TRIES_PATH)) Storage.remove(TRIES_PATH);
+  if (!Storage.ready() || !Storage.exists(TRIES_PATH)) return;
+  Tries tries = readTries();
+  if (tries.count == 0 && tries.running == 0) return;
+  tries.count = tries.running = 0;
+  writeTries(tries);
 }
 
 // When the press was made: the button capture hands it over later (after the card started, say).
@@ -178,13 +207,14 @@ bool powerWakes(const bool shortPressWakes) {
   return false;
 }
 
-End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger) {
+End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger, const uint64_t reminderMs) {
   if (!SETTINGS.layOutWhileCharging || !Storage.ready() || !gpio.isUsbConnected()) return End::NotRun;
 
   job.renderer = &renderer;
   job.stop = false;
   job.finished = false;
-  job.books = job.skipped = 0;
+  job.books = job.skipped = job.leftOut = 0;
+  job.cardFailed = false;
   job.count = {};
   const uint32_t startMs = millis();
   const auto orientation = renderer.getOrientation();
@@ -201,6 +231,7 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger)
                    trigger == Trigger::PluggedInAsleep);
   uint32_t cableReadMs = startMs;
   uint32_t stopAtMs = 0;
+  const uint32_t limitMs = runLimitMs(trigger == Trigger::PluggedInAsleep, reminderMs);
   while (!job.finished.load()) {
     delay(20);
     gpio.update();
@@ -211,7 +242,7 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger)
     } else if (end == End::Done && now - cableReadMs >= CABLE_READ_MS) {
       cableReadMs = now;
       if (cable.gone(gpio.isUsbConnected())) end = End::Unplugged;
-      else if (trigger == Trigger::PluggedInAsleep && now - startMs >= PLUGGED_IN_LIMIT_MS) end = End::TimedOut;
+      else if (limitMs != 0 && now - startMs >= limitMs) end = End::TimedOut;
     }
     if (end == End::Done) continue;
     if (!job.stop.exchange(true)) stopAtMs = now;
@@ -220,6 +251,7 @@ End run(GfxRenderer& renderer, const uint32_t stackBytes, const Trigger trigger)
       return end == End::Woken ? End::StuckWoken : End::Stuck;
     }
   }
+  if (end == End::Done && job.cardFailed) end = End::CardFailed;
   renderer.setOrientation(orientation);
   const uint32_t endMs = millis();
   logRun(trigger, end, endMs - startMs, job.stop.load() ? endMs - stopAtMs : 0);

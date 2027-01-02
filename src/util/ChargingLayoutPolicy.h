@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -12,16 +14,24 @@ enum class End : uint8_t {
   NotRun,  // off, no cable, no card
   Done,    // nothing left to lay out
   Unplugged,
-  TimedOut,    // Trigger::PluggedInAsleep only
+  TimedOut,    // runLimitMs
   Woken,       // Power: the reader must start again instead of going to sleep
   Stuck,       // it did not stop in time and still holds the card and the render lock: only a restart helps
   StuckWoken,  // the same, and Power was pressed
+  CardFailed,  // the book under way could not be marked on the card (Tries)
 };
 
 // --- The boot of a sleeping reader whose charger was plugged in (PLAN 260) ---
 
 // A charger signal that never goes away must not keep the reader awake.
 constexpr uint32_t PLUGGED_IN_LIMIT_MS = 2u * 60u * 60u * 1000u;
+
+// How long a layout may run, 0: as long as it takes. A reminder due in `reminderMs` (0: none) ends any.
+constexpr uint32_t runLimitMs(const bool pluggedInAsleep, const uint64_t reminderMs) {
+  const uint32_t limit = pluggedInAsleep ? PLUGGED_IN_LIMIT_MS : 0;
+  if (reminderMs == 0 || reminderMs > UINT32_MAX / 2 || (limit != 0 && reminderMs >= limit)) return limit;
+  return static_cast<uint32_t>(reminderMs);
+}
 
 struct BootFacts {
   bool enabled = false;       // layOutWhileCharging, mirrored in NVS
@@ -61,18 +71,80 @@ struct RunMark {
   static constexpr uint32_t MAGIC = 0xC1EAB260;
 };
 
-// Kept on the card, as the X3 and X4 lose RTC memory between two cables; forgotten when the reader is next used and
-// put to sleep. One that never ended (a crash, the battery gone) allows no other.
+// Kept on the card, as the X3 and X4 lose RTC memory between two cables, and written there as it is.
 struct Tries {
+  // The starts by a charger; forgotten when the reader is next used and put to sleep. One that never ended (a crash, the
+  // battery gone) allows no other.
   static constexpr uint8_t MAX = 5;
   uint8_t count = 0;
   uint8_t running = 0;
   constexpr bool another() const { return running == 0 && count < MAX; }
+
+  // The books, for every layout, also the one on the way to sleep: one whose layout twice never came to its end is left
+  // out from then on, until its file or the firmware changes (bookKey, 0: none). Once may be the battery or a slow card.
+  static constexpr uint8_t ENDLESS_TRIES = 2;
+  static constexpr uint16_t MAX_BOOKS = 20;  // more than the open and the recent ones
+  uint16_t bookCount = 0;
+  uint32_t book = 0;  // being laid out
+  uint32_t books[MAX_BOOKS] = {};
+  uint8_t endless[MAX_BOOKS] = {};  // how often each of `books` did not come to its end
+
+  // At the start of a layout: a book still marked is the one that ended the last.
+  void settleBook() {
+    if (book != 0) {
+      uint16_t at = find(book);
+      if (at == bookCount) {
+        if (bookCount == MAX_BOOKS) erase(0);  // the oldest goes
+        at = bookCount++;
+        books[at] = book;
+        endless[at] = 0;
+      }
+      if (endless[at] < ENDLESS_TRIES) ++endless[at];
+    }
+    book = 0;
+  }
+  bool leavesOut(const uint32_t key) const {
+    const uint16_t at = find(key);
+    return at < bookCount && endless[at] >= ENDLESS_TRIES;
+  }
+  // A layout of it came to its end, not stopped before: counted afresh.
+  void finished(const uint32_t key) {
+    const uint16_t at = find(key);
+    if (at < bookCount) erase(at);
+  }
+  bool valid() const { return bookCount <= MAX_BOOKS; }
+
+ private:
+  uint16_t find(const uint32_t key) const {
+    return static_cast<uint16_t>(std::find(books, books + bookCount, key) - books);
+  }
+  void erase(const uint16_t at) {
+    std::copy(books + at + 1, books + bookCount, books + at);
+    std::copy(endless + at + 1, endless + bookCount, endless + at);
+    --bookCount;
+  }
 };
+static_assert(sizeof(Tries) == 108, "a file on the card, also written by scripts/run_simulator_smoke_test.py");
+
+// A book as it is now, for this firmware: a changed one gets another key. Never 0.
+inline uint32_t bookKey(const char* path, const uint64_t bytes, const uint32_t modified, const char* firmware) {
+  uint32_t hash = 2166136261u;  // FNV-1a
+  const auto add = [&](const void* data, const size_t size) {
+    for (size_t i = 0; i < size; ++i) hash = (hash ^ static_cast<const uint8_t*>(data)[i]) * 16777619u;
+  };
+  add(path, std::strlen(path) + 1);
+  add(&bytes, sizeof(bytes));
+  add(&modified, sizeof(modified));
+  add(firmware, std::strlen(firmware));
+  return hash != 0 ? hash : 1;
+}
 
 // Whether the next sleep waits for a charger again: not once the books are done or time ran out, or a full battery's
-// top-ups would start the reader over and over.
-constexpr bool watchAgain(const End end) { return end == End::NotRun || end == End::Unplugged; }
+// top-ups would start the reader over and over. After a card failure it may: a start by a charger is counted on the card
+// first, and one that cannot be is the last (startTry).
+constexpr bool watchAgain(const End end) {
+  return end == End::NotRun || end == End::Unplugged || end == End::CardFailed;
+}
 
 // Whether the Plus's standby wakes for a reminder due in `reminderMs` (0: none): within a day it waits for it, later ones
 // only without a power-off (0). It must not end for a charger then.
