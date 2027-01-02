@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -61,14 +63,52 @@ struct RunMark {
   static constexpr uint32_t MAGIC = 0xC1EAB260;
 };
 
-// Kept on the card, as the X3 and X4 lose RTC memory between two cables; forgotten when the reader is next used and
-// put to sleep. One that never ended (a crash, the battery gone) allows no other.
+// Kept on the card, as the X3 and X4 lose RTC memory between two cables, and written there as it is.
 struct Tries {
+  // The starts by a charger; forgotten when the reader is next used and put to sleep. One that never ended (a crash, the
+  // battery gone) allows no other.
   static constexpr uint8_t MAX = 5;
   uint8_t count = 0;
   uint8_t running = 0;
   constexpr bool another() const { return running == 0 && count < MAX; }
+
+  // The books, for every layout, also the one on the way to sleep: one that never came to its end is left out from then
+  // on, until its file or the firmware changes (bookKey, 0: none). More than the open and the recent ones.
+  static constexpr uint16_t MAX_LEFT_OUT = 20;
+  uint16_t leftOutCount = 0;
+  uint32_t book = 0;  // being laid out
+  uint32_t leftOut[MAX_LEFT_OUT] = {};
+
+  // At the start of a layout: a book still marked is the one that ended the last.
+  void settleBook() {
+    if (book != 0 && !leavesOut(book)) {
+      if (leftOutCount == MAX_LEFT_OUT) {
+        std::copy(leftOut + 1, leftOut + MAX_LEFT_OUT, leftOut);  // the oldest goes
+        --leftOutCount;
+      }
+      leftOut[leftOutCount++] = book;
+    }
+    book = 0;
+  }
+  bool leavesOut(const uint32_t key) const {
+    return std::find(leftOut, leftOut + leftOutCount, key) != leftOut + leftOutCount;
+  }
+  bool valid() const { return leftOutCount <= MAX_LEFT_OUT; }
 };
+static_assert(sizeof(Tries) == 88, "a file on the card, also written by scripts/run_simulator_smoke_test.py");
+
+// A book as it is now, for this firmware: a changed one gets another key. Never 0.
+inline uint32_t bookKey(const char* path, const uint64_t bytes, const uint32_t modified, const char* firmware) {
+  uint32_t hash = 2166136261u;  // FNV-1a
+  const auto add = [&](const void* data, const size_t size) {
+    for (size_t i = 0; i < size; ++i) hash = (hash ^ static_cast<const uint8_t*>(data)[i]) * 16777619u;
+  };
+  add(path, std::strlen(path) + 1);
+  add(&bytes, sizeof(bytes));
+  add(&modified, sizeof(modified));
+  add(firmware, std::strlen(firmware));
+  return hash != 0 ? hash : 1;
+}
 
 // Whether the next sleep waits for a charger again: not once the books are done or time ran out, or a full battery's
 // top-ups would start the reader over and over.

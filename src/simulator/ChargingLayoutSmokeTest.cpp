@@ -1,10 +1,13 @@
 #ifdef SIMULATOR
 #include "ChargingLayoutSmokeTest.h"
 
+#include <AppVersion.h>
 #include <ArduinoJson.h>
 #include <Epub/Section.h>
+#include <HalStorage.h>
 #include <Logging.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <map>
@@ -15,6 +18,7 @@
 #include "activities/ActivityManager.h"
 #include "activities/reader/EpubReaderActivity.h"
 #include "util/ChargingLayout.h"
+#include "util/ChargingLayoutPolicy.h"
 
 extern ActivityManager activityManager;
 extern GfxRenderer renderer;
@@ -51,6 +55,17 @@ struct ChargingLayoutSmokeTest {
     return charging_layout::run(renderer, 24576);
   }
 
+  // What the card holds after a crash while `book` was laid out.
+  static void crashIn(const std::string& book) {
+    charging_layout::Tries tries;
+    HalFile file = Storage.open(book.c_str(), O_RDONLY);
+    require(static_cast<bool>(file), "the book is missing");
+    tries.book = charging_layout::bookKey(book.c_str(), file.fileSize64(), file.modificationTime(), AppVersion::gitSha());
+    HalFile mark = Storage.open("/.crosspoint/charge-layout-tries.bin", O_WRONLY | O_CREAT | O_TRUNC);
+    require(mark && mark.write(reinterpret_cast<const uint8_t*>(&tries), sizeof(tries)) == sizeof(tries) && mark.close(),
+            "the mark was not written");
+  }
+
   static void prepare(const std::string& book) {
     APP_STATE.openEpubPath = book;
     SETTINGS.layOutWhileCharging = 0;
@@ -72,6 +87,17 @@ struct ChargingLayoutSmokeTest {
     require(count.built < CHAPTERS && partial.size() == count.built + 1, "a stop did not keep the pages so far");
     for (const auto& file : partial)
       require(file.first.size() > 4 && file.first.substr(file.first.size() - 4) == ".bin", "a stop left a loose file");
+
+    // A crash in this book leaves its mark on the card: the next layout passes it by, until the book changes.
+    require(run() == charging_layout::End::Done, "it did not finish");
+    crashIn(book);
+    for (const auto& file : chapters()) std::filesystem::remove(file.first);
+    for (int i = 0; i < 2; ++i) {
+      charging_layout::forgetTries();  // as on the way to sleep
+      require(run() == charging_layout::End::Done && chapters().empty(), "a book that crashed was laid out again");
+    }
+    const std::filesystem::path file = std::filesystem::path(std::getenv("CROSSPOINT_SIM_SD")) / book.substr(1);
+    std::filesystem::last_write_time(file, std::filesystem::last_write_time(file) + std::chrono::hours(1));
 
     require(run() == charging_layout::End::Done, "it did not finish");
     const Files done = chapters();

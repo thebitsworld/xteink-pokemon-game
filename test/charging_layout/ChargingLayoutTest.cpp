@@ -112,6 +112,40 @@ TEST(ChargeBoot, TriesRunOut) {
   EXPECT_FALSE(tries.another());
 }
 
+TEST(ChargingLayout, ABookThatCrashedIsLeftOutAndTheRestGoesOn) {
+  Tries tries;
+  tries.settleBook();
+  EXPECT_EQ(tries.leftOutCount, 0);
+  tries.book = 11;  // came to its end
+  tries.book = 22;  // the reader crashed here
+  tries.settleBook();
+  EXPECT_EQ(tries.book, 0u);
+  EXPECT_FALSE(tries.leavesOut(11));
+  EXPECT_TRUE(tries.leavesOut(22));
+  tries.settleBook();
+  EXPECT_EQ(tries.leftOutCount, 1);
+  // The starts by a charger are counted apart.
+  EXPECT_TRUE(tries.another());
+  // Full: the oldest goes.
+  for (uint32_t key = 100; key < 100u + Tries::MAX_LEFT_OUT; ++key) {
+    tries.book = key;
+    tries.settleBook();
+  }
+  EXPECT_TRUE(tries.valid());
+  EXPECT_FALSE(tries.leavesOut(22));
+  EXPECT_TRUE(tries.leavesOut(100));
+  EXPECT_TRUE(tries.leavesOut(99u + Tries::MAX_LEFT_OUT));
+}
+
+TEST(ChargingLayout, AChangedBookOrFirmwareIsTriedAgain) {
+  const uint32_t key = bookKey("/books/a.epub", 1000, 7, "abc");
+  EXPECT_EQ(key, bookKey("/books/a.epub", 1000, 7, "abc"));
+  EXPECT_NE(key, bookKey("/books/b.epub", 1000, 7, "abc"));
+  EXPECT_NE(key, bookKey("/books/a.epub", 1001, 7, "abc"));
+  EXPECT_NE(key, bookKey("/books/a.epub", 1000, 8, "abc"));
+  EXPECT_NE(key, bookKey("/books/a.epub", 1000, 7, "abd"));
+}
+
 TEST(ChargeBoot, WaitsForAChargerAgainOnlyWithWorkLeft) {
   for (const End end : {End::NotRun, End::Unplugged}) EXPECT_TRUE(watchAgain(end));
   for (const End end : {End::Done, End::TimedOut, End::Woken, End::Stuck, End::StuckWoken}) EXPECT_FALSE(watchAgain(end));
