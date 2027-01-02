@@ -33,6 +33,13 @@
   off, so there are fewer lines with wide gaps and, on average, fewer hyphens. Every chapter is laid out again once after
   the update.
 - **Read aloud settings** (Metalio E-INK4 Plus) show each value on the right, as the other Settings pages do.
+- **PNG pictures that are scaled down** get the tones of JPEG pictures: white paper and black areas without stray dots.
+- **A Pokémon that evolves** now says what it became ("Charmander evolved into Charmeleon!").
+
+### Removed
+
+- **Status Bar Text Size in Settings > Display**: it never changed the size of the text, only the preview and the height of the
+  page's top. The setting of the same name for the reader's status bar works and stays.
 
 ### Fixed
 
@@ -41,6 +48,7 @@
 - **A check for updates that fails** says so, not "Update failed"; a release with no file for the reader counts as no update.
 - **Wi-Fi Networks**: the title, the MAC address and the networks start at the same left edge.
 - **Vạn Quyển without the art pack**: the text of the cave page no longer runs under its buttons in landscape; what has no room there is on the Tu luyện page, now shown without the art too.
+- **Vạn Quyển on button readers**: the row of page names no longer touches the line under the title.
 - **Vietnamese texts** place tone marks one way everywhere ("hóa", "hủy", "khỏe"); the automatic voice's name is no longer cut.
 - **Passwords typed with the Vietnamese layout** keep their letters: Telex turned "pass" into "pas" in Wi-Fi, sync and OPDS
   passwords, user names, network names and addresses.

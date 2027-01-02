@@ -368,6 +368,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     `epd_stagger_shift`; `EpdiyLcdWipeAxis::Diagonal`): column bands whose edges move by each row's shift.
   - EpdiyLcd `epdiyLcdWhiteFirstNext()` (2026-12-08): the next clean pass runs epd_clear and draws from white (the
     Plus sleep screen, `plus_clean::whiteBeforeNextClean`).
+  - ImageToneMapper `setTones(black, gain)` (2027-01-02, PLAN 270): tones of the averaged gray, as JpegDiffusion.h has them; set by the PNG converter.
   - FrontlightManager (2026-12-06, feat/plan-g): `include/FrontlightCurve.h` holds the percent -> duty mapping (the
     gamma table moved out of FrontlightManager.cpp) with a gentler bottom below 25% (never brighter than the old curve,
     each 1% at least one LSB where the PWM has room); `apply()` uses it for the percent path, the level path keeps its
